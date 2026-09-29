@@ -8,8 +8,24 @@
     "com.1password.1password",
     "com.apple.systempreferences"
   ],
+  "browser": {
+    "read": [
+      "developer.apple.com",
+      "en.wikipedia.org"
+    ],
+    "write": [
+      "github.com"
+    ],
+    "deny": [
+      "accounts.google.com",
+      "appleid.apple.com"
+    ]
+  },
   "approvals": {
-    "persist": true
+    "persist": true,
+    "prompt": "dialog",
+    "timeout": 120,
+    "temporary_minutes": 30
   },
   "audit": {
     "enabled": true,

@@ -65,6 +65,8 @@ replaces the `codex` CLI.
 
 ```bash
 "$CUA" --preflight        # resolve everything, start the service if needed
+"$CUA" --status           # live bridge and service state
+"$CUA" --vendor           # every runtime location probed, and which one won
 "$CUA" --install-agent    # (re)install the LaunchAgent that runs the service
 "$CUA" --remove-agent     # undo that
 ```

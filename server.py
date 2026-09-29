@@ -22,6 +22,8 @@ import argparse
 import base64
 import json
 import os
+import signal
+import subprocess
 import sys
 import threading
 import time
@@ -30,7 +32,9 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib import config, guard, policy as policy_mod, vendor_fetch
+from lib import browser as browser_mod
+from lib import config, dialog, guard, policy as policy_mod, vendor_fetch
+from lib.browser import BrowserError, HostClient
 from lib.mcp_stdio import StdioServer
 from lib.repl import NodeRepl, ReplError
 
@@ -39,6 +43,7 @@ VERSION = config.VERSION
 LIST_APPS = "ComputerUseIPCListAppsRequest"
 GET_SKYSHOT = "ComputerUseIPCAppGetSkyshotRequest"
 PERFORM_ACTION = "ComputerUseIPCAppPerformActionRequest"
+FRONTMOST_WINDOW = "ComputerUseIPCFrontmostWindowRequest"
 
 INSTRUCTIONS = """\
 Computer Use drives real macOS apps through the accessibility tree and screenshots.
@@ -59,7 +64,10 @@ Notes:
   - press_key and type_text target the given app, so they cannot fire global
     shortcuts.
   - Every app is checked against the service's policy and this server's local
-    policy before anything is driven.
+    policy before anything is driven. Browser tools are checked per site:
+    browser_status shows which sites may be read and which may be driven.
+  - In "ask" mode a system dialog asks the user. While it is open every action is
+    refused: wait for the user, and never try to answer the dialog yourself.
 """
 
 MOUSE_BUTTONS = {"left": 0, "l": 0, "right": 1, "r": 1, "middle": 2, "m": 2}
@@ -159,18 +167,70 @@ TOOLS = [
     _tool("computer_use_status",
           "Report bridge health: service socket, Codex app, node_repl, policy mode.",
           read_only=True),
+    _tool("browser_status",
+          "Report the Chrome plugin runtime and the extension host the browser tools "
+          "talk to (backend type/family/name, capabilities, held tabs), plus the browser "
+          "policy: which sites may be read and which may be driven.",
+          read_only=True),
+    _tool("browser_tabs",
+          "List the user's open top-level browser tabs (id, title, url, tab group) "
+          "without claiming them. Only tabs on sites the browser policy lets you read "
+          "are listed; the others are just counted in `hidden`.",
+          read_only=True),
+    _tool("browser_tab_context",
+          "Read an open tab's title, url and visible page text (up to 40,000 "
+          "characters). Needs read access to the tab's site; the tab is claimed only "
+          "for the duration of the read.",
+          {"tab_id": _prop("string", "Tab id from browser_tabs")},
+          ["tab_id"], read_only=True),
+    _tool("browser_claim_tab",
+          "Claim an open tab and hold it for this server until browser_release runs, so "
+          "later calls do not re-claim it. Needs write access to the tab's site. MCP "
+          "only: a CLI call exits at once, so use browser_navigate / browser_click there.",
+          {"tab_id": _prop("string", "Tab id from browser_tabs")},
+          ["tab_id"]),
+    _tool("browser_release",
+          "Release every tab this server claimed, ending the browser session. Call it "
+          "when finished with a tab claimed by browser_claim_tab. Never blocked by policy."),
+    _tool("browser_navigate",
+          "Load an http(s) URL in an open tab and wait for it to finish loading. Needs "
+          "write access to both the tab's current site and the destination. Claims the "
+          "tab for the duration of the call unless browser_claim_tab already holds it.",
+          {"tab_id": _prop("string", "Tab id from browser_tabs"),
+           "url": _prop("string", "Absolute http(s) URL to load")},
+          ["tab_id", "url"]),
+    _tool("browser_click",
+          "Click the first element matching a CSS selector in an open tab, after "
+          "scrolling it into view. Needs write access to the tab's site. Claims the tab "
+          "for the duration of the call unless browser_claim_tab already holds it.",
+          {"tab_id": _prop("string", "Tab id from browser_tabs"),
+           "selector": _prop("string", "CSS selector, e.g. '#submit' or 'a.more'")},
+          ["tab_id", "selector"]),
+    _tool("frontmost_window",
+          "Report which app and window is frontmost right now: bundle identifier, app "
+          "name and window title. Actions need the target app in front, so this is how "
+          "to check before acting.", read_only=True),
+    _tool("focus_app",
+          "Bring an app to the front (locally, via `open`, then verified against the "
+          "service). Actions require the target app to be frontmost and no service request "
+          "raises a window, so use this before acting when the app may be behind others.",
+          {"app": _prop("string", "App name, full app path, or unambiguous bundle identifier")},
+          ["app"]),
 ]
 
 
 class ComputerUseServer(StdioServer):
-    def __init__(self, screenshots=None, log=None):
+    def __init__(self, screenshots=None, log=None, one_shot=False):
         super(ComputerUseServer, self).__init__(
             "codex-computer-use", VERSION, instructions=INSTRUCTIONS, log=log)
         self._log = log or (lambda *_: None)
         self.policy = config.load_policy()
         if screenshots:
             self.policy["screenshots"] = screenshots
+        # One tool call per process (the CLI): nothing may be held across calls.
+        self._one_shot = one_shot
         self.repl = None
+        self._browser = None
         self._repl_lock = threading.Lock()
         self.handlers = {
             "tools/list": lambda params: {"tools": TOOLS},
@@ -250,6 +310,13 @@ class ComputerUseServer(StdioServer):
                 self.repl.close()
             self.repl = None
 
+    def shutdown(self):
+        """Leave nothing behind: release held browser tabs, stop the kernels."""
+        if self._browser is not None:
+            self._browser.close()
+            self._browser = None
+        self.reset_bridge()
+
     def call(self, request_type, payload, timeout=120.0):
         """Send a service request, restarting the bridge once on transport loss."""
         for attempt in (0, 1):
@@ -272,13 +339,16 @@ class ComputerUseServer(StdioServer):
                               {"message": message, "requestedSchema": schema}, timeout=300.0)
         return result if isinstance(result, dict) else None
 
+    def _elicitation(self):
+        """The approval prompt, or None when the client cannot show one."""
+        return self.elicit if self.supports_elicitation() else None
+
     def authorised_app(self, app):
         if not isinstance(app, str) or not app.strip():
             raise ValueError("app is required")
         app = app.strip()
         target = policy_mod.resolve_target(self.bridge(), app)
-        elicitation = self.elicit if self.supports_elicitation() else None
-        resolved = policy_mod.authorize(self.policy, target, app, elicitation=elicitation)
+        resolved = policy_mod.authorize(self.policy, target, app, elicitation=self._elicitation())
         config.audit(self.policy, {
             "event": "app_authorised",
             "app": target["bundle_id"],
@@ -418,6 +488,159 @@ class ComputerUseServer(StdioServer):
             "elementID": self._element_id(args),
         }}, "perform_secondary_action")
 
+    # -- browser -----------------------------------------------------------
+    #
+    # The service knows nothing about browsers, so only the policy's `browser`
+    # section applies, judged per site from the tab's own url: "read" for page text,
+    # "write" for claiming, clicking and navigating (see lib/policy.py).
+
+    def browser_client(self):
+        if self._browser is None:
+            self._browser = HostClient(log=self._log)
+        return self._browser
+
+    def _browser_tab(self, tab_id):
+        """The user's open tab with this id; its url is what the policy judges."""
+        policy_mod.require_browser(self.policy)
+        for tab in self.browser_client().tabs():
+            if str(tab.get("id")) == str(tab_id).strip():
+                return tab
+        raise ValueError("no open browser tab has id %s; call browser_tabs for current ids"
+                         % tab_id)
+
+    def authorised_tab(self, args, level):
+        """(tab, host) for args["tab_id"], once `level` access to its site is allowed."""
+        tab = self._browser_tab(_required(args, "tab_id"))
+        return tab, self._authorise_page(level, tab.get("url"))
+
+    def _authorise_page(self, level, url):
+        return policy_mod.authorize_browser(self.policy, level, url, self._elicitation())
+
+    def tool_browser_status(self, args):
+        plugin = browser_mod.plugin_paths()
+        enabled = policy_mod.browser_enabled(self.policy)
+        info = {
+            "plugin": plugin["source"] if plugin else "(not installed)",
+            "extensionHosts": [os.path.basename(p) for p in browser_mod.host_sockets()],
+            "policy": dict(self.policy["browser"], mode=self.policy["mode"], enabled=enabled),
+        }
+        if not enabled:
+            return self._json(info)
+        try:
+            info["backend"] = self.browser_client().info()
+            info["heldTabs"] = self.browser_client().held_tabs()
+        except BrowserError as exc:
+            info["backend"] = None
+            info["hint"] = str(exc)
+        return self._json(info)
+
+    def tool_browser_tabs(self, args):
+        policy_mod.require_browser(self.policy)
+        shown, hidden = policy_mod.readable_tabs(self.policy, self.browser_client().tabs())
+        self._audit_browser("browser_tabs")
+        listing = {"tabs": _render_tabs(shown), "hidden": hidden}
+        if hidden:
+            listing["hint"] = ("%d tab(s) are on sites the browser policy does not let you "
+                               "read; the user can add those sites to \"browser\" -> \"read\" "
+                               "in %s." % (hidden, config.policy_path()))
+        return self._json(listing)
+
+    def tool_browser_tab_context(self, args):
+        tab, host = self.authorised_tab(args, "read")
+        context = self.browser_client().tab_context(tab["id"], tab.get("url"))
+        if policy_mod.url_host(context.get("url")) != host:
+            # The page moved on since browser_tabs: its new site must be readable too.
+            self._authorise_page("read", context.get("url"))
+        self._audit_browser("browser_tab_context", tab, host)
+        return self._json(context)
+
+    def tool_browser_claim_tab(self, args):
+        if self._one_shot:
+            raise ValueError("browser_claim_tab needs a long-running MCP server: a CLI call "
+                             "exits right away and has to release the tab again. Use "
+                             "browser_navigate / browser_click, which claim and release "
+                             "within one call.")
+        tab, host = self.authorised_tab(args, "write")
+        claimed = self.browser_client().claim_tab(tab["id"])
+        claimed.update(url=tab.get("url"), title=tab.get("title"))
+        self._audit_browser("browser_claim_tab", tab, host)
+        return self._json(claimed)
+
+    def tool_browser_release(self, args):
+        """Never gated: a tightened policy must not be able to strand a claimed tab."""
+        released = self._browser.release() if self._browser is not None else []
+        self._audit_browser("browser_release")
+        return self._json({"released": released})
+
+    def tool_browser_navigate(self, args):
+        url = str(_required(args, "url")).strip()
+        if not policy_mod.url_host(url):
+            raise ValueError("url must be an absolute http(s) URL")
+        tab = self._browser_tab(_required(args, "tab_id"))
+        if policy_mod.url_host(tab.get("url")):  # a blank page has nothing to lose
+            self._authorise_page("write", tab.get("url"))
+        host = self._authorise_page("write", url)
+        landed = self.browser_client().navigate(tab["id"], url)
+        if not policy_mod.browser_allowed(self.policy, "read",
+                                          policy_mod.url_host(landed.get("url"))):
+            landed.pop("title", None)  # redirected to a site we may not read
+        self._audit_browser("browser_navigate", tab, host)
+        return self._json(landed)
+
+    def tool_browser_click(self, args):
+        selector = _required(args, "selector")
+        tab, host = self.authorised_tab(args, "write")
+        outcome = self.browser_client().click(tab["id"], selector, host)
+        self._audit_browser("browser_click", tab, host)
+        return self._json(outcome)
+
+    def _audit_browser(self, tool, tab=None, host=None):
+        # Tab id and site only: full URLs can carry tokens and query secrets.
+        config.audit(self.policy, {"event": "browser_action", "tool": tool,
+                                   "tab": (tab or {}).get("id"), "host": host})
+
+    # -- window focus ------------------------------------------------------
+
+    def _frontmost(self, timeout=60.0):
+        result = self.call(FRONTMOST_WINDOW, {}, timeout=timeout)
+        return result if isinstance(result, dict) else {}
+
+    def tool_frontmost_window(self, args):
+        """Window-level API: which window the service would act on right now."""
+        result = self._frontmost()
+        config.audit(self.policy, {"event": "frontmost_window",
+                                   "app": result.get("bundleIdentifier")})
+        return self._json({key: result.get(key)
+                           for key in ("bundleIdentifier", "name", "windowTitle")})
+
+    def tool_focus_app(self, args):
+        """Raise an app's window locally; no service request can do this."""
+        _, target = self.authorised_app(args.get("app"))
+        bundle, path = target.get("bundle_id") or "", target.get("app_path") or ""
+        if not (bundle or path):
+            raise RuntimeError("could not focus %s: no bundle identifier or app path"
+                               % target["display_name"])
+        _open_app(["-b", bundle] if bundle else ["-a", path], target["display_name"])
+        frontmost = self._frontmost_bundle(bundle)
+        config.audit(self.policy, {"event": "action", "tool": "focus_app", "app": bundle})
+        return self._json({"ok": True, "tool": "focus_app", "app": bundle or path,
+                           "frontmost": frontmost,
+                           "focused": (frontmost == bundle) if bundle else None})
+
+    def _frontmost_bundle(self, bundle, attempts=10):
+        """Wait briefly for the app to actually reach the front, per the service."""
+        current = None
+        for _ in range(max(1, attempts)):
+            time.sleep(0.2)
+            try:
+                current = self._frontmost(timeout=30.0).get("bundleIdentifier")
+            except Exception as exc:
+                self._log("could not verify focus: %s" % exc)
+                return None
+            if not bundle or current == bundle:
+                break
+        return current
+
     # -- helpers -----------------------------------------------------------
 
     def _action(self, app, target, action, tool_name):
@@ -499,6 +722,9 @@ class ComputerUseServer(StdioServer):
     def _text(self, text):
         return {"content": [{"type": "text", "text": text}]}
 
+    def _json(self, value):
+        return self._text(json.dumps(value, indent=2, ensure_ascii=False))
+
     def _error(self, message):
         return {"content": [{"type": "text", "text": message}], "isError": True}
 
@@ -548,13 +774,24 @@ def _environment_report(policy):
         "launchAgent": guard.agent_plist_path() if guard.agent_installed() else "(not installed)",
         "launchAgentLoaded": guard.agent_loaded(),
         "nodeRepl": config.node_repl_command()[0],
-        "policyMode": policy["mode"],
-        "policyPath": config.policy_path(),
-        "screenshots": policy["screenshots"],
     }
+    info.update(_policy_report(policy))
+    plugin = browser_mod.plugin_paths()
+    info["browserPlugin"] = plugin["source"] if plugin else "(not installed)"
     if not vendor:
         info["vendorHint"] = guard.fetch_vendor_hint()
     return info
+
+
+def _policy_report(policy):
+    return {
+        "policyMode": policy["mode"],
+        "policyPath": config.policy_path(),
+        "screenshots": policy["screenshots"],
+        "approvalPrompt": policy["approvals"]["prompt"],
+        "temporaryApprovalMinutes": policy["approvals"]["temporary_minutes"],
+        "approvalPending": dialog.pending(),
+    }
 
 
 def _is_number(value):
@@ -587,8 +824,7 @@ def _read_image(url):
     media type is sniffed from the payload rather than assumed.
     """
     if url.startswith("file://"):
-        path = urllib.request.url2pathname(urllib.parse.urlparse(url).path)
-        with open(path, "rb") as fh:
+        with open(_file_path(url), "rb") as fh:
             payload = fh.read()
     elif url.startswith("data:"):
         header, _, encoded = url.partition(",")
@@ -601,6 +837,49 @@ def _read_image(url):
         if mime.startswith("image/"):
             return base64.b64encode(payload).decode("ascii"), mime
     return base64.b64encode(payload).decode("ascii"), _sniff_mime(payload)
+
+
+def _required(args, key):
+    value = args.get(key)
+    if value is None or not str(value).strip():
+        raise ValueError("%s is required" % key)
+    return value
+
+
+def _open_app(argv, name):
+    """`open <argv>`: bring an app to the front, or explain why it did not come."""
+    try:
+        subprocess.run(["open"] + argv, check=True, capture_output=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("focusing %s timed out" % name)
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or b"").decode("utf-8", "replace").strip()
+        raise RuntimeError("could not focus %s (%s): %s" % (name, argv[-1], detail or exc))
+
+
+def _render_tabs(tabs):
+    """The user's tabs, trimmed to what a caller needs to pick one."""
+    rendered = []
+    for tab in tabs or []:
+        entry = {key: tab[key] for key in ("id", "title", "url", "tabGroup", "lastOpened")
+                 if tab.get(key) is not None}
+        if entry:
+            rendered.append(entry)
+    return rendered
+
+
+def _file_path(url):
+    """Local path of a `file://` URL; anything else is returned unchanged."""
+    if url.startswith("file://"):
+        return urllib.request.url2pathname(urllib.parse.urlparse(url).path)
+    return url
+
+
+def _state_file(kind, name):
+    """A fresh, timestamped path under <state>/<kind>/."""
+    directory = os.path.join(config.state_dir(), kind)
+    os.makedirs(directory, exist_ok=True)
+    return os.path.join(directory, "%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), name))
 
 
 def _sniff_mime(payload):
@@ -634,8 +913,11 @@ def _cli_call(args):
     if problem:
         print("error: %s" % problem, file=sys.stderr)
         return 2
-    server = ComputerUseServer(screenshots=args.screenshots, log=_log)
-    result = server.handle_tool_call({"name": args.call, "arguments": tool_args})
+    server = ComputerUseServer(screenshots=args.screenshots, log=_log, one_shot=True)
+    try:
+        result = server.handle_tool_call({"name": args.call, "arguments": tool_args})
+    finally:
+        server.shutdown()
     content = [_spill_image(block, args.call) if block.get("type") == "image" else block
                for block in result.get("content") or []]
     payload = {"tool": args.call, "isError": bool(result.get("isError")), "content": content}
@@ -668,11 +950,8 @@ _IMAGE_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png",
 def _spill_image(block, tool):
     """Write an image block under the state dir; return a block that points at it."""
     try:
-        shots_dir = os.path.join(config.state_dir(), "screenshots")
-        os.makedirs(shots_dir, exist_ok=True)
-        path = os.path.join(shots_dir, "%s-%s%s" % (
-            tool, time.strftime("%Y%m%d-%H%M%S"),
-            _IMAGE_EXTENSIONS.get(block.get("mimeType"), ".img")))
+        path = _state_file("screenshots", tool + _IMAGE_EXTENSIONS.get(block.get("mimeType"),
+                                                                       ".img"))
         with open(path, "wb") as fh:
             fh.write(base64.b64decode(block["data"]))
         return {"type": "image", "path": path, "mimeType": block.get("mimeType")}
@@ -733,8 +1012,11 @@ def _cmd_preflight(args):
 
 
 def _cmd_status(args):
-    server = ComputerUseServer(screenshots=args.screenshots, log=_log)
-    print(json.dumps(server.status(), indent=2))
+    server = ComputerUseServer(screenshots=args.screenshots, log=_log, one_shot=True)
+    try:
+        print(json.dumps(server.status(), indent=2))
+    finally:
+        server.shutdown()
     return 0
 
 
@@ -805,7 +1087,28 @@ def main(argv=None):
     server = ComputerUseServer(screenshots=args.screenshots, log=_log)
     _log("starting v%s (policy mode: %s, policy: %s)"
          % (VERSION, server.policy["mode"], config.policy_path()))
-    return server.run()
+    # Hosts stop a server with SIGTERM (Ctrl-C sends SIGINT): clean up, then leave.
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, lambda number, _frame: _terminate(server, number))
+    try:
+        return server.run()
+    finally:
+        server.shutdown()
+
+
+def _terminate(server, signum):
+    """Release held tabs and the kernels, then exit without interpreter finalization.
+
+    The stdin reader thread is still blocked in read() holding the buffer's lock, and
+    finalizing sys.stdin under it aborts the interpreter ("Fatal Python error:
+    _enter_buffered_busy"), which macOS then reports as a crash. A second signal
+    during the cleanup kills the process outright.
+    """
+    signal.signal(signum, signal.SIG_DFL)
+    try:
+        server.shutdown()
+    finally:
+        os._exit(128 + signum)
 
 
 if __name__ == "__main__":

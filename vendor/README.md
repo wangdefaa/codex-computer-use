@@ -14,7 +14,32 @@ vendor/macos/
 
 合计约 205 MB。
 
-**提取步骤、查找顺序、自动安装命令见 [README.md](../README.md)。** 本文件只讲来源、校验与许可。
+本文件讲运行时的获取、查找顺序、来源、校验与许可；下载校验的原理见 [ARCHITECTURE.md](../ARCHITECTURE.md) §7。
+
+## 获取
+
+```bash
+CUA=skill/codex-computer-use/bin/cua.py
+"$CUA" --vendor-list                 # 官方分发源上可下载的版本
+"$CUA" --fetch-vendor                # 项目验证过的版本；`--fetch-vendor latest` 取最新发布版
+"$CUA" --install-vendor              # 从本机已装的 Codex 拷贝
+python3 tools/fetch-vendor.py --latest --dest vendor/macos --force   # 维护者：取到仓库内的 vendor/macos
+```
+
+`--fetch-vendor` / `--install-vendor` 默认写到 `~/.codex-computer-use/vendor/macos`。也可以手动提取——
+`.app` 是密封签名包，必须用 `ditto` 整体拷贝，不能 `cp -R`：
+
+```bash
+DEST="$HOME/.codex-computer-use/vendor/macos"; mkdir -p "$DEST/bin"
+ditto ~/.codex/computer-use/"Codex Computer Use.app" "$DEST/Codex Computer Use.app"
+cp /Applications/ChatGPT.app/Contents/Resources/cua_node/bin/{node_repl,node} "$DEST/bin/"
+```
+
+## 查找顺序
+
+`CUA_VENDOR_DIRS` / `CUA_VENDOR_DIR` → `~/.codex-computer-use` → `<仓库>/vendor/macos` → 本机已装的 Codex。
+`"$CUA" --vendor` 列出每个候选并标出命中项；一份都没有时，`--status`、`--preflight` 和报错信息都会给出
+`--fetch-vendor` 命令。
 
 ## 来源
 
@@ -63,4 +88,4 @@ entitlement    = com.apple.security.application-groups
 因此 `vendor/macos/` 被列在 `.gitignore` 中：提取照常可用，但不会被误提交或误发布。
 如果你确认有权分发，删掉那行即可 —— 仓库会因此增长约 205 MB。
 
-移除本目录不影响源码的可读性：没有它时，工具会回退到本机已安装的 Codex（见 README 的查找顺序）。
+移除本目录不影响源码的可读性：没有它时，工具会按上面的查找顺序回退到本机已安装的 Codex。

@@ -28,7 +28,7 @@ import os
 import sys
 import types
 
-BUILD_ID = "2026-09-29T08:47:56Z"
+BUILD_ID = "2026-09-29T12:24:04Z"
 VERSION = "1.0.0"
 
 _SOURCES = {}
@@ -47,6 +47,7 @@ import plistlib
 import shutil
 import tempfile
 import time
+import urllib.parse
 
 # Version of this project; every module and the bundler read it from here.
 VERSION = "1.0.0"
@@ -505,11 +506,18 @@ DEFAULT_POLICY = {
     "mode": "allowlist",
     "allow": [],
     "deny": [],
-    "approvals": {"persist": True},
+    # "ask" mode asks through a native dialog ("dialog") or, when the MCP client can,
+    # through elicitation ("client"); unanswered dialogs refuse after `timeout` seconds.
+    # A plain yes lasts `temporary_minutes`; "always" lasts for good.
+    "approvals": {"persist": True, "prompt": "dialog", "timeout": 120, "temporary_minutes": 30},
     "audit": {"enabled": True, "path": None},
     "screenshots": "image",
     "screen_deny": [],
+    # Sites the browser tools may touch, by host: "read" for page text, "write" for
+    # claiming, clicking and navigating (write implies read); "deny" always wins.
+    "browser": {"read": [], "write": [], "deny": []},
 }
+BROWSER_LISTS = ("read", "write", "deny")
 
 
 def load_policy():
@@ -536,7 +544,55 @@ def load_policy():
         policy[key] = [str(v) for v in value] if isinstance(value, list) else []
     screenshots = str(policy.get("screenshots", "image")).lower()
     policy["screenshots"] = screenshots if screenshots in ("image", "text", "both", "off") else "image"
+    policy["browser"] = _browser_rules(policy.get("browser"))
+    policy["approvals"] = _approval_rules(policy["approvals"])
     return policy
+
+
+def _approval_rules(value):
+    """`approvals` with a known prompt, a timeout of 10..600 seconds and a temporary
+    approval of 1..1440 minutes."""
+    if not isinstance(value, dict):
+        raise SystemExit("codex-computer-use: policy.approvals must be an object")
+    prompt = str(value.get("prompt") or "dialog").lower()
+    if prompt not in ("dialog", "client"):
+        raise SystemExit("codex-computer-use: policy.approvals.prompt must be dialog|client, "
+                         "got %r" % prompt)
+    return dict(value, persist=bool(value.get("persist", True)), prompt=prompt,
+                timeout=_bounded(value, "timeout", 120, 10, 600),
+                temporary_minutes=_bounded(value, "temporary_minutes", 30, 1, 1440))
+
+
+def _bounded(section, key, default, low, high):
+    try:
+        number = int(section.get(key, default))
+    except (TypeError, ValueError):
+        raise SystemExit("codex-computer-use: policy.approvals.%s must be a whole number" % key)
+    return min(max(number, low), high)
+
+
+def _browser_rules(value):
+    """The `browser` section as lower-case host patterns; a wrong shape stops startup."""
+    value = {} if value is None else value
+    if not isinstance(value, dict):
+        raise SystemExit("codex-computer-use: policy.browser must be an object with "
+                         "read/write/deny lists")
+    rules = {}
+    for name in BROWSER_LISTS:
+        entries = value.get(name) or []
+        if not isinstance(entries, list):
+            raise SystemExit("codex-computer-use: policy.browser.%s must be a list of "
+                             "host names" % name)
+        rules[name] = [p for p in dict.fromkeys(_host_pattern(e) for e in entries) if p]
+    return rules
+
+
+def _host_pattern(entry):
+    """`GitHub.com`, `https://github.com/x` and `github.com.` all mean `github.com`."""
+    text = str(entry).strip().lower()
+    if "://" in text:
+        text = urllib.parse.urlsplit(text).hostname or ""
+    return text.strip(".")
 
 
 def approvals_path():
@@ -552,9 +608,23 @@ def load_approvals():
     return data if isinstance(data, dict) else {}
 
 
-def save_approval(bundle_id, decision):
-    data = load_approvals()
-    data[bundle_id] = decision
+def approval_active(value):
+    """A stored approval: "accepted" holds for good, {"until": epoch} until that moment."""
+    if value == "accepted":
+        return True
+    if not isinstance(value, dict):
+        return False
+    try:
+        return float(value.get("until", 0)) > time.time()
+    except (TypeError, ValueError):
+        return False
+
+
+def save_approval(key, decision):
+    """Record "accepted" or {"until": epoch} for `key`, dropping expired temporary ones."""
+    data = {k: v for k, v in load_approvals().items()
+            if not isinstance(v, dict) or approval_active(v)}
+    data[key] = decision
     tmp = approvals_path() + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2, sort_keys=True)
@@ -1747,6 +1817,12 @@ def service_binary():
                         "SkyComputerUseService")
 
 
+# The service's PATH after our own entries. Fixed on purpose: taking the caller's
+# PATH made the LaunchAgent differ per caller (MCP host vs shell), and every
+# difference rewrote the plist and restarted the service.
+SERVICE_BASE_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
+
+
 def service_env():
     """Environment the service needs: a `codex` on PATH plus CODEX_HOME.
 
@@ -1755,7 +1831,7 @@ def service_env():
     so `CUA_APPSERVER=codex` keeps working.
     """
     env = dict(os.environ)
-    base = env.get("PATH") or "/usr/bin:/bin:/usr/sbin:/sbin"
+    base = SERVICE_BASE_PATH
     parts = []
     if appserver_backend() == "shim":
         directory = shim_dir()
@@ -2129,7 +2205,6 @@ import json
 import os
 import subprocess
 import threading
-import time
 
 from . import config
 
@@ -2358,6 +2433,10 @@ class NodeRepl(object):
 
     # -- public API --------------------------------------------------------
 
+    def eval(self, code, timeout=60.0, title="js"):
+        """Run JavaScript in the kernel and return whatever it wrote."""
+        return self._eval(code, timeout=timeout, title=title)
+
     def ping(self, timeout=8.0):
         return self._json_call("pingJson", [int(timeout * 1000)], timeout)
 
@@ -2392,6 +2471,169 @@ def _is_sandbox_failure(exc):
             or "trusted Node process exited unexpectedly" in text)
 '''
 
+_SOURCES['lib/dialog.py'] = r'''"""Native macOS approval dialog for the local policy's "ask" mode.
+
+MCP elicitation only reaches the user in clients that implement it, and a CLI call has
+no client at all; a system dialog works either way. It runs in `osascript`, its default
+button is "Deny" (a stray Return or Esc never approves), and it gives up into a refusal
+after a timeout. While it is open a lock file makes every cua.py process refuse to act,
+so an agent cannot use these tools to click its own approval.
+"""
+
+import contextlib
+import json
+import os
+import subprocess
+import time
+
+DENY, TEMPORARY, ALWAYS, TIMEOUT, UNAVAILABLE = (
+    "deny", "temporary", "always", "timeout", "unavailable")
+
+# Per user, and independent of CUA_MCP_STATE_DIR, so every cua.py process sees it.
+LOCK_PATH = os.path.join(os.path.expanduser("~"), "Library", "Caches", "codex-computer-use",
+                         "approval.lock")
+
+TEXTS = {
+    "zh": {
+        "title": "Codex Computer Use 授权",
+        "buttons": ("拒绝", "允许 %s", "始终允许"),
+        "minutes": ("%d 分钟", "%d 分钟"),
+        "hours": ("%d 小时", "%d 小时"),
+        "app": "AI 想通过 Computer Use 操作「%(name)s」（%(id)s）。",
+        "read": "AI 想读取网站 %(host)s 的页面内容。",
+        "write": "AI 想在网站 %(host)s 上点击、跳转或占用标签页（也包括读取页面）。",
+        "risk": "风险等级：%s",
+        "footer": ("「允许 %s」期间不再询问这一项（命令行调用和其他会话也算）；"
+                   "「始终允许」会一直记住。弹窗期间所有操作都会暂停。"),
+    },
+    "en": {
+        "title": "Codex Computer Use approval",
+        "buttons": ("Deny", "Allow for %s", "Always allow"),
+        "minutes": ("%d minute", "%d minutes"),
+        "hours": ("%d hour", "%d hours"),
+        "app": "An AI agent wants to control \"%(name)s\" (%(id)s) through Computer Use.",
+        "read": "An AI agent wants to read pages on %(host)s.",
+        "write": ("An AI agent wants to click, navigate or hold tabs on %(host)s "
+                  "(reading pages included)."),
+        "risk": "Risk level: %s",
+        "footer": ("\"Allow for %s\" stops the asking for that long (CLI calls and other "
+                   "sessions included); \"Always allow\" is kept for good. Nothing runs "
+                   "while this is open."),
+    },
+}
+
+# argv: message, title, deny, allow once, always allow, seconds before giving up.
+SCRIPT = (
+    "on run argv",
+    "activate",
+    "set reply to display dialog (item 1 of argv) with title (item 2 of argv)"
+    " buttons {item 3 of argv, item 4 of argv, item 5 of argv}"
+    " default button 1 cancel button 1 with icon caution"
+    " giving up after ((item 6 of argv) as integer)",
+    "if gave up of reply then return \"gave-up\"",
+    "return button returned of reply",
+    "end run",
+)
+
+_language = None
+
+
+def language():
+    """Return "zh" when the macOS UI language is Chinese, else "en" (read once)."""
+    global _language
+    if _language is None:
+        try:
+            out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"],
+                                 capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+        first = next((ln.strip(' ",') for ln in out.splitlines() if ln.strip(' ",()')), "")
+        _language = "zh" if first.lower().startswith("zh") else "en"
+    return _language
+
+
+def duration(minutes):
+    """"30 分钟" / "2 hours": whole hours when they divide evenly."""
+    words = TEXTS[language()]
+    count, unit = (minutes // 60, "hours") if minutes % 60 == 0 else (minutes, "minutes")
+    return words[unit][count != 1] % count
+
+
+def buttons(minutes):
+    deny, temporary, always = TEXTS[language()]["buttons"]
+    return deny, temporary % duration(minutes), always
+
+
+def message(subject, minutes=30):
+    """Dialog text for a subject: {"kind": "app", "name", "id", "warning", "risk"} or
+    {"kind": "read" | "write", "host"}."""
+    words = TEXTS[language()]
+    lines = [words[subject["kind"]] % subject]
+    if subject.get("warning"):
+        lines.append(str(subject["warning"]))
+    if subject.get("risk"):
+        lines.append(words["risk"] % subject["risk"])
+    return "\n".join(lines + ["", words["footer"] % duration(minutes)])
+
+
+def ask(text, timeout=120, minutes=30):
+    """DENY, TEMPORARY, ALWAYS, TIMEOUT or UNAVAILABLE, from a system dialog."""
+    labels = buttons(minutes)
+    argv = ["osascript"]
+    for line in SCRIPT:
+        argv += ["-e", line]
+    argv += [text, TEXTS[language()]["title"]] + list(labels) + [str(int(timeout))]
+    with _pending(timeout):
+        try:
+            done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout + 30)
+        except (OSError, subprocess.SubprocessError):
+            return UNAVAILABLE
+    return _answer(done.returncode, done.stdout, done.stderr, labels)
+
+
+def _answer(code, out, err, labels):
+    if code != 0:
+        # -128 is "User canceled": the Deny button doubles as the cancel button.
+        return DENY if "-128" in (err or "") else UNAVAILABLE
+    reply = (out or "").strip()
+    if reply == "gave-up":
+        return TIMEOUT
+    return {labels[1]: TEMPORARY, labels[2]: ALWAYS}.get(reply, DENY)
+
+
+@contextlib.contextmanager
+def _pending(timeout):
+    os.makedirs(os.path.dirname(LOCK_PATH), exist_ok=True)
+    with open(LOCK_PATH, "w", encoding="utf-8") as fh:
+        json.dump({"pid": os.getpid(), "until": time.time() + timeout + 60}, fh)
+    try:
+        yield
+    finally:
+        try:
+            os.remove(LOCK_PATH)
+        except OSError:
+            pass
+
+
+def pending():
+    """True while another live process is showing an approval dialog."""
+    try:
+        with open(LOCK_PATH, "r", encoding="utf-8") as fh:
+            lock = json.load(fh)
+        pid, until = int(lock["pid"]), float(lock["until"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    if pid == os.getpid() or time.time() > until:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True  # alive, but owned by someone else
+    return True
+'''
+
 _SOURCES['lib/policy.py'] = r'''"""Local authorisation layer.
 
 Codex gates every app behind two things: a service-side policy decision
@@ -2406,13 +2648,21 @@ Resolution order for every app-scoped tool call:
   2. local deny list -> fatal
   3. local allow list, or a remembered approval -> allow
   4. mode "open" -> allow
-  5. mode "ask"  -> MCP elicitation if the client supports it, else refuse
+  5. mode "ask"  -> ask the user: a native dialog (lib/dialog.py), or MCP
+     elicitation when `approvals.prompt` is "client" and the client supports it
   6. mode "allowlist" (default) -> refuse with instructions
+
+Browser tools are judged per site instead, against the policy's `browser` section
+(see the end of this module).
 """
 
-from . import config
+import time
+import urllib.parse
+
+from . import config, dialog
 
 POLICY_REQUEST = "ComputerUseIPCAppPolicyRequest"
+BROWSER_TARGET = "browser"
 
 
 class Denied(Exception):
@@ -2458,8 +2708,10 @@ def authorize(policy, target, app, elicitation=None):
     """Return the app identifier that should be handed to the service.
 
     `elicitation` is a callable(message, schema) -> dict or None, passed only when
-    the client can be prompted. It is consulted in "ask" mode alone.
+    the client can be prompted; it is used instead of the native dialog when the
+    policy's `approvals.prompt` is "client".
     """
+    _refuse_while_prompting()
     bundle = target["bundle_id"] or str(app)
     grant = target["app_path"] or bundle
     if _matches(policy["deny"], target, app):
@@ -2467,69 +2719,772 @@ def authorize(policy, target, app, elicitation=None):
                                                             config.policy_path()))
     if _preapproved(policy, target, app, bundle) or policy["mode"] == "open":
         return grant
-    if policy["mode"] == "ask" and elicitation is not None:
-        _ask(policy, elicitation, target, bundle)
+    if policy["mode"] == "ask":
+        subject = {"kind": "app", "name": target["display_name"], "id": bundle,
+                   "warning": target.get("warning"), "risk": target.get("risk")}
+        _ask(policy, elicitation, subject, "use %s" % target["display_name"], bundle)
         return grant
-    raise Denied(_refusal(policy, target, bundle))
+    raise Denied(_refusal(target, bundle))
 
 
 def _preapproved(policy, target, app, bundle):
-    """On the local allow list, or approved earlier and remembered."""
-    return (_matches(policy["allow"], target, app)
-            or (bool(bundle) and config.load_approvals().get(bundle) == "accepted"))
+    """On the local allow list, or approved earlier and still in force."""
+    return _matches(policy["allow"], target, app) or (bool(bundle) and _remembered(policy, bundle))
 
 
-def _ask(policy, elicitation, target, bundle):
-    accepted, persist = _prompt(elicitation, target)
-    if not accepted:
-        raise Denied("Computer Use was not approved to use %s." % target["display_name"])
-    if persist and policy.get("approvals", {}).get("persist", True) and bundle:
-        config.save_approval(bundle, "accepted")
+def _remembered(policy, key, approvals=None):
+    """Approved for good or for a while that has not run out, here or in approvals.json."""
+    approvals = config.load_approvals() if approvals is None else approvals
+    grants = (policy.get("_session_approvals", {}).get(key), approvals.get(key))
+    return any(config.approval_active(grant) for grant in grants)
 
 
-def _refusal(policy, target, bundle):
-    if policy["mode"] == "ask":
-        return ("Computer Use needs approval for %s, but no approval prompt can be shown here\n"
-                "  (CLI calls never can; an MCP client needs elicitation support).\n"
-                "  Add %r to \"allow\" in %s, or set \"mode\": \"open\"."
-                % (target["display_name"], bundle, config.policy_path()))
+def _refuse_while_prompting():
+    """Nothing runs while an approval dialog is open, so nothing can click it."""
+    if dialog.pending():
+        raise Denied("An approval dialog is waiting for the user; nothing runs until it is "
+                     "answered. Wait for the user instead of retrying.")
+
+
+def _ask(policy, elicitation, subject, what, key):
+    """Ask the user; a yes lasts `temporary_minutes`, "always" for good.
+
+    Both are kept in memory and, unless `persist` is off, in approvals.json, so every
+    later process (each CLI call is one) honours them too.
+    """
+    rules = policy["approvals"]
+    answer = _answer(policy, elicitation, dialog.message(subject, rules["temporary_minutes"]))
+    config.audit(policy, {"event": "approval", "target": key, "answer": answer})
+    if answer not in (dialog.TEMPORARY, dialog.ALWAYS):
+        raise Denied(_not_approved(answer, what, rules["timeout"]))
+    grant = "accepted"
+    if answer == dialog.TEMPORARY:
+        grant = {"until": int(time.time() + rules["temporary_minutes"] * 60)}
+    policy.setdefault("_session_approvals", {})[key] = grant
+    if rules["persist"]:
+        config.save_approval(key, grant)
+
+
+def _answer(policy, elicitation, text):
+    rules = policy["approvals"]
+    if rules["prompt"] == "client" and elicitation is not None:
+        return _elicit(elicitation, text)
+    return dialog.ask(text, timeout=rules["timeout"], minutes=rules["temporary_minutes"])
+
+
+def _not_approved(answer, what, timeout):
+    if answer == dialog.TIMEOUT:
+        return "Nobody answered the approval dialog within %ds, so Computer Use may not %s." % (
+            timeout, what)
+    if answer == dialog.UNAVAILABLE:
+        return ("Computer Use could not show an approval dialog here, so it may not %s. "
+                "Add it to the allow lists in %s instead." % (what, config.policy_path()))
+    return "The user did not approve Computer Use to %s." % what
+
+
+def _refusal(target, bundle):
     return ("Computer Use is in allowlist mode and %s (%s) is not allowed.\n"
-            "  Add %r to \"allow\" in %s, or switch \"mode\" to \"ask\" or \"open\"."
+            "  Add %r to \"allow\" in %s, or switch \"mode\" to \"ask\" to be asked each time."
             % (target["display_name"], bundle, bundle, config.policy_path()))
 
 
-def _prompt(elicitation, target):
-    lines = ['Allow Computer Use to use "%s"?' % target["display_name"]]
-    if target.get("warning"):
-        lines.append(str(target["warning"]))
-    if target["risk"]:
-        lines.append("Risk level: %s" % target["risk"])
+def _elicit(elicitation, text):
+    """The same question through MCP elicitation: TEMPORARY, ALWAYS or DENY."""
     schema = {
         "type": "object",
         "properties": {
             "approve": {"type": "boolean", "title": "Allow",
-                        "description": "Permit Computer Use to drive this app."},
-            "remember": {"type": "boolean", "title": "Remember this decision",
-                         "description": "Persist the approval for future sessions."},
+                        "description": "Permit Computer Use to do this for a while."},
+            "remember": {"type": "boolean", "title": "Always allow",
+                         "description": "Keep the approval for good instead."},
         },
         "required": ["approve"],
     }
     try:
-        result = elicitation("\n".join(lines), schema)
+        result = elicitation(text, schema)
     except Exception:
-        return False, False
-    if not isinstance(result, dict):
-        return False, False
-    if str(result.get("action", "")).lower() != "accept":
-        return False, False
+        return dialog.UNAVAILABLE
+    if not isinstance(result, dict) or str(result.get("action", "")).lower() != "accept":
+        return dialog.DENY
     content = result.get("content") or {}
-    return bool(content.get("approve")), bool(content.get("remember"))
+    if not content.get("approve"):
+        return dialog.DENY
+    return dialog.ALWAYS if content.get("remember") else dialog.TEMPORARY
+
+
+# --------------------------------------------------------------------------
+# browser: per-site read/write access
+#
+# The service knows nothing about browsers, so the local policy is the only gate.
+# Its `browser` section lists hosts: "read" lets the tools read page text, "write"
+# also lets them claim a tab, click and navigate, "deny" always wins. A pattern
+# covers the host and its subdomains (`github.com` covers `gist.github.com`); `*`
+# covers every site. `"browser"` in the top-level `deny` switches the tools off.
+# --------------------------------------------------------------------------
+
+BROWSER_VERBS = {"read": "read pages on", "write": "click and navigate on"}
+
+
+def url_host(url):
+    """Lower-case host of an http(s) URL; "" for anything else (about:blank, chrome://)."""
+    try:
+        parts = urllib.parse.urlsplit(str(url or "").strip())
+        host = parts.hostname or ""
+    except ValueError:
+        return ""
+    return host.lower() if parts.scheme in ("http", "https") else ""
+
+
+def _host_matches(patterns, host):
+    if not host:
+        return False
+    for pattern in patterns:
+        base = pattern[2:] if pattern.startswith("*.") else pattern
+        if base == "*" or host == base or host.endswith("." + base):
+            return True
+    return False
+
+
+def browser_enabled(policy):
+    """False when the top-level deny list switches the browser tools off."""
+    return not any(entry.lower() == BROWSER_TARGET for entry in policy["deny"])
+
+
+def require_browser(policy):
+    """Raise Denied when the top-level deny list switches the browser tools off."""
+    if not browser_enabled(policy):
+        raise Denied("The browser is on the local deny list (%s)." % config.policy_path())
+
+
+def browser_allowed(policy, level, host, approvals=None):
+    """True (allowed), False (denied) or None (undecided: ask, or refuse), no prompt."""
+    rules = policy["browser"]
+    if "*" in rules["deny"] or _host_matches(rules["deny"], host):
+        return False
+    granted = rules["write"] + (rules["read"] if level == "read" else [])
+    approvals = config.load_approvals() if approvals is None else approvals
+    levels = ("write",) if level == "write" else ("write", "read")
+    remembered = any(_remembered(policy, _approval_key(name, host), approvals) for name in levels)
+    if _host_matches(granted, host) or (host and remembered) or policy["mode"] == "open":
+        return True
+    return None
+
+
+def authorize_browser(policy, level, url, elicitation=None):
+    """Check one `level` ("read" or "write") operation on the page at `url`; return its host."""
+    _refuse_while_prompting()
+    require_browser(policy)
+    host = url_host(url)
+    verdict = browser_allowed(policy, level, host)
+    if verdict:
+        return host
+    if verdict is False:
+        raise Denied("%s is on the browser deny list (%s)." % (host, config.policy_path()))
+    if policy["mode"] == "ask" and host:
+        what = "%s %s" % (BROWSER_VERBS[level], host)
+        _ask(policy, elicitation, {"kind": level, "host": host}, what, _approval_key(level, host))
+        return host
+    raise Denied(_browser_refusal(level, host))
+
+
+def readable_tabs(policy, tabs):
+    """(tabs whose page may be read without asking, how many others were left out)."""
+    if not browser_enabled(policy):
+        return [], len(tabs)
+    approvals = config.load_approvals()
+    shown = [tab for tab in tabs
+             if browser_allowed(policy, "read", url_host(tab.get("url")), approvals)]
+    return shown, len(tabs) - len(shown)
+
+
+def _approval_key(level, host):
+    return "browser:%s:%s" % (level, host)
+
+
+def _browser_refusal(level, host):
+    path = config.policy_path()
+    if not host:
+        return ("Browser access to this tab is not allowed: it is not an http(s) page, "
+                "so only \"mode\": \"open\" in %s permits it." % path)
+    return ("Browser access is not allowed: %s is not on the browser %s list.\n"
+            "  Add %r to \"browser\" -> \"%s\" in %s, or switch \"mode\" to \"ask\" to be "
+            "asked each time." % (host, level, host, level, path))
 
 
 def screenshot_mode(policy, target):
     if _matches(policy.get("screen_deny") or [], target, target["bundle_id"]):
         return "off"
     return policy.get("screenshots", "image")
+'''
+
+_SOURCES['lib/browser.py'] = r'''"""Chromium browser access through OpenAI's Chrome plugin extension host.
+
+The Computer Use socket has no browser surface at all, and the plugin's own
+`browser-service` refuses to hand its backend to an independently spawned runtime
+(see AGENTS.md §4 for the measurements). What does work is talking to the
+**extension host** — the native messaging process Chrome/Brave spawns when the
+plugin's extension connects — which speaks 4-byte little-endian length-prefixed
+JSON-RPC 2.0 on a unix socket in `/tmp/codex-browser-use/`.
+
+    our node_repl kernel --(unix socket, framed JSON-RPC)--> extension host
+        --(native messaging)--> the browser extension --> your tab
+
+Methods used: `getInfo`, `getUserTabs`, `claimUserTab`, `attach`/`detach`,
+`executeCdp` (page text, navigation and clicks all go through CDP) and `turnEnded`,
+the only call that releases a claim. Every request carries the session envelope the
+host expects (`session_id`, `turn_id`, `session_context`). Nothing is installed.
+Which sites may be read or driven is decided by the caller (lib/policy.py).
+
+The host is spawned on demand by the browser and respawned while the extension's
+service worker is suspended, so connection errors are retried (see `_flapping`).
+"""
+
+import contextlib
+import glob
+import json
+import os
+import re
+import subprocess
+import time
+import uuid
+
+from .repl import NodeRepl
+
+# Extension hosts and plugin browser services rendezvous here (see AGENTS.md §4).
+HOST_SOCKET_DIR = "/tmp/codex-browser-use"
+REGISTRY = os.path.join(os.path.expanduser("~"), "Library", "Application Support",
+                        "OpenAI", "Codex", "chrome-native-hosts-v2.json")
+PLUGIN_GLOB = os.path.join(os.path.expanduser("~"), ".codex", "plugins", "cache",
+                           "*", "chrome", "*", "scripts", "browser-client.mjs")
+PLUGIN_HINT = ("the Chrome browser plugin is not installed. Open the desktop app's "
+               "Chrome plugin settings once; it writes %s" % REGISTRY)
+HOST_HINT = ("no Chrome extension host is running. Start Chrome (or another supported "
+             "Chromium browser) with the Codex/ChatGPT extension installed and open its "
+             "side panel, then retry.")
+# The native messaging host binary Chrome spawns, as it shows up in `lsof`.
+HOST_PROCESS_MARKERS = ("for Chrome", "extension-host", "codex-chrome-native-host")
+# Page text returned by browser_tab_context, in characters.
+TEXT_LIMIT = 40000
+
+
+class BrowserError(RuntimeError):
+    """Raised when the browser surface is missing or a host call fails."""
+
+
+def _read_json(path):
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return None
+
+
+def _usable(path):
+    return bool(path) and os.path.isfile(os.path.expanduser(path))
+
+
+def _registry_paths():
+    """Best entry from the descriptor the desktop app maintains (newest first)."""
+    data = _read_json(REGISTRY)
+    if not isinstance(data, dict):
+        return None
+    entries = [e for e in (data.get("entries") or []) if isinstance(e, dict)]
+    entries.sort(key=lambda e: str(e.get("updatedAt") or ""), reverse=True)
+    for entry in entries:
+        paths = entry.get("paths") or {}
+        if _usable(paths.get("browserClientPath")) and _usable(paths.get("browserServicePath")):
+            return {"source": REGISTRY}
+    return None
+
+
+def _cache_paths():
+    for client in sorted(glob.glob(PLUGIN_GLOB)):
+        if _usable(os.path.join(os.path.dirname(client), "browser-service.mjs")):
+            return {"source": os.path.dirname(os.path.dirname(client))}
+    return None
+
+
+def plugin_paths():
+    """Where the Chrome plugin lives, or None when it is not installed."""
+    return _registry_paths() or _cache_paths()
+
+
+def _socket_holders(directory):
+    """{socket path: command name} for the unix sockets bound under `directory`.
+
+    Tells the extension host apart from the plugin's browser-service sockets that live
+    in the same directory (and belong to other runtimes, which we must not poke).
+    `lsof -- <path>` does not match unix sockets by path on current macOS, so all of
+    them are listed once (`-U`) and ours picked by name. `ps` is useless inside a
+    sandbox, `lsof` is not.
+    """
+    try:
+        out = subprocess.run(["lsof", "-nP", "-U", "-Fcn"], capture_output=True,
+                             text=True, timeout=5).stdout
+    except Exception:
+        return {}
+    holders, command, prefix = {}, None, directory.rstrip("/") + "/"
+    for line in out.splitlines():
+        if line.startswith("c"):
+            command = line[1:].strip()
+        elif line.startswith("n") and line[1:].startswith(prefix):
+            holders[line[1:].strip()] = command
+    return holders
+
+
+def host_sockets(directory=HOST_SOCKET_DIR):
+    """Sockets an extension host holds right now, newest first.
+
+    Files left behind by earlier hosts have no holder, so they drop out. There is
+    deliberately no connect probe: a host serves a single connection and exits as
+    soon as that connection closes, so probing would kill the host we want.
+    """
+    try:
+        names = [n for n in os.listdir(directory) if n.endswith(".sock")]
+    except OSError:
+        return []
+    holders = _socket_holders(directory)
+    found = [p for p in (os.path.join(directory, n) for n in names)
+             if _is_host(holders.get(p))]
+    return sorted(found, key=_mtime, reverse=True)
+
+
+def _is_host(holder):
+    return bool(holder) and any(m.lower() in holder.lower() for m in HOST_PROCESS_MARKERS)
+
+
+def _mtime(path):
+    try:
+        return os.stat(path).st_mtime
+    except OSError:
+        return 0.0
+
+
+def _flapping(message):
+    """True for errors that mean "the host moved", not "the request was wrong"."""
+    text = str(message or "").lower()
+    return any(hint in text for hint in (
+        "not connected to an extension host",
+        "no chrome extension host is running",
+        "timed out waiting for",
+        "closed the connection",
+        "closed before response",
+    ))
+
+
+def _tab_id(value):
+    """Tab ids are integers to the extension's chrome.tabs API, strings in JSON args."""
+    text = str(value).strip()
+    if text.lstrip("-").isdigit():
+        return int(text)
+    return text
+
+
+def _json_reply(text):
+    """The JSON value the kernel wrote.
+
+    node_repl can put notes (e.g. "Warning: … was declared with const") on lines
+    before the value, so decode from the first line that starts a JSON document.
+    """
+    if not isinstance(text, str):
+        return None
+    decoder = json.JSONDecoder()
+    for match in re.finditer(r"^[ \t]*[\[{]", text, re.M):
+        try:
+            return decoder.raw_decode(text, match.end() - 1)[0]
+        except ValueError:
+            continue
+    return None
+
+
+class HostClient(object):
+    """Browser client that speaks to the extension host through node_repl.
+
+    The host validates its peer's code signature, so a plain Python socket is accepted
+    and then dropped; `node_repl` (OpenAI-signed, the same hop the Computer Use socket
+    needs) is accepted. HELPERS is installed once per kernel: it keeps one connection,
+    frames each request as 4-byte little-endian length + JSON, and adds the session
+    envelope the plugin itself sends.
+    """
+
+    HELPERS = """
+globalThis.__cuaNet = globalThis.__cuaNet || await import("node:net");
+if (!globalThis.__cuaHost) {
+  const state = {sock: null, buf: Buffer.alloc(0), nextId: 0, waiters: new Map(), path: null,
+                 session: {session_id: "cua-bootstrap", turn_id: "cua-bootstrap",
+                           session_context: "live"}};
+  const frame = obj => {
+    const body = Buffer.from(JSON.stringify(obj), "utf8");
+    const out = Buffer.alloc(4 + body.length);
+    out.writeUInt32LE(body.length, 0);
+    body.copy(out, 4);
+    return out;
+  };
+  const listen = sock => {
+    sock.on("data", chunk => {
+      state.buf = Buffer.concat([state.buf, chunk]);
+      while (state.buf.length >= 4) {
+        const size = state.buf.readUInt32LE(0);
+        if (state.buf.length < 4 + size) return;
+        let message = null;
+        try { message = JSON.parse(state.buf.slice(4, 4 + size).toString("utf8")); } catch (e) {}
+        state.buf = state.buf.slice(4 + size);
+        if (message && state.waiters.has(message.id)) {
+          const settle = state.waiters.get(message.id);
+          state.waiters.delete(message.id);
+          settle(message);
+        }
+      }
+    });
+    sock.on("close", () => { state.sock = null; });
+    sock.on("error", () => { state.sock = null; });
+  };
+  globalThis.__cuaHost = state;
+  globalThis.__cuaHostOpen = async candidates => {
+    // Only the sockets Python vetted as extension hosts (newest first): the same
+    // directory also holds other runtimes' browser-service sockets.
+    for (const path of candidates || []) {
+      const sock = globalThis.__cuaNet.connect(path);
+      const opened = await new Promise(resolve => {
+        sock.once("connect", () => resolve(true));
+        sock.once("error", () => resolve(false));
+        setTimeout(() => resolve(false), 900);
+      });
+      if (!opened) { try { sock.destroy(); } catch (e) {} continue; }
+      state.buf = Buffer.alloc(0);
+      state.sock = sock;
+      state.path = path;
+      listen(sock);
+      const probe = await globalThis.__cuaHostCall("getInfo", {}, 5000, true).catch(() => null);
+      if (probe && probe.result && probe.result.type) return {path: path, info: probe.result};
+      try { sock.destroy(); } catch (e) {}
+      state.sock = null;
+    }
+    return null;
+  };
+  globalThis.__cuaHostCall = (method, params, timeoutMs, raw) => new Promise(resolve => {
+    if (!state.sock) { resolve({error: {message: "not connected to an extension host"}}); return; }
+    const id = ++state.nextId;
+    state.waiters.set(id, message => {
+      if (raw) { resolve(message); return; }
+      if (message.error) { resolve({error: message.error}); return; }
+      resolve({result: message.result});
+    });
+    // Explicit ids in params (turnEnded) win over the active session envelope.
+    state.sock.write(frame({jsonrpc: "2.0", id: id, method: method,
+                            params: Object.assign({}, state.session, params || {})}));
+    setTimeout(() => {
+      if (state.waiters.has(id)) {
+        state.waiters.delete(id);
+        resolve({error: {message: "timed out waiting for " + method}});
+      }
+    }, timeoutMs || 20000);
+  });
+}
+nodeRepl.write("helpers-ready");
+"""
+
+    def __init__(self, log=None, timeout=120.0):
+        self._log = log or (lambda *_: None)
+        self._timeout = timeout
+        self._repl = None
+        self._ready = False
+        self._session = None
+        self._held = None
+        self._info = None
+
+    # -- kernel ------------------------------------------------------------
+
+    def _kernel(self):
+        """The node_repl kernel, with HELPERS installed; respawned when it died."""
+        if self._repl is not None and self._repl.alive():
+            return self._repl
+        repl = NodeRepl(log=self._log).start()
+        if "helpers-ready" not in repl.eval(self.HELPERS, timeout=60.0, title="browser helpers"):
+            repl.close()
+            raise BrowserError("could not install the browser helpers in node_repl")
+        self._repl, self._ready, self._info = repl, False, None
+        return repl
+
+    def close(self):
+        # Never leave a claimed tab behind: the extension only releases on turn end.
+        try:
+            if self._held:
+                self.release()
+        except Exception as exc:
+            self._log("could not release held tabs on close: %s" % exc)
+        if self._repl is not None:
+            self._repl.close()
+            self._repl = None
+        self._ready = False
+        self._info = None
+
+    def _eval(self, body, timeout=None):
+        text = self._kernel().eval(body, timeout=timeout or self._timeout, title="browser host")
+        return _json_reply(text)
+
+    def _ensure(self):
+        """Connect to a live extension host, once per kernel."""
+        if self._ready and self._info:
+            return self._info
+        candidates = host_sockets()
+        opened = self._eval("nodeRepl.write(JSON.stringify(await __cuaHostOpen(%s)))"
+                            % json.dumps(candidates)) if candidates else None
+        if not opened:
+            raise BrowserError(HOST_HINT)
+        self._ready = True
+        self._info = opened.get("info") or {}
+        return self._info
+
+    def _call(self, method, params=None, timeout_ms=20000, attempts=5):
+        """One host call, retrying while the connection is merely flapping.
+
+        With the extension's side panel closed its service worker gets suspended and the
+        native host is respawned repeatedly (a fresh socket every few seconds), so a call
+        can land on a host that is already dying. Those errors are transient: discover a
+        fresh host and try again. Real errors are raised immediately.
+        """
+        return self._retry(method, attempts,
+                           lambda: self._call_once(method, params, timeout_ms))
+
+    def _retry(self, what, attempts, fn):
+        attempts = max(1, attempts)
+        for attempt in range(attempts):
+            try:
+                return fn()
+            except BrowserError as exc:
+                if attempt + 1 >= attempts or not _flapping(str(exc)):
+                    raise
+                self._log("extension host flapped on %s, retrying" % what)
+                time.sleep(1.0)
+        raise BrowserError("extension host call %s failed" % what)
+
+    def _call_once(self, method, params, timeout_ms):
+        self._ensure()
+        reply = self._eval("nodeRepl.write(JSON.stringify(await __cuaHostCall(%s, %s, %d)))"
+                           % (json.dumps(method), json.dumps(params or {}), timeout_ms))
+        if not isinstance(reply, dict):
+            raise BrowserError("extension host call %s returned %r" % (method, reply))
+        if not reply.get("error"):
+            return reply.get("result")
+        self._ready = False  # the host may have gone away; rediscover on the next call
+        self._info = None
+        error = reply["error"]
+        message = error.get("message") if isinstance(error, dict) else error
+        raise BrowserError("%s: %s" % (method, message))
+
+    # -- sessions ----------------------------------------------------------
+    #
+    # The extension books tab claims per session/turn and only `turnEnded` releases
+    # them, so a claim that is never ended locks the user's tab out. Two kinds of
+    # session are used here:
+    #   * a temporary one per call, ended as soon as the call returns;
+    #   * one "held" session, created by browser_claim_tab and ended by
+    #     browser_release (or when this client closes).
+
+    @staticmethod
+    def _new_ids():
+        return {"session_id": "cua-" + str(uuid.uuid4()),
+                "turn_id": "cua-" + str(uuid.uuid4())}
+
+    def _activate(self, ids):
+        self._kernel().eval("globalThis.__cuaHost.session.session_id = %s;"
+                            " globalThis.__cuaHost.session.turn_id = %s;"
+                            % (json.dumps(ids["session_id"]), json.dumps(ids["turn_id"])),
+                            timeout=30.0, title="browser session")
+        self._session = ids
+
+    def _fresh_session(self):
+        ids = self._new_ids()
+        self._activate(ids)
+        return ids
+
+    def held_tabs(self):
+        return sorted(self._held["tabs"]) if self._held else []
+
+    def _end_session(self, ids):
+        try:
+            self._call("turnEnded", {"session_id": ids["session_id"],
+                                     "turn_id": ids["turn_id"]}, 20000)
+        except BrowserError as exc:
+            self._log("turnEnded failed: %s" % exc)
+
+    def _claim(self, tab):
+        try:
+            self._call("claimUserTab", {"tabId": tab}, 20000)
+        except BrowserError as exc:
+            message = str(exc)
+            if "already part of browser session" not in message:
+                raise
+            current = (self._session or {}).get("session_id")
+            if current and current in message:
+                return  # our own retry landed after the claim had already succeeded
+            raise BrowserError(
+                "%s. The tab is still claimed by an earlier browser session (a leftover "
+                "from a crashed or interrupted run); reload the Codex/ChatGPT extension "
+                "in the browser, or use another tab." % message)
+
+    def _detach(self, tab):
+        try:
+            self._call("detach", {"tabId": tab}, 20000)
+        except BrowserError as exc:
+            self._log("could not detach %s: %s" % (tab, exc))
+
+    @contextlib.contextmanager
+    def _attached(self, tab):
+        """CDP access to a claimed tab for the duration of the block."""
+        try:
+            self._call("attach", {"tabId": tab}, 20000)
+            yield tab
+        finally:
+            self._detach(tab)
+
+    def _in_session(self, tab_id, action):
+        """(action(tab), held) on a claimed, attached tab.
+
+        A tab held by browser_claim_tab stays claimed afterwards; anything else runs in
+        a temporary session that is ended in the `finally`, so nothing leaks.
+        """
+        tab = _tab_id(tab_id)
+        held = bool(self._held and tab in self._held["tabs"])
+        temporary = None if held else self._fresh_session()
+        if held:
+            self._activate(self._held["ids"])
+        try:
+            if temporary is not None:
+                self._claim(tab)
+            with self._attached(tab):
+                return action(tab), held
+        finally:
+            if temporary is not None:
+                self._end_session(temporary)
+                self._session = None
+
+    def _evaluate(self, tab, expression, timeout_ms=40000, attempts=3):
+        """Evaluate a JSON.stringify(...) expression in the page; its decoded value, or {}."""
+        result = self._call("executeCdp", {
+            "target": {"tabId": tab},
+            "method": "Runtime.evaluate",
+            "commandParams": {"expression": expression, "returnByValue": True},
+        }, timeout_ms, attempts=attempts)
+        value = ((result or {}).get("result") or {}).get("value")
+        try:
+            decoded = json.loads(value) if isinstance(value, str) else None
+        except ValueError:
+            decoded = None
+        return decoded if isinstance(decoded, dict) else {}
+
+    # -- operations --------------------------------------------------------
+
+    def info(self):
+        """Backend info: type, family, name, capabilities, extension instance."""
+        return self._retry("getInfo", 5, self._ensure)
+
+    def tabs(self):
+        """The user's open top-level tabs, without claiming them."""
+        result = self._call("getUserTabs", {}, 20000)
+        return [t for t in result if isinstance(t, dict)] if isinstance(result, list) else []
+
+    def tab_context(self, tab_id, expected_url=None):
+        """Title, url and up to TEXT_LIMIT characters of page text for one tab.
+
+        This extension build implements neither `executeTabRead` nor the
+        `browser_user_get_tab_context` command, so the page is read the way a browser
+        agent does it: claim the tab into a session, attach, evaluate a small expression
+        over CDP, then end the turn so the claim is released.
+        """
+        expression = ("JSON.stringify({title: document.title, url: location.href, "
+                      "text: ((document.body && (document.body.innerText "
+                      "|| document.body.textContent)) || '').slice(0, %d)})" % (TEXT_LIMIT + 1))
+
+        def action(tab):
+            page = self._evaluate(tab, expression)
+            if not isinstance(page.get("text"), str):
+                raise BrowserError("the tab did not return readable text")
+            return page
+
+        page, held = self._in_session(tab_id, action)
+        text = page["text"]
+        return {"url": page.get("url") or expected_url, "title": page.get("title"),
+                "text": text[:TEXT_LIMIT], "truncated": len(text) > TEXT_LIMIT, "held": held}
+
+    def claim_tab(self, tab_id):
+        """Claim a tab and keep it for later calls, until release() runs."""
+        tab = _tab_id(tab_id)
+        if self._held is None:
+            self._held = {"ids": self._fresh_session(), "tabs": set()}
+        else:
+            self._activate(self._held["ids"])
+        if tab not in self._held["tabs"]:
+            self._claim(tab)
+            self._held["tabs"].add(tab)
+        with self._attached(tab):
+            pass  # proves the tab can be scripted (chrome:// pages cannot)
+        return {"id": tab, "held": True, "heldTabs": self.held_tabs()}
+
+    def release(self):
+        """End the held session: every tab claimed by browser_claim_tab is released."""
+        if not self._held:
+            return []
+        tabs = sorted(self._held["tabs"])
+        ids = self._held["ids"]
+        self._activate(ids)
+        for tab in tabs:
+            self._detach(tab)
+        self._end_session(ids)
+        self._held = None
+        self._session = None
+        return tabs
+
+    def navigate(self, tab_id, url, wait_seconds=15.0):
+        """Load `url` in a tab and wait for the load event."""
+        target = str(url or "").strip()
+        if not target:
+            raise BrowserError("url is required")
+
+        def action(tab):
+            self._call("executeCdp", {"target": {"tabId": tab}, "method": "Page.navigate",
+                                      "commandParams": {"url": target}}, 40000)
+            page, deadline = {}, time.time() + wait_seconds
+            while time.time() < deadline and not (page.get("state") == "complete"
+                                                  and page.get("url")):
+                time.sleep(0.5)
+                page = self._evaluate(tab, "JSON.stringify({state: document.readyState, "
+                                           "title: document.title, url: location.href})", 20000)
+            return {"id": tab, "url": page.get("url") or target,
+                    "title": page.get("title"), "readyState": page.get("state")}
+
+        landed, held = self._in_session(tab_id, action)
+        landed["held"] = held
+        return landed
+
+    def click(self, tab_id, selector, host=None):
+        """Click the first element matching a CSS selector in a tab.
+
+        With `host`, the click only happens while the page is still on that host, so a
+        page that moved to another site after the policy check is left alone.
+        """
+        selector = str(selector or "").strip()
+        if not selector:
+            raise BrowserError("selector is required")
+        expression = ("(() => { const host = %s;"
+                      " if (host !== null && location.hostname.toLowerCase() !== host)"
+                      " return JSON.stringify({found: false, error: 'the page moved to another"
+                      " site before the click'});"
+                      " const el = document.querySelector(%s);"
+                      " if (!el) return JSON.stringify({found: false});"
+                      " el.scrollIntoView({block: 'center'}); el.click();"
+                      " return JSON.stringify({found: true, tag: el.tagName,"
+                      " text: (el.innerText || el.value || '').slice(0, 120)}); })()"
+                      % (json.dumps(host), json.dumps(selector)))
+
+        def action(tab):
+            # One attempt only: a lost response must not turn into a second click.
+            return dict(self._evaluate(tab, expression, attempts=1), id=tab)
+
+        outcome, held = self._in_session(tab_id, action)
+        outcome["held"] = held
+        return outcome
 '''
 
 _SOURCES['lib/mcp_stdio.py'] = r'''"""Minimal MCP stdio transport (newline-delimited JSON-RPC 2.0).
@@ -3020,7 +3975,10 @@ await (async () => {
       }
       buf = buf.subarray(4 + len);
       const slot = pending.get(msg.id);
-      if (slot) { pending.delete(msg.id); slot(msg); }
+      if (slot) {
+        pending.delete(msg.id);
+        slot(msg);
+      }
     }
   };
 
@@ -3132,6 +4090,8 @@ import argparse
 import base64
 import json
 import os
+import signal
+import subprocess
 import sys
 import threading
 import time
@@ -3140,7 +4100,9 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib import config, guard, policy as policy_mod, vendor_fetch
+from lib import browser as browser_mod
+from lib import config, dialog, guard, policy as policy_mod, vendor_fetch
+from lib.browser import BrowserError, HostClient
 from lib.mcp_stdio import StdioServer
 from lib.repl import NodeRepl, ReplError
 
@@ -3149,6 +4111,7 @@ VERSION = config.VERSION
 LIST_APPS = "ComputerUseIPCListAppsRequest"
 GET_SKYSHOT = "ComputerUseIPCAppGetSkyshotRequest"
 PERFORM_ACTION = "ComputerUseIPCAppPerformActionRequest"
+FRONTMOST_WINDOW = "ComputerUseIPCFrontmostWindowRequest"
 
 INSTRUCTIONS = """\
 Computer Use drives real macOS apps through the accessibility tree and screenshots.
@@ -3169,7 +4132,10 @@ Notes:
   - press_key and type_text target the given app, so they cannot fire global
     shortcuts.
   - Every app is checked against the service's policy and this server's local
-    policy before anything is driven.
+    policy before anything is driven. Browser tools are checked per site:
+    browser_status shows which sites may be read and which may be driven.
+  - In "ask" mode a system dialog asks the user. While it is open every action is
+    refused: wait for the user, and never try to answer the dialog yourself.
 """
 
 MOUSE_BUTTONS = {"left": 0, "l": 0, "right": 1, "r": 1, "middle": 2, "m": 2}
@@ -3269,18 +4235,70 @@ TOOLS = [
     _tool("computer_use_status",
           "Report bridge health: service socket, Codex app, node_repl, policy mode.",
           read_only=True),
+    _tool("browser_status",
+          "Report the Chrome plugin runtime and the extension host the browser tools "
+          "talk to (backend type/family/name, capabilities, held tabs), plus the browser "
+          "policy: which sites may be read and which may be driven.",
+          read_only=True),
+    _tool("browser_tabs",
+          "List the user's open top-level browser tabs (id, title, url, tab group) "
+          "without claiming them. Only tabs on sites the browser policy lets you read "
+          "are listed; the others are just counted in `hidden`.",
+          read_only=True),
+    _tool("browser_tab_context",
+          "Read an open tab's title, url and visible page text (up to 40,000 "
+          "characters). Needs read access to the tab's site; the tab is claimed only "
+          "for the duration of the read.",
+          {"tab_id": _prop("string", "Tab id from browser_tabs")},
+          ["tab_id"], read_only=True),
+    _tool("browser_claim_tab",
+          "Claim an open tab and hold it for this server until browser_release runs, so "
+          "later calls do not re-claim it. Needs write access to the tab's site. MCP "
+          "only: a CLI call exits at once, so use browser_navigate / browser_click there.",
+          {"tab_id": _prop("string", "Tab id from browser_tabs")},
+          ["tab_id"]),
+    _tool("browser_release",
+          "Release every tab this server claimed, ending the browser session. Call it "
+          "when finished with a tab claimed by browser_claim_tab. Never blocked by policy."),
+    _tool("browser_navigate",
+          "Load an http(s) URL in an open tab and wait for it to finish loading. Needs "
+          "write access to both the tab's current site and the destination. Claims the "
+          "tab for the duration of the call unless browser_claim_tab already holds it.",
+          {"tab_id": _prop("string", "Tab id from browser_tabs"),
+           "url": _prop("string", "Absolute http(s) URL to load")},
+          ["tab_id", "url"]),
+    _tool("browser_click",
+          "Click the first element matching a CSS selector in an open tab, after "
+          "scrolling it into view. Needs write access to the tab's site. Claims the tab "
+          "for the duration of the call unless browser_claim_tab already holds it.",
+          {"tab_id": _prop("string", "Tab id from browser_tabs"),
+           "selector": _prop("string", "CSS selector, e.g. '#submit' or 'a.more'")},
+          ["tab_id", "selector"]),
+    _tool("frontmost_window",
+          "Report which app and window is frontmost right now: bundle identifier, app "
+          "name and window title. Actions need the target app in front, so this is how "
+          "to check before acting.", read_only=True),
+    _tool("focus_app",
+          "Bring an app to the front (locally, via `open`, then verified against the "
+          "service). Actions require the target app to be frontmost and no service request "
+          "raises a window, so use this before acting when the app may be behind others.",
+          {"app": _prop("string", "App name, full app path, or unambiguous bundle identifier")},
+          ["app"]),
 ]
 
 
 class ComputerUseServer(StdioServer):
-    def __init__(self, screenshots=None, log=None):
+    def __init__(self, screenshots=None, log=None, one_shot=False):
         super(ComputerUseServer, self).__init__(
             "codex-computer-use", VERSION, instructions=INSTRUCTIONS, log=log)
         self._log = log or (lambda *_: None)
         self.policy = config.load_policy()
         if screenshots:
             self.policy["screenshots"] = screenshots
+        # One tool call per process (the CLI): nothing may be held across calls.
+        self._one_shot = one_shot
         self.repl = None
+        self._browser = None
         self._repl_lock = threading.Lock()
         self.handlers = {
             "tools/list": lambda params: {"tools": TOOLS},
@@ -3360,6 +4378,13 @@ class ComputerUseServer(StdioServer):
                 self.repl.close()
             self.repl = None
 
+    def shutdown(self):
+        """Leave nothing behind: release held browser tabs, stop the kernels."""
+        if self._browser is not None:
+            self._browser.close()
+            self._browser = None
+        self.reset_bridge()
+
     def call(self, request_type, payload, timeout=120.0):
         """Send a service request, restarting the bridge once on transport loss."""
         for attempt in (0, 1):
@@ -3382,13 +4407,16 @@ class ComputerUseServer(StdioServer):
                               {"message": message, "requestedSchema": schema}, timeout=300.0)
         return result if isinstance(result, dict) else None
 
+    def _elicitation(self):
+        """The approval prompt, or None when the client cannot show one."""
+        return self.elicit if self.supports_elicitation() else None
+
     def authorised_app(self, app):
         if not isinstance(app, str) or not app.strip():
             raise ValueError("app is required")
         app = app.strip()
         target = policy_mod.resolve_target(self.bridge(), app)
-        elicitation = self.elicit if self.supports_elicitation() else None
-        resolved = policy_mod.authorize(self.policy, target, app, elicitation=elicitation)
+        resolved = policy_mod.authorize(self.policy, target, app, elicitation=self._elicitation())
         config.audit(self.policy, {
             "event": "app_authorised",
             "app": target["bundle_id"],
@@ -3528,6 +4556,159 @@ class ComputerUseServer(StdioServer):
             "elementID": self._element_id(args),
         }}, "perform_secondary_action")
 
+    # -- browser -----------------------------------------------------------
+    #
+    # The service knows nothing about browsers, so only the policy's `browser`
+    # section applies, judged per site from the tab's own url: "read" for page text,
+    # "write" for claiming, clicking and navigating (see lib/policy.py).
+
+    def browser_client(self):
+        if self._browser is None:
+            self._browser = HostClient(log=self._log)
+        return self._browser
+
+    def _browser_tab(self, tab_id):
+        """The user's open tab with this id; its url is what the policy judges."""
+        policy_mod.require_browser(self.policy)
+        for tab in self.browser_client().tabs():
+            if str(tab.get("id")) == str(tab_id).strip():
+                return tab
+        raise ValueError("no open browser tab has id %s; call browser_tabs for current ids"
+                         % tab_id)
+
+    def authorised_tab(self, args, level):
+        """(tab, host) for args["tab_id"], once `level` access to its site is allowed."""
+        tab = self._browser_tab(_required(args, "tab_id"))
+        return tab, self._authorise_page(level, tab.get("url"))
+
+    def _authorise_page(self, level, url):
+        return policy_mod.authorize_browser(self.policy, level, url, self._elicitation())
+
+    def tool_browser_status(self, args):
+        plugin = browser_mod.plugin_paths()
+        enabled = policy_mod.browser_enabled(self.policy)
+        info = {
+            "plugin": plugin["source"] if plugin else "(not installed)",
+            "extensionHosts": [os.path.basename(p) for p in browser_mod.host_sockets()],
+            "policy": dict(self.policy["browser"], mode=self.policy["mode"], enabled=enabled),
+        }
+        if not enabled:
+            return self._json(info)
+        try:
+            info["backend"] = self.browser_client().info()
+            info["heldTabs"] = self.browser_client().held_tabs()
+        except BrowserError as exc:
+            info["backend"] = None
+            info["hint"] = str(exc)
+        return self._json(info)
+
+    def tool_browser_tabs(self, args):
+        policy_mod.require_browser(self.policy)
+        shown, hidden = policy_mod.readable_tabs(self.policy, self.browser_client().tabs())
+        self._audit_browser("browser_tabs")
+        listing = {"tabs": _render_tabs(shown), "hidden": hidden}
+        if hidden:
+            listing["hint"] = ("%d tab(s) are on sites the browser policy does not let you "
+                               "read; the user can add those sites to \"browser\" -> \"read\" "
+                               "in %s." % (hidden, config.policy_path()))
+        return self._json(listing)
+
+    def tool_browser_tab_context(self, args):
+        tab, host = self.authorised_tab(args, "read")
+        context = self.browser_client().tab_context(tab["id"], tab.get("url"))
+        if policy_mod.url_host(context.get("url")) != host:
+            # The page moved on since browser_tabs: its new site must be readable too.
+            self._authorise_page("read", context.get("url"))
+        self._audit_browser("browser_tab_context", tab, host)
+        return self._json(context)
+
+    def tool_browser_claim_tab(self, args):
+        if self._one_shot:
+            raise ValueError("browser_claim_tab needs a long-running MCP server: a CLI call "
+                             "exits right away and has to release the tab again. Use "
+                             "browser_navigate / browser_click, which claim and release "
+                             "within one call.")
+        tab, host = self.authorised_tab(args, "write")
+        claimed = self.browser_client().claim_tab(tab["id"])
+        claimed.update(url=tab.get("url"), title=tab.get("title"))
+        self._audit_browser("browser_claim_tab", tab, host)
+        return self._json(claimed)
+
+    def tool_browser_release(self, args):
+        """Never gated: a tightened policy must not be able to strand a claimed tab."""
+        released = self._browser.release() if self._browser is not None else []
+        self._audit_browser("browser_release")
+        return self._json({"released": released})
+
+    def tool_browser_navigate(self, args):
+        url = str(_required(args, "url")).strip()
+        if not policy_mod.url_host(url):
+            raise ValueError("url must be an absolute http(s) URL")
+        tab = self._browser_tab(_required(args, "tab_id"))
+        if policy_mod.url_host(tab.get("url")):  # a blank page has nothing to lose
+            self._authorise_page("write", tab.get("url"))
+        host = self._authorise_page("write", url)
+        landed = self.browser_client().navigate(tab["id"], url)
+        if not policy_mod.browser_allowed(self.policy, "read",
+                                          policy_mod.url_host(landed.get("url"))):
+            landed.pop("title", None)  # redirected to a site we may not read
+        self._audit_browser("browser_navigate", tab, host)
+        return self._json(landed)
+
+    def tool_browser_click(self, args):
+        selector = _required(args, "selector")
+        tab, host = self.authorised_tab(args, "write")
+        outcome = self.browser_client().click(tab["id"], selector, host)
+        self._audit_browser("browser_click", tab, host)
+        return self._json(outcome)
+
+    def _audit_browser(self, tool, tab=None, host=None):
+        # Tab id and site only: full URLs can carry tokens and query secrets.
+        config.audit(self.policy, {"event": "browser_action", "tool": tool,
+                                   "tab": (tab or {}).get("id"), "host": host})
+
+    # -- window focus ------------------------------------------------------
+
+    def _frontmost(self, timeout=60.0):
+        result = self.call(FRONTMOST_WINDOW, {}, timeout=timeout)
+        return result if isinstance(result, dict) else {}
+
+    def tool_frontmost_window(self, args):
+        """Window-level API: which window the service would act on right now."""
+        result = self._frontmost()
+        config.audit(self.policy, {"event": "frontmost_window",
+                                   "app": result.get("bundleIdentifier")})
+        return self._json({key: result.get(key)
+                           for key in ("bundleIdentifier", "name", "windowTitle")})
+
+    def tool_focus_app(self, args):
+        """Raise an app's window locally; no service request can do this."""
+        _, target = self.authorised_app(args.get("app"))
+        bundle, path = target.get("bundle_id") or "", target.get("app_path") or ""
+        if not (bundle or path):
+            raise RuntimeError("could not focus %s: no bundle identifier or app path"
+                               % target["display_name"])
+        _open_app(["-b", bundle] if bundle else ["-a", path], target["display_name"])
+        frontmost = self._frontmost_bundle(bundle)
+        config.audit(self.policy, {"event": "action", "tool": "focus_app", "app": bundle})
+        return self._json({"ok": True, "tool": "focus_app", "app": bundle or path,
+                           "frontmost": frontmost,
+                           "focused": (frontmost == bundle) if bundle else None})
+
+    def _frontmost_bundle(self, bundle, attempts=10):
+        """Wait briefly for the app to actually reach the front, per the service."""
+        current = None
+        for _ in range(max(1, attempts)):
+            time.sleep(0.2)
+            try:
+                current = self._frontmost(timeout=30.0).get("bundleIdentifier")
+            except Exception as exc:
+                self._log("could not verify focus: %s" % exc)
+                return None
+            if not bundle or current == bundle:
+                break
+        return current
+
     # -- helpers -----------------------------------------------------------
 
     def _action(self, app, target, action, tool_name):
@@ -3609,6 +4790,9 @@ class ComputerUseServer(StdioServer):
     def _text(self, text):
         return {"content": [{"type": "text", "text": text}]}
 
+    def _json(self, value):
+        return self._text(json.dumps(value, indent=2, ensure_ascii=False))
+
     def _error(self, message):
         return {"content": [{"type": "text", "text": message}], "isError": True}
 
@@ -3658,13 +4842,24 @@ def _environment_report(policy):
         "launchAgent": guard.agent_plist_path() if guard.agent_installed() else "(not installed)",
         "launchAgentLoaded": guard.agent_loaded(),
         "nodeRepl": config.node_repl_command()[0],
-        "policyMode": policy["mode"],
-        "policyPath": config.policy_path(),
-        "screenshots": policy["screenshots"],
     }
+    info.update(_policy_report(policy))
+    plugin = browser_mod.plugin_paths()
+    info["browserPlugin"] = plugin["source"] if plugin else "(not installed)"
     if not vendor:
         info["vendorHint"] = guard.fetch_vendor_hint()
     return info
+
+
+def _policy_report(policy):
+    return {
+        "policyMode": policy["mode"],
+        "policyPath": config.policy_path(),
+        "screenshots": policy["screenshots"],
+        "approvalPrompt": policy["approvals"]["prompt"],
+        "temporaryApprovalMinutes": policy["approvals"]["temporary_minutes"],
+        "approvalPending": dialog.pending(),
+    }
 
 
 def _is_number(value):
@@ -3697,8 +4892,7 @@ def _read_image(url):
     media type is sniffed from the payload rather than assumed.
     """
     if url.startswith("file://"):
-        path = urllib.request.url2pathname(urllib.parse.urlparse(url).path)
-        with open(path, "rb") as fh:
+        with open(_file_path(url), "rb") as fh:
             payload = fh.read()
     elif url.startswith("data:"):
         header, _, encoded = url.partition(",")
@@ -3711,6 +4905,49 @@ def _read_image(url):
         if mime.startswith("image/"):
             return base64.b64encode(payload).decode("ascii"), mime
     return base64.b64encode(payload).decode("ascii"), _sniff_mime(payload)
+
+
+def _required(args, key):
+    value = args.get(key)
+    if value is None or not str(value).strip():
+        raise ValueError("%s is required" % key)
+    return value
+
+
+def _open_app(argv, name):
+    """`open <argv>`: bring an app to the front, or explain why it did not come."""
+    try:
+        subprocess.run(["open"] + argv, check=True, capture_output=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("focusing %s timed out" % name)
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or b"").decode("utf-8", "replace").strip()
+        raise RuntimeError("could not focus %s (%s): %s" % (name, argv[-1], detail or exc))
+
+
+def _render_tabs(tabs):
+    """The user's tabs, trimmed to what a caller needs to pick one."""
+    rendered = []
+    for tab in tabs or []:
+        entry = {key: tab[key] for key in ("id", "title", "url", "tabGroup", "lastOpened")
+                 if tab.get(key) is not None}
+        if entry:
+            rendered.append(entry)
+    return rendered
+
+
+def _file_path(url):
+    """Local path of a `file://` URL; anything else is returned unchanged."""
+    if url.startswith("file://"):
+        return urllib.request.url2pathname(urllib.parse.urlparse(url).path)
+    return url
+
+
+def _state_file(kind, name):
+    """A fresh, timestamped path under <state>/<kind>/."""
+    directory = os.path.join(config.state_dir(), kind)
+    os.makedirs(directory, exist_ok=True)
+    return os.path.join(directory, "%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), name))
 
 
 def _sniff_mime(payload):
@@ -3744,8 +4981,11 @@ def _cli_call(args):
     if problem:
         print("error: %s" % problem, file=sys.stderr)
         return 2
-    server = ComputerUseServer(screenshots=args.screenshots, log=_log)
-    result = server.handle_tool_call({"name": args.call, "arguments": tool_args})
+    server = ComputerUseServer(screenshots=args.screenshots, log=_log, one_shot=True)
+    try:
+        result = server.handle_tool_call({"name": args.call, "arguments": tool_args})
+    finally:
+        server.shutdown()
     content = [_spill_image(block, args.call) if block.get("type") == "image" else block
                for block in result.get("content") or []]
     payload = {"tool": args.call, "isError": bool(result.get("isError")), "content": content}
@@ -3778,11 +5018,8 @@ _IMAGE_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png",
 def _spill_image(block, tool):
     """Write an image block under the state dir; return a block that points at it."""
     try:
-        shots_dir = os.path.join(config.state_dir(), "screenshots")
-        os.makedirs(shots_dir, exist_ok=True)
-        path = os.path.join(shots_dir, "%s-%s%s" % (
-            tool, time.strftime("%Y%m%d-%H%M%S"),
-            _IMAGE_EXTENSIONS.get(block.get("mimeType"), ".img")))
+        path = _state_file("screenshots", tool + _IMAGE_EXTENSIONS.get(block.get("mimeType"),
+                                                                       ".img"))
         with open(path, "wb") as fh:
             fh.write(base64.b64decode(block["data"]))
         return {"type": "image", "path": path, "mimeType": block.get("mimeType")}
@@ -3843,8 +5080,11 @@ def _cmd_preflight(args):
 
 
 def _cmd_status(args):
-    server = ComputerUseServer(screenshots=args.screenshots, log=_log)
-    print(json.dumps(server.status(), indent=2))
+    server = ComputerUseServer(screenshots=args.screenshots, log=_log, one_shot=True)
+    try:
+        print(json.dumps(server.status(), indent=2))
+    finally:
+        server.shutdown()
     return 0
 
 
@@ -3915,7 +5155,28 @@ def main(argv=None):
     server = ComputerUseServer(screenshots=args.screenshots, log=_log)
     _log("starting v%s (policy mode: %s, policy: %s)"
          % (VERSION, server.policy["mode"], config.policy_path()))
-    return server.run()
+    # Hosts stop a server with SIGTERM (Ctrl-C sends SIGINT): clean up, then leave.
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, lambda number, _frame: _terminate(server, number))
+    try:
+        return server.run()
+    finally:
+        server.shutdown()
+
+
+def _terminate(server, signum):
+    """Release held tabs and the kernels, then exit without interpreter finalization.
+
+    The stdin reader thread is still blocked in read() holding the buffer's lock, and
+    finalizing sys.stdin under it aborts the interpreter ("Fatal Python error:
+    _enter_buffered_busy"), which macOS then reports as a crash. A second signal
+    during the cleanup kills the process outright.
+    """
+    signal.signal(signum, signal.SIG_DFL)
+    try:
+        server.shutdown()
+    finally:
+        os._exit(128 + signum)
 
 
 if __name__ == "__main__":
@@ -3925,7 +5186,7 @@ if __name__ == "__main__":
 _SOURCES['lib/__init__.py'] = r'''"""Implementation modules for codex-computer-use."""
 '''
 
-_MODULE_ORDER = ['config', 'vendor_fetch', 'guard', 'repl', 'policy', 'mcp_stdio', 'appserver_shim']
+_MODULE_ORDER = ['config', 'vendor_fetch', 'guard', 'repl', 'dialog', 'policy', 'browser', 'mcp_stdio', 'appserver_shim']
 
 # ---------------------------------------------------------------------------
 # bootstrap

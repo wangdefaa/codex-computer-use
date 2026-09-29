@@ -12,6 +12,7 @@ import plistlib
 import shutil
 import tempfile
 import time
+import urllib.parse
 
 # Version of this project; every module and the bundler read it from here.
 VERSION = "1.0.0"
@@ -470,11 +471,18 @@ DEFAULT_POLICY = {
     "mode": "allowlist",
     "allow": [],
     "deny": [],
-    "approvals": {"persist": True},
+    # "ask" mode asks through a native dialog ("dialog") or, when the MCP client can,
+    # through elicitation ("client"); unanswered dialogs refuse after `timeout` seconds.
+    # A plain yes lasts `temporary_minutes`; "always" lasts for good.
+    "approvals": {"persist": True, "prompt": "dialog", "timeout": 120, "temporary_minutes": 30},
     "audit": {"enabled": True, "path": None},
     "screenshots": "image",
     "screen_deny": [],
+    # Sites the browser tools may touch, by host: "read" for page text, "write" for
+    # claiming, clicking and navigating (write implies read); "deny" always wins.
+    "browser": {"read": [], "write": [], "deny": []},
 }
+BROWSER_LISTS = ("read", "write", "deny")
 
 
 def load_policy():
@@ -501,7 +509,55 @@ def load_policy():
         policy[key] = [str(v) for v in value] if isinstance(value, list) else []
     screenshots = str(policy.get("screenshots", "image")).lower()
     policy["screenshots"] = screenshots if screenshots in ("image", "text", "both", "off") else "image"
+    policy["browser"] = _browser_rules(policy.get("browser"))
+    policy["approvals"] = _approval_rules(policy["approvals"])
     return policy
+
+
+def _approval_rules(value):
+    """`approvals` with a known prompt, a timeout of 10..600 seconds and a temporary
+    approval of 1..1440 minutes."""
+    if not isinstance(value, dict):
+        raise SystemExit("codex-computer-use: policy.approvals must be an object")
+    prompt = str(value.get("prompt") or "dialog").lower()
+    if prompt not in ("dialog", "client"):
+        raise SystemExit("codex-computer-use: policy.approvals.prompt must be dialog|client, "
+                         "got %r" % prompt)
+    return dict(value, persist=bool(value.get("persist", True)), prompt=prompt,
+                timeout=_bounded(value, "timeout", 120, 10, 600),
+                temporary_minutes=_bounded(value, "temporary_minutes", 30, 1, 1440))
+
+
+def _bounded(section, key, default, low, high):
+    try:
+        number = int(section.get(key, default))
+    except (TypeError, ValueError):
+        raise SystemExit("codex-computer-use: policy.approvals.%s must be a whole number" % key)
+    return min(max(number, low), high)
+
+
+def _browser_rules(value):
+    """The `browser` section as lower-case host patterns; a wrong shape stops startup."""
+    value = {} if value is None else value
+    if not isinstance(value, dict):
+        raise SystemExit("codex-computer-use: policy.browser must be an object with "
+                         "read/write/deny lists")
+    rules = {}
+    for name in BROWSER_LISTS:
+        entries = value.get(name) or []
+        if not isinstance(entries, list):
+            raise SystemExit("codex-computer-use: policy.browser.%s must be a list of "
+                             "host names" % name)
+        rules[name] = [p for p in dict.fromkeys(_host_pattern(e) for e in entries) if p]
+    return rules
+
+
+def _host_pattern(entry):
+    """`GitHub.com`, `https://github.com/x` and `github.com.` all mean `github.com`."""
+    text = str(entry).strip().lower()
+    if "://" in text:
+        text = urllib.parse.urlsplit(text).hostname or ""
+    return text.strip(".")
 
 
 def approvals_path():
@@ -517,9 +573,23 @@ def load_approvals():
     return data if isinstance(data, dict) else {}
 
 
-def save_approval(bundle_id, decision):
-    data = load_approvals()
-    data[bundle_id] = decision
+def approval_active(value):
+    """A stored approval: "accepted" holds for good, {"until": epoch} until that moment."""
+    if value == "accepted":
+        return True
+    if not isinstance(value, dict):
+        return False
+    try:
+        return float(value.get("until", 0)) > time.time()
+    except (TypeError, ValueError):
+        return False
+
+
+def save_approval(key, decision):
+    """Record "accepted" or {"until": epoch} for `key`, dropping expired temporary ones."""
+    data = {k: v for k, v in load_approvals().items()
+            if not isinstance(v, dict) or approval_active(v)}
+    data[key] = decision
     tmp = approvals_path() + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2, sort_keys=True)

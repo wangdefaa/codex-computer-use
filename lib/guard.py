@@ -214,6 +214,12 @@ def service_binary():
                         "SkyComputerUseService")
 
 
+# The service's PATH after our own entries. Fixed on purpose: taking the caller's
+# PATH made the LaunchAgent differ per caller (MCP host vs shell), and every
+# difference rewrote the plist and restarted the service.
+SERVICE_BASE_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
+
+
 def service_env():
     """Environment the service needs: a `codex` on PATH plus CODEX_HOME.
 
@@ -222,7 +228,7 @@ def service_env():
     so `CUA_APPSERVER=codex` keeps working.
     """
     env = dict(os.environ)
-    base = env.get("PATH") or "/usr/bin:/bin:/usr/sbin:/sbin"
+    base = SERVICE_BASE_PATH
     parts = []
     if appserver_backend() == "shim":
         directory = shim_dir()

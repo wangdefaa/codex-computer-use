@@ -14,7 +14,6 @@ import json
 import os
 import subprocess
 import threading
-import time
 
 from . import config
 
@@ -242,6 +241,10 @@ class NodeRepl(object):
         return text
 
     # -- public API --------------------------------------------------------
+
+    def eval(self, code, timeout=60.0, title="js"):
+        """Run JavaScript in the kernel and return whatever it wrote."""
+        return self._eval(code, timeout=timeout, title=title)
 
     def ping(self, timeout=8.0):
         return self._json_call("pingJson", [int(timeout * 1000)], timeout)

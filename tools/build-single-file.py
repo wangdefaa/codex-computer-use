@@ -29,7 +29,7 @@ DEFAULT_OUT = os.path.join(ROOT, "skill", "codex-computer-use", "bin", "cua.py")
 
 # Embedded, and executed by the bundle, in this order: a module must come after
 # every module it imports (config first; guard needs vendor_fetch).
-MODULES = ["config", "vendor_fetch", "guard", "repl", "policy", "mcp_stdio",
+MODULES = ["config", "vendor_fetch", "guard", "repl", "dialog", "policy", "browser", "mcp_stdio",
            "appserver_shim"]
 DATA_FILES = ["bridge.js"]
 EXTRA_SOURCES = ["server.py"]
