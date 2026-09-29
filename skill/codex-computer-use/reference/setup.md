@@ -1,0 +1,70 @@
+# Setup reference
+
+Read this only when the steps in `SKILL.md` §9 are not enough.
+
+## What a runtime is
+
+Two OpenAI components (three files) must exist on disk:
+
+| Component | Where it lives inside a runtime tree |
+|---|---|
+| `SkyComputerUseService` | `Codex Computer Use.app/` |
+| `node_repl` + `node` | `bin/` |
+
+## Where the tool looks
+
+In this order. `"$CUA" --vendor` prints every candidate, with `<-` on the one in use:
+
+```
+1. CUA_VENDOR_DIRS / CUA_VENDOR_DIR     explicit; wins outright
+2. ~/.codex-computer-use                per-user install (~/.codex-computer-use/vendor/macos)
+3. <repo>/vendor/macos                  a checkout, walking up from the tool
+4. components installed by Codex        ~/.codex/computer-use/…, the Codex app bundle
+```
+
+Location 2 is found no matter where the tool itself lives, so a copied skill folder
+keeps working once a per-user runtime exists. Otherwise point `CUA_VENDOR_DIR` at an
+existing tree, or rely on an installed Codex.
+
+## Installing a runtime
+
+Both routes put OpenAI binaries on the user's machine: get the user's consent first.
+
+From an installed Codex:
+
+```bash
+"$CUA" --install-vendor                    # -> ~/.codex-computer-use/vendor/macos
+"$CUA" --install-vendor /some/dir          # explicit destination
+"$CUA" --install-vendor --force            # replace an existing copy
+```
+
+From OpenAI's distribution feed (no Codex needed; a download of about 620 MB):
+
+```bash
+"$CUA" --vendor-list                 # builds on offer
+"$CUA" --fetch-vendor --dry-run      # resolve the plan, download nothing
+"$CUA" --fetch-vendor                # the project-verified build
+"$CUA" --fetch-vendor latest         # newest published build
+"$CUA" --fetch-vendor --force        # replace an existing tree
+```
+
+## How a runtime is verified
+
+- **Download**: the archive must match OpenAI's Ed25519 signature before anything is
+  extracted.
+- **Both routes**: every component must pass `codesign --verify --strict` and carry
+  OpenAI's team identifier `2DC432GLL2`.
+
+A failed check aborts the install. Report it to the user; never work around it.
+
+## The service
+
+The service runs as a LaunchAgent, which the tool installs and starts on demand. The
+Codex desktop app does not need to be running, and the bundled app-server shim
+replaces the `codex` CLI.
+
+```bash
+"$CUA" --preflight        # resolve everything, start the service if needed
+"$CUA" --install-agent    # (re)install the LaunchAgent that runs the service
+"$CUA" --remove-agent     # undo that
+```

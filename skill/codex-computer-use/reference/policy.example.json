@@ -1,0 +1,22 @@
+{
+  "mode": "allowlist",
+  "allow": [
+    "com.apple.TextEdit"
+  ],
+  "deny": [
+    "com.apple.keychainaccess",
+    "com.1password.1password",
+    "com.apple.systempreferences"
+  ],
+  "approvals": {
+    "persist": true
+  },
+  "audit": {
+    "enabled": true,
+    "path": null
+  },
+  "screenshots": "image",
+  "screen_deny": [
+    "com.1password.1password"
+  ]
+}

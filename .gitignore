@@ -1,0 +1,65 @@
+# ---------------------------------------------------------------------------
+# Runtime state (tests, local runs)
+#
+# The generated `codex` wrapper, the shim trace, the audit log and spilled
+# screenshots all live under the state directory. Override its location with
+# CUA_MCP_STATE_DIR; the default is ~/.config/codex-computer-use, so these rules
+# only bite when a test or a run points the state back into the tree.
+# ---------------------------------------------------------------------------
+.state/
+unpacked/
+*.log
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+.python-version
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ---------------------------------------------------------------------------
+# macOS
+# ---------------------------------------------------------------------------
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd/
+Icon?
+Network Trash Folder
+Temporary Items
+
+# ---------------------------------------------------------------------------
+# Editors and tooling
+# ---------------------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ---------------------------------------------------------------------------
+# Extracted OpenAI runtime — see vendor/README.md
+#
+# `vendor/macos/` holds proprietary OpenAI binaries (~205 MB). They stay on disk
+# so a checkout is self-contained, but they must never be committed: publishing
+# them is redistribution, which is not covered by any licence granted here.
+# Remove the line below only if you have confirmed you are allowed to do that.
+# ---------------------------------------------------------------------------
+vendor/macos/
+
+# Note: skill/codex-computer-use/bin/cua.py is ALSO generated, but it is
+# deliberately tracked — it is the project's only runnable artifact, so a fresh
+# clone must work without a build step. Refresh it after editing the sources:
+#     python3 tools/build-single-file.py
