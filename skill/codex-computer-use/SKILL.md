@@ -35,14 +35,16 @@ Healthy means `"socketConnectable": true`, `"bridge": "running"` and
 
 ## 3. Tools
 
-Over MCP when the server is connected (one persistent bridge), otherwise the CLI below —
-same tools, same policy.
+Over MCP when the server is connected (one persistent bridge, 0.01–0.3 s a call), otherwise
+the CLI below (about 0.1 s a call once its daemon is up, 1–2 s for the first) — same tools,
+same policy.
+Registering the MCP server is in [reference/setup.md](reference/setup.md).
 
 | Tool | Purpose |
 |---|---|
 | `get_app_state` | **Call first.** Opens a session; returns the accessibility tree + screenshot |
 | `click` | Click by `element_index`, or by screenshot `x`/`y` |
-| `type_text` | Type literal text (`\n` presses Return) |
+| `type_text` | Type literal text (`\n` presses Return); `method`: `auto` (default), `keys`, `paste` |
 | `paste` | Insert `text` through the clipboard; `format`: `text` (default), `md`, `html` |
 | `press_key` | Key or combo, xdotool syntax: `Return`, `Tab`, `super+c`, `Up`, `KP_0` |
 | `scroll` | Scroll an element: `direction` + `pages` |
@@ -51,7 +53,7 @@ same tools, same policy.
 | `select_text` | Select text or place the caret; `prefix`/`suffix` disambiguate |
 | `perform_secondary_action` | Invoke a secondary action listed in the tree (expand, show menu…) |
 | `list_apps` | Running apps + apps used in the last 14 days |
-| `focus_app` | Bring an app to the front and confirm it got there |
+| `focus_app` | Bring an app to the front and confirm it got there — only when §4 says it is needed |
 | `frontmost_window` | Which app and window is in front (bundle id, name, title) |
 | `computer_use_status` | Bridge and service health |
 | `browser_status` | Is a browser connected; which sites you may read / drive |
@@ -73,8 +75,13 @@ CLI — one process per call:
 - **Always pass `--json`** (`--json '{}'` for no arguments) or pipe the JSON to stdin. With
   neither, the CLI waits on stdin, forever in a non-interactive shell.
 - Output is `{"tool", "isError", "content": [...]}`; exit code `0` ok, `1` tool error, `2` bad
-  invocation. Images come back as `{"type":"image","path":"…"}` — open the path.
+  invocation. Images come back as `{"type":"image","path":"…"}` — open the path. Only the
+  newest 50 stay on disk (`screenshots_keep` in the policy).
 - Logs go to stderr. Parse stdout only; `2>&1` breaks the JSON.
+- The first call leaves a **daemon** behind that keeps the service connection open; it exits
+  after ten idle minutes (`"$CUA" --stop-daemon` ends it now). Only speed carries over: each
+  call is still checked against the policy file as it is at that moment, approvals work as
+  before, and `browser_claim_tab` stays MCP-only.
 
 ## 4. Workflow
 
@@ -83,9 +90,16 @@ get_app_state(app)  ->  act  ->  get_app_state(app)  ->  act  ->  ...
 ```
 
 1. **`get_app_state` first.** It starts the app session if needed — never launch apps yourself.
+   (An app that is not running gets launched, and that brings it to the front.)
 2. Do **one or a few** actions with `element_index` values from that tree.
 3. **`get_app_state` again before the next decision.** Indices go stale the moment the UI changes.
    No sleep is needed in between; the service waits for the UI to settle.
+
+Every action takes **`observe: true`** to return that fresh state (the same diff) with its own
+result — one call instead of two when you want to see what the action did. With it, `type_text`,
+plain-text `paste` and `set_value` also report `verified`: whether the element's value now
+contains the text. `false` means *read the returned state* (autocorrect, a field that reformats
+its input, dropped characters), not *send it again*.
 
 Details that matter:
 
@@ -94,17 +108,35 @@ Details that matter:
 - `app` takes a display name, app path or bundle id. If a name fails, retry once with the bundle
   id from `list_apps`; don't call `list_apps` just to resolve a name.
 - Prefer `element_index`; use screenshot `x`/`y` only when the tree is missing or useless.
-- The target app must be **frontmost**. If it may be hidden, `focus_app` first
-  (`Ambiguous app identifier` → pass the full app path). `frontmost_window` checks without changing anything.
+- **Apps are driven where they are.** The target need not be frontmost and acting on it does
+  not bring it forward, so don't `focus_app` out of habit — it takes the screen away from the
+  user. Call `focus_app` first only for:
+  - **Electron and browser-based apps** (VS Code, Slack, Chrome…). In the background the action
+    lands, but the tree and the screenshot stay as they were, so it looks as if nothing
+    happened. **Never repeat an action for that reason** — bring the app forward, give it a
+    second or two, read again.
+  - **A double-click or drag that should select.** In the background the selection is added to
+    the old one, or not made at all.
+  - An action that failed with `frontmostApplicationChanged`.
+
+  `frontmost_window` shows what is in front without changing it. `Ambiguous app identifier`
+  means two copies share the bundle id: pass the full app path.
+- An Electron app's **first tree can be an empty shell** — a window, a few containers, the menu
+  bar. It builds the real one after being asked once: read again a moment later.
 - `press_key` and `type_text` go to the given app, so they cannot fire global shortcuts.
   `press_key` needs a non-modifier key (`shift+Tab`, not `shift`); key names are xdotool's (`Shift_L`).
 - `\n` in `type_text` presses Return, which **submits** most forms and chat composers — type
   without newlines, then press `Return` deliberately.
-- Use **`paste`** for long text or anything with punctuation: with a CJK input method active,
-  `type_text` can drop characters (a typed `https://…` lost its colon). `paste` needs a focused
-  field that accepts ⌘V and briefly replaces the clipboard (restored afterwards). On
-  `Timed out waiting for the application to read the clipboard`, click the field first or fall back
-  to `type_text`. `md`/`html` render rich text; keep `text` unless you want that.
+- **`type_text` chooses its own delivery** and names it in the result (`"method"`): key presses
+  for plain ASCII, the clipboard — one paste per line, Return in between — for what keys cannot
+  deliver. That is any non-ASCII character (key presses silently drop CJK, emoji and accented
+  letters under every keyboard layout) and ASCII punctuation while an input method such as
+  Pinyin is active. Set `method` only for a reason: `paste` when the text must arrive exactly
+  (native text fields autocorrect typed keys, `hello` → `Hello`), `keys` when a field ignores ⌘V.
+- Use **`paste`** for long text and for rich text (`md`/`html`; keep `text` otherwise). Every
+  clipboard route needs a focused field that accepts ⌘V and briefly replaces the clipboard
+  (restored afterwards). On `Timed out waiting for the application to read the clipboard`,
+  click the field first.
 
 ### Reading the tree
 
@@ -118,6 +150,9 @@ Window: "Untitled", App: TextEdit
 
 The leading integer is the `element_index`. `perform_secondary_action` takes only an action
 name listed under `Secondary Actions` — never invent one. Role names follow the system language.
+A line break inside a value is shown as `\n`, so every element stays on one line
+(`Value: line one\nline two`); a line that still stands alone and starts with a number is
+almost always an element, but can be a line of the value above it.
 
 ### Browser tabs
 
@@ -203,6 +238,11 @@ No confirmation needed for dismissing cookie/ToS banners, downloading, scrolling
 | `An approval dialog is waiting for the user` | The user has not answered yet: wait and tell them; don't retry in a loop |
 | `did not approve`, `Nobody answered the approval dialog` | The user said no (or was away): stop and report |
 | `frontmostApplicationChanged` | `focus_app`, then act |
+| `"verified": false` | The value does not contain what you sent — read the returned state before retrying |
+| Electron / browser-based app: nothing changed after an action, or `"verified": false` | Its state is stale in the background: `focus_app`, wait a second or two, read again — do **not** resend |
+| Electron app's tree is almost empty | It builds the tree after the first read: `get_app_state` again a moment later |
+| `cannotClickOffscreenElement` | Click by screenshot `x`/`y` instead of `element_index` |
+| `type_text` answered `"fallback_from": "paste"` | The app ignored the paste, so keys typed it: check the result |
 | `keyPressIncludedNoNonModifierKeys`, `keyNotFound("Shift")` | Add a non-modifier key; use xdotool names (`Shift_L`) |
 | `--call` never returns | Pass `--json '{}'` |
 | `browser_tabs` shows `hidden` > 0 | Those sites are not on the read list — tell the user |

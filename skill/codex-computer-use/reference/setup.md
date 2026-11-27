@@ -68,5 +68,25 @@ replaces the `codex` CLI.
 "$CUA" --status           # live bridge and service state
 "$CUA" --vendor           # every runtime location probed, and which one won
 "$CUA" --install-agent    # (re)install the LaunchAgent that runs the service
-"$CUA" --remove-agent     # undo that
+"$CUA" --remove-agent     # undo that (stops the CLI daemon too)
+"$CUA" --stop-daemon      # end the CLI daemon now
+```
+
+The service exits when its last client disconnects. Over MCP it stays up for the whole
+session and a call takes 0.01–0.3 s. The CLI keeps it up as well: the first `--call`
+leaves a daemon behind — this same program, started with `--daemon` — that holds the
+connection, so the first call takes 1–2 s and later ones about 0.1 s. The daemon is
+only a shortcut: it reads the policy again for every call, shows the same approval
+dialog, writes the same audit log, serves only this user and callers with the same
+`CUA_*` / `CODEX_*` settings, and takes one request at a time (a caller that finds it
+busy does the work itself). It exits after ten idle minutes; `CUA_DAEMON_IDLE` sets
+that in seconds, and `0` turns the daemon off — every call then starts the service
+again, about 0.6 s, or 1.6 s back to back because launchd keeps one second between two
+starts. Its stderr goes to `<state>/daemon.log`.
+
+To register the MCP server in Claude Code for every project (this edits the user's
+Claude configuration, so ask first):
+
+```bash
+claude mcp add --scope user codex-computer-use -- "$CUA"
 ```

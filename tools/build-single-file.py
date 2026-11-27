@@ -30,7 +30,7 @@ DEFAULT_OUT = os.path.join(ROOT, "skill", "codex-computer-use", "bin", "cua.py")
 # Embedded, and executed by the bundle, in this order: a module must come after
 # every module it imports (config first; guard needs vendor_fetch).
 MODULES = ["config", "vendor_fetch", "guard", "repl", "dialog", "policy", "browser", "mcp_stdio",
-           "appserver_shim"]
+           "daemon", "appserver_shim"]
 DATA_FILES = ["bridge.js"]
 EXTRA_SOURCES = ["server.py"]
 
@@ -95,7 +95,7 @@ the Codex desktop app running and without the 314 MB `codex` CLI:
 Two entry points share this one file, selected by argv[1]:
 
     <this file> ...                MCP server on stdio (also --preflight, --status,
-                                   --call, --list-tools, --install-agent, ...)
+                                   --call, --list-tools, --install-agent, --daemon, ...)
     <this file> app-server ...     stand-in for `codex app-server`, which the
                                    Computer Use service spawns.
 

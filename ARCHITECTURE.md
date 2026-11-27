@@ -43,16 +43,32 @@ computeruse.sock → SkyComputerUseService（LaunchAgent）→ 无障碍 / 截�
 | 授权层          | `lib/policy.py` + `lib/dialog.py` | 服务端策略 → 本地 allow / deny / ask（系统弹窗）；浏览器按网站判定        |
 | app-server shim | `lib/appserver_shim.py`             | 应答服务调用的那几个方法                                                   |
 | 浏览器客户端    | `lib/browser.py`                    | 直连 Chrome 扩展的 native host                                             |
+| CLI 常驻进程    | `lib/daemon.py`                     | 替 `--call` 留着 node_repl 桥，连续的 CLI 调用不必每次重启服务           |
 
 ## 3. 一次调用怎么走完（以 `click` 为例）
 
 1. 宿主发 `tools/call click {app, element_index}`。
-2. **守卫**确认 socket 能连：连不上就安装 / 刷新 LaunchAgent 并 kickstart 服务。服务空闲会自己退出，所以这一步经常发生。
+2. **守卫**确认 socket 能连：连不上就安装 / 刷新 LaunchAgent 并 kickstart 服务。服务在最后一个客户端断开后就退出，
+   所以 MCP 常驻时只走一次；CLI 靠常驻进程留着连接（见下），没有它时每次调用都走（约 0.3 秒；距上次启动不足 1 秒时
+   launchd 会再压 1 秒）。
 3. **首次调用**起 `node_repl` 内核并注入 `bridge.js`，再用一个真实请求探活——`ping` 通不代表服务能用。探活报
    `-10005` 就换上 shim 重启服务。
 4. **授权**：先问服务这个 app 的策略，`forbidden` / `denied` 直接拒；再过本地策略（见第 6 节）。
 5. **执行**：发 `ComputerUseIPCAppPerformActionRequest`。服务说还没开会话，就先读一次状态开会话，再重试一次。
-6. **收尾**：写审计日志（输入类工具只记长度），结果回给宿主。`get_app_state` 的截图作为图片块回传，CLI 模式落盘成文件路径。
+6. **收尾**：写审计日志（输入类工具只记长度，超过 1 MB 滚到 `.1`），结果回给宿主；带 `observe: true` 的动作再读一次
+   状态一并返回。`get_app_state` 的截图作为图片块回传，CLI 模式落盘成文件路径，只留最近 `screenshots_keep` 张。
+   无障碍树回传前把值里的换行转成 `\n`，保证一行一个节点。
+
+**CLI 的常驻进程**（`lib/daemon.py`）。`--call` 先连 `<state>/daemon.sock`，把工具名和参数交过去；没有人监听就用
+`--daemon` 起一个自己，再交。常驻进程里跑的是同一套第 4–6 步，所以它只省掉第 2、3 步的启动开销（首次 1–2 秒，之后
+约 0.1 秒）。为了不让它变成绕开授权的口子：
+
+- socket 权限 0600，两端都用 `LOCAL_PEERCRED` 确认对方是同一个用户；
+- 请求带着"会影响调用结果的环境变量"和"程序文件"的摘要，对不上就不服务（后者还会让旧进程退出）；
+- 每个请求都重读策略文件，内存里的审批不留到下一个请求，标签页不能跨请求占用——和分开的进程能做的事一样；
+- 一次只服务一个请求，其余的立刻被拒，由调用方在自己进程里照老办法执行。所以它正弹着审批框时，后来的调用仍会撞上
+  审批锁文件；
+- 空闲 10 分钟（`CUA_DAEMON_IDLE`）或程序文件变了就退出，`0` 表示不用它。
 
 ## 4. app-server shim
 
@@ -136,6 +152,7 @@ mode：open 放 · ask 弹窗问用户 · allowlist 拒，并告诉你怎么放�
 | ------------------------- | ---------- | ------------------------------------------------------------------------------------------ |
 | 按窗口截图、窗口串流      | 做不了     | 服务的截图请求只收`{app, disableDiff}`，`get_app_state` 只能拿到 key window            |
 | 把窗口带到前台            | 本地做     | 服务的`AppModify` / `AppStart` 都不改前台；`focus_app` 用本地 `open`，再让服务复核 |
+| 在后台操作                | 看 app     | 原生 app 在后台照常读写；Electron 在后台时动作落地，但树和截图是旧的，要先调到前台     |
 | 事件流（Record & Replay） | 做过，已删 | 只写进服务缓存文件、不往 socket 推，停止请求的载荷也试不出来                               |
 | 麦克风录音、电脑历史      | 做过，已删 | agent 用不了产出，却多了录音、录屏、删记录的口子                                           |
 | 信息（Messages）          | 没做       | 会读用户短信，隐私风险最大                                                                 |

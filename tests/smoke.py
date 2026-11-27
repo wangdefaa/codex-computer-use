@@ -2,18 +2,24 @@
 """End-to-end smoke test: drive the MCP server over stdio like a real host.
 
 Read-only by default: it exercises initialize, tools/list, computer_use_status
-and list_apps. Add --state <app> to also call get_app_state for one app, which
-captures that app's window (pass a bundle id you are comfortable capturing).
+and list_apps over MCP, then the CLI both ways (one process per call, and through
+its daemon). Add --state <app> to also call get_app_state for one app, which
+captures that app's window (pass a bundle id you are comfortable capturing), and
+--type <app> to type a matrix of texts into a throwaway document.
 
     python3 tests/smoke.py
     python3 tests/smoke.py --state com.apple.TextEdit
+    python3 tests/smoke.py --type com.apple.TextEdit
 """
 
 import argparse
 import json
 import os
+import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -29,6 +35,16 @@ EXPECTED_TOOLS = ["list_apps", "get_app_state", "click", "type_text", "paste", "
                   "browser_status", "browser_tabs", "browser_tab_context",
                   "browser_claim_tab", "browser_release", "browser_navigate",
                   "browser_click", "frontmost_window", "focus_app"]
+
+# How many spilled screenshots the smoke policy keeps (the default, 50, takes too long).
+SCREENSHOTS_KEPT = 3
+# A CLI call that starts the service pays launchd's one-second throttle when it follows
+# another closely: about 1.6 s. Ten seconds was the price before the throttle was set.
+CLI_CALL_LIMIT_S = 2.0
+# A call through the daemon finds the bridge open: about 0.1 s.
+DAEMON_CALL_LIMIT_S = 0.5
+# sun_path holds 104 bytes; a state directory deeper than this cannot have a daemon.
+SOCKET_PATH_MAX = 103
 
 PASS, FAIL = "\033[32mPASS\033[0m", "\033[31mFAIL\033[0m"
 failures = []
@@ -97,6 +113,8 @@ class Session(object):
 def main():
     args = parse_args()
     env, state_dir = prepare_env(args)
+    check_bundle(env)
+    check_rendering()
     session = Session(env, args.timeout)
     check_handshake(session)
     check_tools_list(session)
@@ -104,7 +122,7 @@ def main():
     check_list_apps(session)
     run_optional_checks(session, args)
     session.close()
-    check_cli(env, state_dir)
+    check_cli(env, state_dir, args)
     return summary()
 
 
@@ -115,6 +133,12 @@ def parse_args():
                         help="bundle id to run a real paste round-trip against. Writes a "
                              "marker string into the app's focused element, so use a "
                              "throwaway document you are comfortable modifying.")
+    parser.add_argument("--type", metavar="APP", dest="type_app",
+                        help="bundle id to run the type_text matrix against: ASCII, ASCII "
+                             "punctuation, Chinese, emoji and line breaks. Types into the "
+                             "app's focused element, so use a throwaway document. Which "
+                             "delivery is expected follows the active input source: run it "
+                             "under ABC, then again after switching to an input method.")
     parser.add_argument("--browser", action="store_true",
                         help="also exercise the Chrome plugin browser runtime "
                              "(browser_status, plus browser_tabs when a browser is "
@@ -135,6 +159,8 @@ def run_optional_checks(session, args):
         check_app_state(session, args)
     if args.paste:
         check_paste(session, args)
+    if args.type_app:
+        check_type(session, args)
     if args.browser:
         check_browser(session, args)
     check_frontmost_window(session, args)
@@ -145,14 +171,109 @@ def run_optional_checks(session, args):
 def prepare_env(args):
     """Point the server at the checkout's state dir and an open, audit-free policy."""
     env = dict(os.environ)
-    state_dir = os.path.join(ROOT, ".state")
+    state_dir = env.setdefault("CUA_MCP_STATE_DIR", os.path.join(ROOT, ".state"))
     os.makedirs(state_dir, exist_ok=True)
-    env.setdefault("CUA_MCP_STATE_DIR", state_dir)
     env.setdefault("CUA_MCP_POLICY", os.path.join(state_dir, "smoke-policy.json"))
-    with open(env["CUA_MCP_POLICY"], "w", encoding="utf-8") as fh:
-        json.dump({"mode": "open", "audit": {"enabled": False},
-                   "screenshots": args.screenshots}, fh)
+    write_policy(env, args)
     return env, state_dir
+
+
+def write_policy(env, args, **changes):
+    policy = {"mode": "open", "audit": {"enabled": False}, "screenshots": args.screenshots,
+              "screenshots_keep": SCREENSHOTS_KEPT}
+    policy.update(changes)
+    with open(env["CUA_MCP_POLICY"], "w", encoding="utf-8") as fh:
+        json.dump(policy, fh)
+
+
+# -- offline ----------------------------------------------------------------
+
+def check_bundle(env):
+    """The single-file build must carry this checkout's sources, byte for byte."""
+    print("== single-file build")
+    unpacked = tempfile.mkdtemp(prefix="cua-smoke-")
+    try:
+        done = run_cli(env, "--unpack", unpacked, timeout=60)
+        if done.returncode != 0:
+            print("      (the launcher is not the single-file build; nothing to compare)")
+            return
+        names = ["server.py"] + sorted(
+            os.path.join("lib", name) for name in os.listdir(os.path.join(ROOT, "lib"))
+            if name.endswith((".py", ".js")))
+        stale = [name for name in names
+                 if _read(os.path.join(ROOT, name)) != _read(os.path.join(unpacked, name))]
+        check("--unpack gives back server.py and lib/ unchanged", not stale,
+              "differs: %s — run tools/build-single-file.py" % ", ".join(stale))
+    finally:
+        shutil.rmtree(unpacked, ignore_errors=True)
+
+
+def _source():
+    """server.py of this checkout as a module, for what can be checked without a Mac app."""
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    import server
+    return server
+
+
+NOTE = "Note: Pay special attention to the content selected by the user."
+FOCUSED = "The focused UI element is "
+TEXT_AREA = "2 text area (settable) ID: First Text View, Value: "
+
+# What the service sends (AGENTS.md §4) and what a caller must see: one line per node.
+RENDERINGS = [
+    ("a value with line breaks stays on its node's line",
+     'Window: "a.txt", App: TextEdit.\n0 window a.txt\n\t1 scroll area\n\t\t' + TEXT_AREA
+     + "line one\nline two\n\t\t3 scroll bar 0\n4 menu bar\n\t5 Help\n\n"
+     + FOCUSED + TEXT_AREA + "line one\nline two",
+     'Window: "a.txt", App: TextEdit.\n0 window a.txt\n\t1 scroll area\n\t\t' + TEXT_AREA
+     + "line one\\nline two\n\t\t3 scroll bar 0\n4 menu bar\n\t5 Help\n\n"
+     + FOCUSED + TEXT_AREA + "line one\\nline two"),
+    ("a line of the focused value that looks like a node is not taken for one",
+     'Window: "a.txt", App: TextEdit.\n0 window a.txt\n\t\t' + TEXT_AREA
+     + "buy\n3 apples\n\n\t\t3 scroll bar 0\n\n" + FOCUSED + TEXT_AREA + "buy\n3 apples\n",
+     'Window: "a.txt", App: TextEdit.\n0 window a.txt\n\t\t' + TEXT_AREA
+     + "buy\\n3 apples\\n\n\t\t3 scroll bar 0\n\n" + FOCUSED + TEXT_AREA
+     + "buy\\n3 apples\\n"),
+    ("a diff keeps its changed and added nodes apart",
+     "The following is a diff …\nRemoved element IDs: 10\n~\t\t" + TEXT_AREA
+     + "line one\nline two\n~\t8 menu button edited\n+\t19 text a.txt\n"
+     + FOCUSED + TEXT_AREA + "line one\nline two",
+     "The following is a diff …\nRemoved element IDs: 10\n~\t\t" + TEXT_AREA
+     + "line one\\nline two\n~\t8 menu button edited\n+\t19 text a.txt\n"
+     + FOCUSED + TEXT_AREA + "line one\\nline two"),
+    ("an unchanged tree still escapes the focused value",
+     'There has been no change in the accessibility tree for Window: "a.txt".\n'
+     + FOCUSED + TEXT_AREA + "a\nb",
+     'There has been no change in the accessibility tree for Window: "a.txt".\n'
+     + FOCUSED + TEXT_AREA + "a\\nb"),
+    ("selected text keeps its own lines",
+     'Window: "x", App: y.\n0 window x\n\t1 text a\nb\n\t2 Help\n\n'
+     "Selected text: ```\nline two\n3 third\n```\n\n" + NOTE,
+     'Window: "x", App: y.\n0 window x\n\t1 text a\\nb\n\t2 Help\n\n'
+     "Selected text: ```\nline two\n3 third\n```\n\n" + NOTE),
+    ("selected rows (Finder) are left as they are",
+     "The following is a diff …\n~\t\t\t943 scroll bar (settable, float) 0.52\n"
+     "Selected:\n\t58 row (selected)\n\n" + NOTE,
+     "The following is a diff …\n~\t\t\t943 scroll bar (settable, float) 0.52\n"
+     "Selected:\n\t58 row (selected)\n\n" + NOTE),
+    ("a tree without line breaks in values comes back untouched",
+     'Window: "x", App: y.\n0 window x\n\t1 text a\n\n' + FOCUSED + "1 text a",
+     'Window: "x", App: y.\n0 window x\n\t1 text a\n\n' + FOCUSED + "1 text a"),
+]
+
+
+def check_rendering():
+    """Line breaks inside a value must not read as further nodes."""
+    print("== accessibility tree rendering (offline)")
+    try:
+        render = _source()._one_line_per_node
+    except Exception as exc:
+        check("server.py imports", False, exc)
+        return
+    for label, sent, expected in RENDERINGS:
+        shown = render(sent)
+        check(label, shown == expected, repr(shown))
 
 
 # -- MCP over stdio ---------------------------------------------------------
@@ -245,6 +366,68 @@ def check_paste(session, args):
     text = _first_text(after) or ""
     check("pasted text appears in the accessibility tree", marker in text,
           "marker %r missing from %d chars" % (marker, len(text)))
+
+
+# label, text, delivery under a plain keyboard layout, delivery under an input method.
+# The texts start a sentence capitalised and avoid quotes and dashes: typed keys pass
+# through the app's autocorrect, and the check is on the exact text.
+TYPE_CASES = [
+    ("plain ASCII", "Smoke plain 12345", "keys", "keys"),
+    ("ASCII punctuation", "Smoke https://example.com/a?b=c&d=e", "keys", "paste"),
+    ("Chinese", "中文输入测试", "paste", "paste"),
+    ("emoji", "Smoke \U0001F44D done", "paste", "paste"),
+]
+# Line breaks: Return between the lines. One case for each delivery.
+TYPE_LINE_CASES = [
+    ("line breaks by keys", "First line\nSecond line", "keys"),
+    ("line breaks by paste", "Line one\n第二行", "paste"),
+]
+
+
+def check_type(session, args):
+    """type_text must deliver every kind of text, and say how it did.
+
+    Opt-in because it writes into the target app's focused element.
+    """
+    app = args.type_app
+    print("== type_text(%s)" % app)
+    plain = _source()._read_ascii_keyboard()
+    print("      input source: %s" % ("a plain keyboard layout" if plain
+                                      else "an input method (or unknown)"))
+    opened = session.call_tool(30, "get_app_state", {"app": app}, max(args.timeout, 120))
+    if not check("get_app_state succeeds before typing",
+                 not ((opened or {}).get("result") or {}).get("isError"), _first_text(opened)):
+        return
+    request_id = 31
+    for label, text, on_layout, on_input_method in TYPE_CASES:
+        expected = on_layout if plain else on_input_method
+        typed = _tool_json(session, request_id, "type_text",
+                           {"app": app, "text": text, "observe": True}, max(args.timeout, 120))
+        session.call_tool(request_id + 1, "press_key", {"app": app, "key": "Return"},
+                          max(args.timeout, 120))
+        request_id += 2
+        if typed is None:
+            continue
+        check("%s goes by %s" % (label, expected), typed.get("method") == expected,
+              json.dumps(typed, ensure_ascii=False))
+        check("%s arrives whole (verified)" % label, typed.get("verified") is True,
+              json.dumps(typed, ensure_ascii=False))
+    for label, text, expected in TYPE_LINE_CASES:
+        typed = _tool_json(session, request_id, "type_text", {"app": app, "text": text},
+                           max(args.timeout, 120))
+        session.call_tool(request_id + 1, "press_key", {"app": app, "key": "Return"},
+                          max(args.timeout, 120))
+        request_id += 2
+        if typed is not None:
+            check("%s" % label, typed.get("method") == expected,
+                  json.dumps(typed, ensure_ascii=False))
+    after = session.call_tool(request_id, "get_app_state", {"app": app, "disable_diff": True},
+                              max(args.timeout, 120))
+    tree = _first_text(after) or ""
+    for label, text, _ in TYPE_LINE_CASES:
+        check("%s: both lines arrive, on the element's own line" % label,
+              text.replace("\n", "\\n") in tree and ("\n" + text.split("\n")[1]) not in tree,
+              "%r not on one line in %d chars" % (text, len(tree)))
 
 
 def check_browser(session, args):
@@ -346,16 +529,112 @@ def check_image_block(blocks, kinds):
 
 # -- CLI mode ---------------------------------------------------------------
 
-def check_cli(env, state_dir):
-    print("== cli mode (no MCP host)")
-    check_cli_list_tools(env)
-    check_cli_status(env)
-    check_cli_list_apps(env, os.path.join(state_dir, "appserver-shim.log"))
+def check_cli(env, state_dir, args):
+    # A daemon left by an earlier run would keep the service up, and the calls below
+    # are about starting it.
+    run_cli(env, "--stop-daemon", timeout=30)
+    one_shot = dict(env, CUA_DAEMON_IDLE="0")
+    print("== cli, one process per call (CUA_DAEMON_IDLE=0)")
+    check_cli_list_tools(one_shot)
+    check_cli_status(one_shot)
+    check_cli_list_apps(one_shot, os.path.join(state_dir, "appserver-shim.log"))
+    took = cli_pace(one_shot)
+    check("back-to-back calls each take under %.0f s" % CLI_CALL_LIMIT_S,
+          max(took) < CLI_CALL_LIMIT_S, took)
+    print("== cli, through the daemon")
+    socket_path = os.path.join(state_dir, "daemon.sock")
+    if len(socket_path.encode("utf-8")) > SOCKET_PATH_MAX:
+        print("      (the state directory is too deep for a unix socket; calls stay one-shot)")
+        return
+    check_cli_daemon(dict(env, CUA_DAEMON_IDLE="120"), socket_path, args)
 
 
 def run_cli(env, *argv, timeout=180):
     return subprocess.run([LAUNCHER] + list(argv), env=env, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, timeout=timeout)
+
+
+def cli_payload(env, *argv):
+    """What a `--call` printed, as a dict ({} when it printed something else)."""
+    try:
+        payload = json.loads(run_cli(env, *argv).stdout.decode("utf-8"))
+    except ValueError:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def cli_pace(env, calls=4):
+    """Seconds each of `calls` consecutive `--call list_apps` took."""
+    took = []
+    for _ in range(calls):
+        started = time.monotonic()
+        run_cli(env, "--call", "list_apps", "--json", "{}")
+        took.append(round(time.monotonic() - started, 2))
+    print("      consecutive calls: %s" % ", ".join("%.2fs" % seconds for seconds in took))
+    return took
+
+
+def check_cli_daemon(env, socket_path, args):
+    """`--call` hands its request to a resident process; what a call may do stays the same."""
+    took = cli_pace(env)
+    check("back-to-back calls each take under %.0f s" % CLI_CALL_LIMIT_S,
+          max(took) < CLI_CALL_LIMIT_S, took)
+    check("calls after the first find the bridge open (under %.1f s)" % DAEMON_CALL_LIMIT_S,
+          max(took[1:]) < DAEMON_CALL_LIMIT_S, took)
+    try:
+        report = json.loads(run_cli(env, "--status").stdout.decode("utf-8")).get("cliDaemon")
+    except ValueError as exc:
+        report = "unreadable --status: %s" % exc
+    check("--status reports the daemon", str(report).startswith("running"), report)
+    try:
+        mode = stat.S_IMODE(os.stat(socket_path).st_mode)
+        check("the daemon's socket is private (0600)", mode == 0o600, oct(mode))
+    except OSError as exc:
+        check("the daemon's socket exists", False, exc)
+    check_cli_policy_reread(env, args)
+    claim = cli_payload(env, "--call", "browser_claim_tab", "--json", '{"tab_id": "1"}')
+    check("a tab cannot be held from one call to the next",
+          claim.get("isError") is True and "MCP" in _payload_text(claim), _payload_text(claim))
+    if args.state:
+        check_cli_screenshots(env, args)
+    stopped = run_cli(env, "--stop-daemon", timeout=30)
+    check("--stop-daemon stops it", b"daemon stopped" in stopped.stdout, stopped.stdout)
+    check("its socket is gone", not os.path.exists(socket_path), socket_path)
+
+
+def check_cli_policy_reread(env, args):
+    """The daemon must judge each call by the policy file as it is now."""
+    app = "com.apple.finder"
+    write_policy(env, args, deny=[app])
+    try:
+        refused = cli_payload(env, "--call", "get_app_state", "--json", json.dumps({"app": app}))
+    finally:
+        write_policy(env, args)
+    check("a deny written to the policy file applies to the next call",
+          refused.get("isError") is True and "deny list" in _payload_text(refused),
+          _payload_text(refused))
+
+
+def check_cli_screenshots(env, args):
+    """CLI screenshots land on disk: one file a call, and only the newest few stay."""
+    directory = os.path.join(env["CUA_MCP_STATE_DIR"], "screenshots")
+    os.makedirs(directory, exist_ok=True)
+    bystander = os.path.join(directory, "smoke-bystander.txt")
+    with open(bystander, "w"):
+        pass
+    paths = []
+    for _ in range(SCREENSHOTS_KEPT + 2):
+        payload = cli_payload(env, "--screenshots", "image", "--call", "get_app_state",
+                              "--json", json.dumps({"app": args.state}))
+        paths += [block.get("path") for block in payload.get("content") or []
+                  if block.get("type") == "image"]
+    check("every call saved a screenshot of its own",
+          len(set(paths)) == SCREENSHOTS_KEPT + 2, paths)
+    kept = sorted(name for name in os.listdir(directory) if name != "smoke-bystander.txt")
+    check("only the newest %d screenshots stay" % SCREENSHOTS_KEPT,
+          kept == sorted(os.path.basename(path) for path in paths[-SCREENSHOTS_KEPT:]), kept)
+    check("a file the tool did not name is left alone", os.path.exists(bystander))
+    os.remove(bystander)
 
 
 def check_cli_list_tools(env):
@@ -416,6 +695,20 @@ def guard_backend():
     """shim | codex — which `codex` the service will be given on PATH."""
     mode = (os.environ.get("CUA_APPSERVER") or "shim").strip().lower()
     return "codex" if mode == "codex" else "shim"
+
+
+def _read(path):
+    try:
+        with open(path, "rb") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def _payload_text(payload):
+    """The text of a CLI payload's content blocks."""
+    return " ".join(str(block.get("text")) for block in payload.get("content") or []
+                    if block.get("type") == "text")
 
 
 def _line_count(path):

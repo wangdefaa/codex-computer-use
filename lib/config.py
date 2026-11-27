@@ -477,6 +477,9 @@ DEFAULT_POLICY = {
     "approvals": {"persist": True, "prompt": "dialog", "timeout": 120, "temporary_minutes": 30},
     "audit": {"enabled": True, "path": None},
     "screenshots": "image",
+    # The CLI writes each screenshot to <state>/screenshots; only the newest this
+    # many stay there. 0 keeps every one.
+    "screenshots_keep": 50,
     "screen_deny": [],
     # Sites the browser tools may touch, by host: "read" for page text, "write" for
     # claiming, clicking and navigating (write implies read); "deny" always wins.
@@ -509,9 +512,18 @@ def load_policy():
         policy[key] = [str(v) for v in value] if isinstance(value, list) else []
     screenshots = str(policy.get("screenshots", "image")).lower()
     policy["screenshots"] = screenshots if screenshots in ("image", "text", "both", "off") else "image"
+    policy["screenshots_keep"] = _screenshots_keep(policy.get("screenshots_keep"))
     policy["browser"] = _browser_rules(policy.get("browser"))
     policy["approvals"] = _approval_rules(policy["approvals"])
     return policy
+
+
+def _screenshots_keep(value):
+    """`screenshots_keep` as a count of zero or more; anything else stops startup."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise SystemExit("codex-computer-use: policy.screenshots_keep must be a whole "
+                         "number of screenshots to keep (0 keeps all), got %r" % (value,))
+    return value
 
 
 def _approval_rules(value):
@@ -601,14 +613,31 @@ def audit_path(policy):
     return configured or os.path.join(state_dir(), "audit.jsonl")
 
 
+# Past this size the audit log moves to `<path>.1`, replacing the previous one, so
+# it stops growing at roughly twice this.
+AUDIT_MAX_BYTES = 1024 * 1024
+
+
 def audit(policy, record):
     """Append one record, stamped with the current UTC time."""
     if not (policy.get("audit") or {}).get("enabled", True):
         return
     record = dict(record, ts=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    path = audit_path(policy)
     try:
         line = json.dumps(record, ensure_ascii=False, sort_keys=True)
-        with open(audit_path(policy), "a", encoding="utf-8") as fh:
+        roll_over(path, AUDIT_MAX_BYTES)
+        with open(path, "a", encoding="utf-8") as fh:
             fh.write(line + "\n")
+    except OSError:
+        pass
+
+
+def roll_over(path, limit):
+    """Move a file that has outgrown `limit` bytes to `<path>.1`. A failure leaves it
+    growing, which beats losing the record about to be written."""
+    try:
+        if os.path.getsize(path) > limit:
+            os.replace(path, path + ".1")
     except OSError:
         pass

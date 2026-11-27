@@ -31,8 +31,8 @@ CUA=skill/codex-computer-use/bin/cua.py
 在仓库根目录执行，三种方式任选：
 
 ```bash
-# MCP（Claude Code）
-claude mcp add codex-computer-use -- "$PWD/skill/codex-computer-use/bin/cua.py"
+# MCP（Claude Code；--scope user 对所有项目生效，不加只在当前目录生效）
+claude mcp add --scope user codex-computer-use -- "$PWD/skill/codex-computer-use/bin/cua.py"
 
 # Skill（Codex 把目标换成 ~/.codex/skills/codex-computer-use）
 ln -s "$PWD/skill/codex-computer-use" ~/.claude/skills/codex-computer-use
@@ -47,8 +47,15 @@ ln -s "$PWD/skill/codex-computer-use" ~/.claude/skills/codex-computer-use
 { "mcpServers": { "codex-computer-use": { "command": "/绝对路径/skill/codex-computer-use/bin/cua.py" } } }
 ```
 
-CLI 输出 `{"tool","isError","content":[…]}`，出错退出码为 1；截图落盘，返回的是文件路径。日志走 stderr，
-解析输出时别加 `2>&1`；没有参数也要写 `--json '{}'`。
+CLI 输出 `{"tool","isError","content":[…]}`，出错退出码为 1。日志走 stderr，解析输出时别加 `2>&1`；没有参数也要写
+`--json '{}'`。截图落盘到 `<state>/screenshots`，返回的是文件路径，只保留最近 50 张（策略里的 `screenshots_keep`，
+`0` 表示不清理）。
+
+**CLI 会留一个常驻进程**：服务在最后一个客户端断开后就退出，所以第一次 `--call` 会起一个常驻进程（同一个 `cua.py`）
+替 CLI 留着连接——首次 1–2 秒，之后每次约 0.1 秒（MCP 是 0.01–0.3 秒）。它只管加速：策略每次重读，审批弹窗、审批锁、
+审计都照常，只服务同一个用户、同一套环境变量，一次一个请求（忙的时候调用方自己跑），空闲 10 分钟自己退出。
+`"$CUA" --stop-daemon` 立刻停掉它；`CUA_DAEMON_IDLE=0` 关闭这个机制，回到一次一进程：每次约 0.6 秒，紧挨着连续调用
+约 1.6 秒（launchd 两次启动至少隔 1 秒）。
 
 ### 3. 授权
 
@@ -77,7 +84,13 @@ CLI 输出 `{"tool","isError","content":[…]}`，出错退出码为 1；截图�
 | 窗口与自检 | `focus_app` `frontmost_window` `computer_use_status`                                                                                                     |
 | 浏览器     | `browser_status` `browser_tabs` `browser_tab_context` `browser_navigate` `browser_click` `browser_claim_tab` `browser_release`                   |
 
-- 基本节奏：`get_app_state` 看一眼 → 动手 → 再 `get_app_state`；目标 app 必须在前台，被挡住时先 `focus_app`。
+- 基本节奏：`get_app_state` 看一眼 → 动手 → 再 `get_app_state`。动作类工具加 `observe: true` 可以把动作后的状态
+  一并带回，省掉第二次调用。
+- 目标 app **不必在前台**：原生 app 在后台直接操作，前台不会被抢走。要先 `focus_app` 的是 Electron / 浏览器内核的 app
+  （在后台时动作照常落地，读回来的树和截图却是旧的），以及要靠双击、拖拽来选中的操作。`get_app_state` 遇到没在运行的
+  app 会把它启动并带到前台。
+- `type_text` 自动选输入方式：纯 ASCII 走按键；含非 ASCII 字符，或输入法激活时含 ASCII 标点，改走剪贴板（逐行粘贴，
+  换行仍是回车）。结果里的 `method` 写明实际方式，也可以用 `method: keys|paste` 指定。
 - 浏览器工具靠 Codex / ChatGPT 的 Chrome 扩展，`browser_status` 里 `extensionHosts` 非空才能用。
 
 ## 权限与策略
@@ -87,7 +100,7 @@ CLI 输出 `{"tool","isError","content":[…]}`，出错退出码为 1；截图�
 | `mode`              | 不在名单上的 app / 网站                              |
 | --------------------- | ---------------------------------------------------- |
 | `allowlist`（默认） | 拒绝，并告诉你怎么放行                               |
-| `ask`               | 弹出系统对话框询问：拒绝 / 本次允许 / 始终允许；超时算拒绝 |
+| `ask`               | 弹出系统对话框询问：拒绝 / 允许 30 分钟 / 始终允许；超时算拒绝 |
 | `open`              | 放行（黑名单除外），不推荐                           |
 
 浏览器**按网站**授权（服务端不管浏览器）：
@@ -105,8 +118,10 @@ CLI 输出 `{"tool","isError","content":[…]}`，出错退出码为 1；截图�
 - `ask` 的对话框默认按钮是「拒绝」，回车、Esc 和超时都算拒绝；弹窗期间所有 cua.py 进程都暂停执行动作，AI 没法自己点
   「允许」。策略里的 `approvals` 可调：`timeout`（秒，默认 120）、`prompt`（`dialog` 系统弹窗，或 `client` 改用
   MCP 客户端内的询问，客户端不支持时仍回落到弹窗）。
-- 「本次允许」到本次会话结束为止（CLI 下只管这一次调用）；「始终允许」记在 `<state>/approvals.json`。审计记在
-  `<state>/audit.jsonl`：打字内容只记长度，网页只记域名，每次审批的结果也会记下。
+- 「允许 30 分钟」和「始终允许」都记在 `<state>/approvals.json`（前者带到期时间，时长是 `approvals.temporary_minutes`），
+  CLI 调用和其他会话共用；`approvals.persist` 设为 `false` 时只留在当前进程的内存里。审计记在
+  `<state>/audit.jsonl`：打字内容只记长度，网页只记域名，每次审批的结果也会记下；超过 1 MB 滚到 `audit.jsonl.1`
+  （只留这一代）。
 
 ## 安全须知
 
@@ -124,6 +139,7 @@ CLI 输出 `{"tool","isError","content":[…]}`，出错退出码为 1；截图�
 | `CUA_APPSERVER`                                                                              | `shim`（内置替身）/ `codex`（真实 CLI）                | `shim`                         |
 | `CUA_SHIM_AUTH`                                                                              | `unauthenticated`（**不碰凭据**）/ `passthrough` | `unauthenticated`              |
 | `CUA_SHIM_DEBUG` / `CUA_SHIM_TRACE`                                                        | shim 方法名日志 / 踪迹文件                                 | 关 / 开                          |
+| `CUA_DAEMON_IDLE`                                                                            | CLI 常驻进程空闲多少秒后退出；`0` 表示不用常驻进程       | `600`                          |
 | `CODEX_HOME`                                                                                 | Codex 家目录                                               | `~/.codex`                     |
 | `CODEX_APP_PATH` `SKY_CUA_SERVICE_PATH` `CODEX_NODE_REPL` `CODEX_CLI` `CUA_SHIM_DIR` | 逐个组件手动指定                                           | 自动探测                         |
 
@@ -135,7 +151,9 @@ CLI 输出 `{"tool","isError","content":[…]}`，出错退出码为 1；截图�
 | 找不到运行时                                              | `"$CUA" --fetch-vendor`                                                                |
 | `permissions are not granted (-10009)`                  | 给`com.openai.sky.CUAService` 打开辅助功能和屏幕录制                                   |
 | `-10005 codex app-server exited`                        | `"$CUA" --preflight`；临时回退 `CUA_APPSERVER=codex`                                 |
-| `frontmostApplicationChanged`                           | 目标 app 不在前台：先`focus_app`                                                       |
+| `frontmostApplicationChanged`                           | 先`focus_app` 再做                                                                     |
+| Electron app 动作后状态没变、`verified: false`        | 它在后台时读到的是旧状态：先`focus_app`，隔一两秒再读，不要重发动作                    |
+| Electron app 的树几乎是空的                             | 第一次读之后它才开始建树：稍等再`get_app_state` 一次                                   |
 | `not allowed` / `deny list` / `-10006` / `-10015` | 策略拒绝，属预期；由你决定要不要放行                                                     |
 | `bootstrapTimedOut`                                     | 你连的是官方`SkyComputerUseClient mcp`，改用本项目                                     |
 

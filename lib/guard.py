@@ -63,11 +63,13 @@ def socket_connectable(path=None, timeout=1.0):
 
 
 def wait_for_socket(deadline_s):
+    """Poll until the socket accepts a connection. Short steps: a started service
+    listens within a third of a second, and every CLI call waits here."""
     end = time.time() + deadline_s
     while time.time() < end:
         if socket_connectable():
             return True
-        time.sleep(0.5)
+        time.sleep(0.05)
     return False
 
 
@@ -263,6 +265,14 @@ FORWARDED_ENV = (
 )
 
 
+# Whole seconds launchd keeps between two starts of the service. Its default is 10
+# and 1 is the floor: a 0 in the plist is still reported as `minimum runtime = 1`.
+SERVICE_THROTTLE_S = 1
+# How long a started service gets to open its socket before it is replaced. It
+# normally listens within a third of a second.
+STARTUP_GRACE_S = 10
+
+
 def agent_plist_bytes():
     env = service_env()
     forwarded = {key: env[key] for key in FORWARDED_ENV if env.get(key)}
@@ -273,6 +283,10 @@ def agent_plist_bytes():
         "RunAtLoad": False,
         "KeepAlive": False,
         "ProcessType": "Interactive",
+        # The service exits with its last client, so every CLI call starts it again.
+        # With launchd's default of 10 seconds between starts, `kickstart` blocks for
+        # the rest of that window and back-to-back calls take 15-21 seconds each.
+        "ThrottleInterval": SERVICE_THROTTLE_S,
     }
     return plistlib.dumps(payload)
 
@@ -412,8 +426,16 @@ def _retire_legacy_agents(log):
             log("could not remove legacy LaunchAgent %s: %s" % (path, exc))
 
 
-def kickstart_agent():
-    failure = _launchctl_failure(_launchctl("kickstart", "-k", _agent_target()), "kickstart")
+def kickstart_agent(kill=False):
+    """Start the service through launchd; `kill` replaces an instance that is running.
+
+    Plain `kickstart` is the default on purpose. launchd defers a start that comes
+    within the throttle interval of the previous one, and `-k` then kills the very
+    instance that deferred start produced, which defers the next one all over again:
+    every back-to-back CLI call paid the throttle twice.
+    """
+    verb = ("kickstart", "-k") if kill else ("kickstart",)
+    failure = _launchctl_failure(_launchctl(*(verb + (_agent_target(),))), "kickstart")
     return (False, failure) if failure else (True, "kickstarted")
 
 
@@ -517,8 +539,16 @@ def ensure_socket(log=None, wait_s=45):
     ok, detail = start_service(log=log)
     if not ok:
         return False, detail
-    if wait_for_socket(wait_s):
+    grace = min(wait_s, STARTUP_GRACE_S)
+    if wait_for_socket(grace):
         return True, detail
+    if wait_s > grace:
+        # Running but deaf, which a plain kickstart leaves alone: replace it. This
+        # fails harmlessly when launchd is not the one running the service.
+        log("the service has not opened its socket after %ds; restarting it" % grace)
+        kickstart_agent(kill=True)
+        if wait_for_socket(wait_s - grace):
+            return True, detail
     return False, (
         "socket %s did not accept a connection within %ds.\n"
         "  - Is the Codex desktop app installed (it ships SkyComputerUseService)?\n"

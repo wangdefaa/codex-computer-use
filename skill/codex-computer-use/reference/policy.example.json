@@ -32,6 +32,7 @@
     "path": null
   },
   "screenshots": "image",
+  "screenshots_keep": 50,
   "screen_deny": [
     "com.1password.1password"
   ]

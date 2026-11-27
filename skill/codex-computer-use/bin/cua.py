@@ -13,7 +13,7 @@ the Codex desktop app running and without the 314 MB `codex` CLI:
 Two entry points share this one file, selected by argv[1]:
 
     <this file> ...                MCP server on stdio (also --preflight, --status,
-                                   --call, --list-tools, --install-agent, ...)
+                                   --call, --list-tools, --install-agent, --daemon, ...)
     <this file> app-server ...     stand-in for `codex app-server`, which the
                                    Computer Use service spawns.
 
@@ -28,7 +28,7 @@ import os
 import sys
 import types
 
-BUILD_ID = "2026-09-29T12:24:04Z"
+BUILD_ID = "2026-11-27T04:08:22Z"
 VERSION = "1.0.0"
 
 _SOURCES = {}
@@ -512,6 +512,9 @@ DEFAULT_POLICY = {
     "approvals": {"persist": True, "prompt": "dialog", "timeout": 120, "temporary_minutes": 30},
     "audit": {"enabled": True, "path": None},
     "screenshots": "image",
+    # The CLI writes each screenshot to <state>/screenshots; only the newest this
+    # many stay there. 0 keeps every one.
+    "screenshots_keep": 50,
     "screen_deny": [],
     # Sites the browser tools may touch, by host: "read" for page text, "write" for
     # claiming, clicking and navigating (write implies read); "deny" always wins.
@@ -544,9 +547,18 @@ def load_policy():
         policy[key] = [str(v) for v in value] if isinstance(value, list) else []
     screenshots = str(policy.get("screenshots", "image")).lower()
     policy["screenshots"] = screenshots if screenshots in ("image", "text", "both", "off") else "image"
+    policy["screenshots_keep"] = _screenshots_keep(policy.get("screenshots_keep"))
     policy["browser"] = _browser_rules(policy.get("browser"))
     policy["approvals"] = _approval_rules(policy["approvals"])
     return policy
+
+
+def _screenshots_keep(value):
+    """`screenshots_keep` as a count of zero or more; anything else stops startup."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise SystemExit("codex-computer-use: policy.screenshots_keep must be a whole "
+                         "number of screenshots to keep (0 keeps all), got %r" % (value,))
+    return value
 
 
 def _approval_rules(value):
@@ -636,15 +648,32 @@ def audit_path(policy):
     return configured or os.path.join(state_dir(), "audit.jsonl")
 
 
+# Past this size the audit log moves to `<path>.1`, replacing the previous one, so
+# it stops growing at roughly twice this.
+AUDIT_MAX_BYTES = 1024 * 1024
+
+
 def audit(policy, record):
     """Append one record, stamped with the current UTC time."""
     if not (policy.get("audit") or {}).get("enabled", True):
         return
     record = dict(record, ts=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    path = audit_path(policy)
     try:
         line = json.dumps(record, ensure_ascii=False, sort_keys=True)
-        with open(audit_path(policy), "a", encoding="utf-8") as fh:
+        roll_over(path, AUDIT_MAX_BYTES)
+        with open(path, "a", encoding="utf-8") as fh:
             fh.write(line + "\n")
+    except OSError:
+        pass
+
+
+def roll_over(path, limit):
+    """Move a file that has outgrown `limit` bytes to `<path>.1`. A failure leaves it
+    growing, which beats losing the record about to be written."""
+    try:
+        if os.path.getsize(path) > limit:
+            os.replace(path, path + ".1")
     except OSError:
         pass
 '''
@@ -1666,11 +1695,13 @@ def socket_connectable(path=None, timeout=1.0):
 
 
 def wait_for_socket(deadline_s):
+    """Poll until the socket accepts a connection. Short steps: a started service
+    listens within a third of a second, and every CLI call waits here."""
     end = time.time() + deadline_s
     while time.time() < end:
         if socket_connectable():
             return True
-        time.sleep(0.5)
+        time.sleep(0.05)
     return False
 
 
@@ -1866,6 +1897,14 @@ FORWARDED_ENV = (
 )
 
 
+# Whole seconds launchd keeps between two starts of the service. Its default is 10
+# and 1 is the floor: a 0 in the plist is still reported as `minimum runtime = 1`.
+SERVICE_THROTTLE_S = 1
+# How long a started service gets to open its socket before it is replaced. It
+# normally listens within a third of a second.
+STARTUP_GRACE_S = 10
+
+
 def agent_plist_bytes():
     env = service_env()
     forwarded = {key: env[key] for key in FORWARDED_ENV if env.get(key)}
@@ -1876,6 +1915,10 @@ def agent_plist_bytes():
         "RunAtLoad": False,
         "KeepAlive": False,
         "ProcessType": "Interactive",
+        # The service exits with its last client, so every CLI call starts it again.
+        # With launchd's default of 10 seconds between starts, `kickstart` blocks for
+        # the rest of that window and back-to-back calls take 15-21 seconds each.
+        "ThrottleInterval": SERVICE_THROTTLE_S,
     }
     return plistlib.dumps(payload)
 
@@ -2015,8 +2058,16 @@ def _retire_legacy_agents(log):
             log("could not remove legacy LaunchAgent %s: %s" % (path, exc))
 
 
-def kickstart_agent():
-    failure = _launchctl_failure(_launchctl("kickstart", "-k", _agent_target()), "kickstart")
+def kickstart_agent(kill=False):
+    """Start the service through launchd; `kill` replaces an instance that is running.
+
+    Plain `kickstart` is the default on purpose. launchd defers a start that comes
+    within the throttle interval of the previous one, and `-k` then kills the very
+    instance that deferred start produced, which defers the next one all over again:
+    every back-to-back CLI call paid the throttle twice.
+    """
+    verb = ("kickstart", "-k") if kill else ("kickstart",)
+    failure = _launchctl_failure(_launchctl(*(verb + (_agent_target(),))), "kickstart")
     return (False, failure) if failure else (True, "kickstarted")
 
 
@@ -2120,8 +2171,16 @@ def ensure_socket(log=None, wait_s=45):
     ok, detail = start_service(log=log)
     if not ok:
         return False, detail
-    if wait_for_socket(wait_s):
+    grace = min(wait_s, STARTUP_GRACE_S)
+    if wait_for_socket(grace):
         return True, detail
+    if wait_s > grace:
+        # Running but deaf, which a plain kickstart leaves alone: replace it. This
+        # fails harmlessly when launchd is not the one running the service.
+        log("the service has not opened its socket after %ds; restarting it" % grace)
+        kickstart_agent(kill=True)
+        if wait_for_socket(wait_s - grace):
+            return True, detail
     return False, (
         "socket %s did not accept a connection within %ds.\n"
         "  - Is the Codex desktop app installed (it ships SkyComputerUseService)?\n"
@@ -3640,6 +3699,380 @@ class StdioServer(object):
         return 0
 '''
 
+_SOURCES['lib/daemon.py'] = r'''"""A resident process for the CLI, so that consecutive `--call`s share one bridge.
+
+The Computer Use service exits when its last client disconnects, and launchd keeps a
+second between two starts of it. A CLI call that brings its own bridge therefore pays
+for a service start every time: 0.6 s, or 1.6 s back to back. `--call` instead hands
+its request to a daemon that keeps the bridge open, starting one when none listens.
+The daemon is this same program run with `--daemon`; the policy, the approval dialog
+and the audit log run inside it exactly as they do in a one-shot call.
+
+What keeps it from being a way around anything:
+
+- Its socket sits in the state directory with mode 0600, and both ends check through
+  LOCAL_PEERCRED that the peer is the same user.
+- It only serves a caller whose settings are its own: every variable that changes what
+  a call does (state directory, policy file, runtime, app-server backend) goes into a
+  digest that must match. Otherwise the caller runs the tool itself.
+- It serves one request at a time and turns everyone else away at once. A caller that
+  is turned away runs the tool itself, so while the daemon shows an approval dialog
+  the approval lock refuses that caller as it refuses any other process.
+- Nothing but the bridge outlives a request: the policy file is read again for each
+  one, approvals held in memory are dropped, and no browser tab stays claimed. A run
+  of calls through the daemon may do what the same calls as separate processes may.
+- It leaves after `CUA_DAEMON_IDLE` seconds without a request (600; 0 turns the daemon
+  off), and when the program on disk is no longer the one it was started from.
+"""
+
+import fcntl
+import hashlib
+import json
+import os
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+
+from . import config
+
+SOCKET_NAME = "daemon.sock"
+LOCK_NAME = "daemon.lock"
+LOG_NAME = "daemon.log"
+LOG_MAX_BYTES = 256 * 1024
+DEFAULT_IDLE_S = 600
+# A request carries at most one pasted text, a reply at most one screenshot path.
+MAX_LINE = 64 * 1024 * 1024
+START_WAIT_S = 5.0
+# Variables that change what a call does. CUA_DAEMON_IDLE only says how long a daemon
+# lingers, so a caller with another value is still served.
+SETTINGS_PREFIXES = ("CUA_", "CODEX_", "SKY_CUA_", "NODE_REPL_")
+
+
+class Lost(RuntimeError):
+    """The daemon accepted a request and went away before answering it."""
+
+
+def idle_seconds():
+    """How long a daemon waits for the next request; 0 means no daemon at all."""
+    raw = (os.environ.get("CUA_DAEMON_IDLE") or "").strip()
+    try:
+        return max(int(float(raw)), 0) if raw else DEFAULT_IDLE_S
+    except ValueError:
+        return DEFAULT_IDLE_S
+
+
+def socket_path():
+    return os.path.join(config.state_dir(), SOCKET_NAME)
+
+
+def program():
+    """argv that runs this program: the single-file build, or server.py in a checkout."""
+    if config.SELF_PATH:
+        return [sys.executable or "python3", config.SELF_PATH]
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return [sys.executable or "python3", os.path.join(root, "server.py")]
+
+
+def build():
+    """Changes whenever the program on disk does: path, size and mtime of its files."""
+    main = program()[1]
+    files = [main]
+    if not config.SELF_PATH:
+        lib = os.path.dirname(os.path.abspath(__file__))
+        files += sorted(os.path.join(lib, name) for name in os.listdir(lib)
+                        if name.endswith((".py", ".js")))
+    parts = []
+    for path in files:
+        try:
+            info = os.stat(path)
+            parts.append("%s:%d:%d" % (path, info.st_size, info.st_mtime_ns))
+        except OSError:
+            parts.append(path)
+    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
+
+
+def settings():
+    """A digest of the environment a call depends on. Never the values themselves."""
+    relevant = sorted((key, value) for key, value in os.environ.items()
+                      if key.startswith(SETTINGS_PREFIXES) and key != "CUA_DAEMON_IDLE")
+    return hashlib.sha256(json.dumps(relevant).encode("utf-8")).hexdigest()
+
+
+# --------------------------------------------------------------------------
+# wire: one JSON object per line
+# --------------------------------------------------------------------------
+
+def _same_user(conn):
+    """True when the process on the other end of a unix socket runs as this user."""
+    try:
+        # SOL_LOCAL, LOCAL_PEERCRED -> struct xucred {u_int version; uid_t uid; short
+        # ngroups; gid_t groups[16];}
+        version, uid = struct.unpack_from("II", conn.getsockopt(0, 1, 76))
+    except (OSError, struct.error):
+        return False
+    return version == 0 and uid == os.getuid()
+
+
+def _send(conn, message):
+    try:
+        conn.sendall(json.dumps(message, ensure_ascii=False).encode("utf-8") + b"\n")
+        return True
+    except OSError:
+        return False
+
+
+def _receive(reader):
+    """The next message, or None when the peer is gone or sent something else."""
+    try:
+        line = reader.readline(MAX_LINE + 1)
+    except OSError:
+        return None
+    if not line.endswith(b"\n"):
+        return None
+    try:
+        message = json.loads(line.decode("utf-8"))
+    except ValueError:
+        return None
+    return message if isinstance(message, dict) else None
+
+
+# --------------------------------------------------------------------------
+# client side
+# --------------------------------------------------------------------------
+
+def _connect():
+    conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        conn.connect(socket_path())
+    except OSError:
+        conn.close()
+        return None
+    # The state directory can fall back to a shared temporary directory, where the
+    # socket could be somebody else's.
+    if not _same_user(conn):
+        conn.close()
+        return None
+    return conn
+
+
+def _start():
+    """Start a daemon and connect to it; None when it does not come up."""
+    try:
+        log_path = os.path.join(config.state_dir(), LOG_NAME)
+        config.roll_over(log_path, LOG_MAX_BYTES)
+        with open(log_path, "ab") as log:
+            child = subprocess.Popen(program() + ["--daemon"], stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=log, cwd="/",
+                                     start_new_session=True)
+    except OSError:
+        return None
+    deadline = time.monotonic() + START_WAIT_S
+    while time.monotonic() < deadline:
+        conn = _connect()
+        if conn is not None:
+            return conn
+        if child.poll() is not None:
+            # It left: either another daemon won the race and is the one to talk to,
+            # or it cannot run here (no socket allowed, say) and nobody is listening.
+            return _connect()
+        time.sleep(0.02)
+    return None
+
+
+def _ask(message, timeout=5.0):
+    """Send one message to a running daemon and return its first answer, if any."""
+    conn = _connect()
+    if conn is None:
+        return None
+    with conn:
+        conn.settimeout(timeout)
+        if not _send(conn, message):
+            return None
+        return _receive(conn.makefile("rb"))
+
+
+def call(request):
+    """Have the daemon serve `request`; None means the caller must do the work itself.
+
+    None covers every case in which nothing has run: the daemon is turned off, cannot
+    be reached or started, is busy, or runs under other settings. Once the daemon has
+    accepted the request its answer is awaited, however long an approval takes. If it
+    dies first, Lost is raised: the tool may have run and must not be run again blindly.
+    """
+    if not idle_seconds():
+        return None
+    request = dict(request, settings=settings(), build=build())
+    for attempt in (0, 1):
+        conn = _connect() or _start()
+        if conn is None:
+            return None
+        with conn:
+            reader = conn.makefile("rb")
+            first = _receive(reader) if _send(conn, request) else None
+            if first is None:
+                return None
+            if first.get("accepted"):
+                reply = _receive(reader)
+                if reply is None:
+                    raise Lost("the daemon stopped before answering; the action may or may "
+                               "not have run. Check with get_app_state before repeating it.")
+                return reply
+            if first.get("refused") != "stale" or attempt:
+                return None
+        _wait_until_gone()  # an older build is on its way out; start this one
+    return None
+
+
+def _wait_until_gone(timeout=3.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        conn = _connect()
+        if conn is None:
+            return
+        conn.close()
+        time.sleep(0.05)
+
+
+def ping():
+    """{"pid", "idle"} of the daemon serving this state directory, or None."""
+    reply = _ask({"ping": True})
+    return reply if reply and "pid" in reply else None
+
+
+def stop():
+    """Ask the daemon to leave. True when one was running and has gone."""
+    if not _ask({"stop": True}):
+        return False
+    _wait_until_gone()
+    return True
+
+
+# --------------------------------------------------------------------------
+# daemon side
+# --------------------------------------------------------------------------
+
+def _listen():
+    path = socket_path()
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    previous = os.umask(0o177)  # the socket is 0600 from the moment it exists
+    try:
+        listener.bind(path)
+    finally:
+        os.umask(previous)
+    listener.listen(8)
+    listener.settimeout(1.0)
+    return listener
+
+
+class Daemon(object):
+    """Accepts connections, serves one request at a time, leaves when idle."""
+
+    def __init__(self, handle, log):
+        self.handle = handle          # request -> reply, run for one caller at a time
+        self.log = log
+        self.idle = idle_seconds()
+        self.build = build()
+        self.settings = settings()
+        self.busy = threading.Lock()
+        self.leaving = threading.Event()
+        self.last_request = time.monotonic()
+
+    def run(self):
+        """Serve until idle or told to leave. Returns a process exit code."""
+        if not self.idle:
+            self.log("the daemon is turned off (CUA_DAEMON_IDLE=0)")
+            return 1
+        lock = open(os.path.join(config.state_dir(), LOCK_NAME), "a")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return 0  # another daemon already serves this state directory
+        try:
+            listener = _listen()
+        except OSError as exc:
+            self.log("the daemon cannot listen on %s: %s" % (socket_path(), exc))
+            return 1
+        self.log("daemon listening (pid %d, leaves after %ds idle)" % (os.getpid(), self.idle))
+        try:
+            while not self._should_leave():
+                try:
+                    conn, _ = listener.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                threading.Thread(target=self._greet, args=(conn,), daemon=True).start()
+        finally:
+            listener.close()
+            try:
+                os.unlink(socket_path())
+            except OSError:
+                pass
+            # Let the request in flight finish its answer, but not hold the exit hostage.
+            if self.busy.acquire(timeout=5):
+                self.busy.release()
+        self.log("daemon leaving")
+        return 0
+
+    def _should_leave(self):
+        if self.leaving.is_set():
+            return True
+        idle_for = time.monotonic() - self.last_request
+        return not self.busy.locked() and idle_for > self.idle
+
+    def _greet(self, conn):
+        """Decide what one connection gets: an answer at once, or a turn at the tools."""
+        accepted = False
+        try:
+            if not _same_user(conn):
+                return
+            conn.settimeout(10)
+            reader = conn.makefile("rb")
+            request = _receive(reader)
+            if request is None:
+                return
+            if request.get("ping"):
+                _send(conn, {"pid": os.getpid(), "idle": self.idle})
+            elif request.get("stop"):
+                _send(conn, {"stopping": True})
+                self.leaving.set()
+            elif request.get("build") != self.build or build() != self.build:
+                _send(conn, {"refused": "stale"})
+                self.leaving.set()
+            elif request.get("settings") != self.settings:
+                _send(conn, {"refused": "settings"})
+            elif not self.busy.acquire(blocking=False):
+                _send(conn, {"refused": "busy"})
+            else:
+                accepted = True
+                self._serve(conn, request)
+        finally:
+            if not accepted:
+                conn.close()
+
+    def _serve(self, conn, request):
+        try:
+            conn.settimeout(None)
+            _send(conn, {"accepted": True})
+            try:
+                reply = self.handle(request)
+            except Exception as exc:
+                self.log("daemon request failed: %s" % exc.__class__.__name__)
+                reply = {"failed": "Computer Use failed: %s" % exc}
+            _send(conn, reply)
+        finally:
+            self.last_request = time.monotonic()
+            self.busy.release()
+            conn.close()
+'''
+
 _SOURCES['lib/appserver_shim.py'] = r'''#!/usr/bin/env python3
 """Minimal stand-in for `codex app-server --listen stdio://`.
 
@@ -4090,6 +4523,8 @@ import argparse
 import base64
 import json
 import os
+import plistlib
+import re
 import signal
 import subprocess
 import sys
@@ -4101,7 +4536,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from lib import browser as browser_mod
-from lib import config, dialog, guard, policy as policy_mod, vendor_fetch
+from lib import config, daemon, dialog, guard, policy as policy_mod, vendor_fetch
 from lib.browser import BrowserError, HostClient
 from lib.mcp_stdio import StdioServer
 from lib.repl import NodeRepl, ReplError
@@ -4131,6 +4566,15 @@ Notes:
     disable_diff=true for a full tree.
   - press_key and type_text target the given app, so they cannot fire global
     shortcuts.
+  - type_text chooses between key presses and the clipboard by itself and reports
+    which it used; a line break inside a value is shown as \\n in the tree.
+  - Action tools take observe=true to return the resulting state with the action,
+    instead of a separate get_app_state call.
+  - An app is driven where it is: it need not be frontmost, and acting on it does
+    not bring it forward. Call focus_app first for Electron and browser-based apps
+    (in the background their tree and screenshot lag behind what an action did)
+    and before a double-click or drag that is meant to select.
+  - get_app_state launches an app that is not running, and that brings it forward.
   - Every app is checked against the service's policy and this server's local
     policy before anything is driven. Browser tools are checked per site:
     browser_status shows which sites may be read and which may be driven.
@@ -4144,6 +4588,8 @@ DIRECTIONS = {"up": "up", "u": "up", "down": "down", "d": "down",
 SELECTIONS = ("text", "cursor_before", "cursor_after")
 # The service requires an explicit paste format and rejects anything else.
 PASTE_FORMATS = ("text", "md", "html")
+# How type_text delivers its text; "auto" picks one of the other two.
+TYPE_METHODS = ("auto", "keys", "paste")
 
 
 def _prop(kind, description=None, **extra):
@@ -4170,6 +4616,14 @@ def _app_tool(name, description, properties, required=(), read_only=False):
     return _tool(name, description, properties, ["app"] + list(required), read_only)
 
 
+def _action_tool(name, description, properties, required=()):
+    """An app tool that acts on the UI: it also takes `observe`."""
+    observe = _prop("boolean", "Also return the app's state after the action (an "
+                               "accessibility diff, as get_app_state gives), which saves "
+                               "calling get_app_state to look at the result")
+    return _app_tool(name, description, dict(properties, observe=observe), required)
+
+
 TOOLS = [
     _tool("list_apps",
           "List apps on this Mac: currently running apps plus those used in "
@@ -4177,61 +4631,72 @@ TOOLS = [
     _app_tool("get_app_state",
               "Start an app use session if needed, then return the app's key window "
               "state: accessibility tree plus a screenshot. Must be called once per "
-              "assistant turn before interacting with the app.",
+              "assistant turn before interacting with the app. Works on an app in the "
+              "background and leaves it there; an app that is not running is launched, "
+              "which brings it to the front.",
               {"app": _prop("string", "App name, full app path, or unambiguous bundle identifier"),
                "disable_diff": _prop("boolean", "Return the full accessibility tree instead of a diff")},
               read_only=True),
-    _app_tool("click", "Click an element by index or by pixel coordinates from a screenshot.",
-              {"element_index": _prop("string", "Element index to click"),
-               "x": _prop("number", "X coordinate in screenshot pixels"),
-               "y": _prop("number", "Y coordinate in screenshot pixels"),
-               "click_count": _prop("integer", "Number of clicks. Defaults to 1"),
-               "mouse_button": _prop("string", "Mouse button. Defaults to left",
-                                     enum=["left", "right", "middle"])}),
-    _app_tool("type_text", "Type literal text using keyboard input. Newlines press Return.",
-              {"text": _prop("string", "Literal text to type")}, ["text"]),
-    _app_tool("paste",
-              "Insert text through the clipboard instead of typing it: much faster and "
-              "more reliable for long or structured content. Requires a focused editable "
-              "element that handles Command-V. `format` decides how the payload is "
-              "interpreted: text is inserted verbatim, html is rendered as rich text, md "
-              "is rendered as Markdown. The service swaps the clipboard for the duration "
-              "of the paste and restores it afterwards.",
-              {"text": _prop("string", "Text, HTML, or Markdown to paste, per format"),
-               "format": _prop("string", "How to interpret text. Defaults to text",
-                               enum=list(PASTE_FORMATS))},
-              ["text"]),
-    _app_tool("press_key",
-              "Press a key or key combination on the keyboard, using xdotool syntax. "
-              'Examples: "a", "Return", "Tab", "super+c", "Up", "KP_0".',
-              {"key": _prop("string", "Key or key combination")}, ["key"]),
-    _app_tool("scroll", "Scroll an element in a direction by a number of pages.",
-              {"element_index": _prop("string", "Element index to scroll"),
-               "direction": _prop("string", enum=["up", "down", "left", "right"]),
-               "pages": _prop("number", "Pages to scroll. Defaults to 1")},
-              ["element_index", "direction"]),
-    _app_tool("drag", "Drag from one point to another using pixel coordinates.",
-              {key: _prop("number") for key in ("from_x", "from_y", "to_x", "to_y")},
-              ["from_x", "from_y", "to_x", "to_y"]),
-    _app_tool("set_value", "Set the value of a settable accessibility element.",
-              {"element_index": _prop("string", "Element index"),
-               "value": _prop("string", "Value to assign")},
-              ["element_index", "value"]),
-    _app_tool("select_text",
-              "Select text inside a text element, or place the caret before/after it. "
-              "Use prefix/suffix to disambiguate repeated matches.",
-              {"element_index": _prop("string", "Text element index"),
-               "text": _prop("string", "Target text as shown in the tree"),
-               "prefix": _prop("string"), "suffix": _prop("string"),
-               "selection": _prop("string", "Defaults to text", enum=list(SELECTIONS))},
-              ["element_index", "text"]),
-    _app_tool("perform_secondary_action",
-              "Invoke a secondary accessibility action exposed by an element, such as "
-              "expanding a disclosure row or showing a menu. The action name must come "
-              "from the accessibility tree; do not guess.",
-              {"element_index": _prop("string", "Element index"),
-               "action": _prop("string", "Secondary accessibility action name")},
-              ["element_index", "action"]),
+    _action_tool("click", "Click an element by index or by pixel coordinates from a screenshot.",
+                 {"element_index": _prop("string", "Element index to click"),
+                  "x": _prop("number", "X coordinate in screenshot pixels"),
+                  "y": _prop("number", "Y coordinate in screenshot pixels"),
+                  "click_count": _prop("integer", "Number of clicks. Defaults to 1"),
+                  "mouse_button": _prop("string", "Mouse button. Defaults to left",
+                                        enum=["left", "right", "middle"])}),
+    _action_tool("type_text",
+                 "Type literal text into the focused element. Newlines press Return. "
+                 "`method` says how: keys sends key presses, which only produce characters "
+                 "the current keyboard layout has (no CJK, emoji or accented letters) and "
+                 "pass through any active input method; paste goes through the clipboard, "
+                 "one paste per line; auto, the default, uses keys where they are reliable "
+                 "and paste otherwise. The result names the method that was used.",
+                 {"text": _prop("string", "Literal text to type"),
+                  "method": _prop("string", "How to deliver the text. Defaults to auto",
+                                  enum=list(TYPE_METHODS))},
+                 ["text"]),
+    _action_tool("paste",
+                 "Insert text through the clipboard instead of typing it: much faster and "
+                 "more reliable for long or structured content. Requires a focused editable "
+                 "element that handles Command-V. `format` decides how the payload is "
+                 "interpreted: text is inserted verbatim, html is rendered as rich text, md "
+                 "is rendered as Markdown. The service swaps the clipboard for the duration "
+                 "of the paste and restores it afterwards.",
+                 {"text": _prop("string", "Text, HTML, or Markdown to paste, per format"),
+                  "format": _prop("string", "How to interpret text. Defaults to text",
+                                  enum=list(PASTE_FORMATS))},
+                 ["text"]),
+    _action_tool("press_key",
+                 "Press a key or key combination on the keyboard, using xdotool syntax. "
+                 'Examples: "a", "Return", "Tab", "super+c", "Up", "KP_0".',
+                 {"key": _prop("string", "Key or key combination")}, ["key"]),
+    _action_tool("scroll", "Scroll an element in a direction by a number of pages.",
+                 {"element_index": _prop("string", "Element index to scroll"),
+                  "direction": _prop("string", enum=["up", "down", "left", "right"]),
+                  "pages": _prop("number", "Pages to scroll. Defaults to 1")},
+                 ["element_index", "direction"]),
+    _action_tool("drag", "Drag from one point to another using pixel coordinates.",
+                 {key: _prop("number") for key in ("from_x", "from_y", "to_x", "to_y")},
+                 ["from_x", "from_y", "to_x", "to_y"]),
+    _action_tool("set_value", "Set the value of a settable accessibility element.",
+                 {"element_index": _prop("string", "Element index"),
+                  "value": _prop("string", "Value to assign")},
+                 ["element_index", "value"]),
+    _action_tool("select_text",
+                 "Select text inside a text element, or place the caret before/after it. "
+                 "Use prefix/suffix to disambiguate repeated matches.",
+                 {"element_index": _prop("string", "Text element index"),
+                  "text": _prop("string", "Target text as shown in the tree"),
+                  "prefix": _prop("string"), "suffix": _prop("string"),
+                  "selection": _prop("string", "Defaults to text", enum=list(SELECTIONS))},
+                 ["element_index", "text"]),
+    _action_tool("perform_secondary_action",
+                 "Invoke a secondary accessibility action exposed by an element, such as "
+                 "expanding a disclosure row or showing a menu. The action name must come "
+                 "from the accessibility tree; do not guess.",
+                 {"element_index": _prop("string", "Element index"),
+                  "action": _prop("string", "Secondary accessibility action name")},
+                 ["element_index", "action"]),
     _tool("computer_use_status",
           "Report bridge health: service socket, Codex app, node_repl, policy mode.",
           read_only=True),
@@ -4276,12 +4741,15 @@ TOOLS = [
           ["tab_id", "selector"]),
     _tool("frontmost_window",
           "Report which app and window is frontmost right now: bundle identifier, app "
-          "name and window title. Actions need the target app in front, so this is how "
-          "to check before acting.", read_only=True),
+          "name and window title. Shows what the user is looking at, and whether an "
+          "app that has to be in front (see focus_app) already is.", read_only=True),
     _tool("focus_app",
           "Bring an app to the front (locally, via `open`, then verified against the "
-          "service). Actions require the target app to be frontmost and no service request "
-          "raises a window, so use this before acting when the app may be behind others.",
+          "service). Not needed before every action: native apps are driven in the "
+          "background just as well. Use it for Electron and browser-based apps, whose "
+          "tree and screenshot only catch up once they are in front, before a "
+          "double-click or drag that is meant to select, and when an action fails with "
+          "frontmostApplicationChanged.",
           {"app": _prop("string", "App name, full app path, or unambiguous bundle identifier")},
           ["app"]),
 ]
@@ -4304,6 +4772,17 @@ class ComputerUseServer(StdioServer):
             "tools/list": lambda params: {"tools": TOOLS},
             "tools/call": self.handle_tool_call,
         }
+
+    def refresh_policy(self, screenshots=None):
+        """Start over from the policy file, as every one-shot CLI call does.
+
+        Approvals held in memory go with the old policy: what the next call may do is
+        what a new process would be allowed (the file, and approvals.json). A broken
+        file raises SystemExit, as at startup."""
+        policy = config.load_policy()
+        if screenshots:
+            policy["screenshots"] = screenshots
+        self.policy = policy
 
     # -- infrastructure ----------------------------------------------------
 
@@ -4477,13 +4956,52 @@ class ComputerUseServer(StdioServer):
             "clickCount": int(args.get("click_count") or 1),
             "mouseButton": self._mouse_button(args.get("mouse_button")),
         }}
-        return self._action(app, target, action, "click")
+        return self._action(app, target, action, "click", args)
 
     def tool_type_text(self, args):
         app, target = self.authorised_app(args.get("app"))
         if "text" not in args:
             raise ValueError("text is required")
-        return self._action(app, target, {"type": {"_0": str(args["text"])}}, "type_text")
+        text = str(args["text"])
+        method = str(args.get("method") or "auto").lower()
+        if method not in TYPE_METHODS:
+            raise ValueError("method must be auto, keys, or paste")
+        used = _typing_method(text) if method == "auto" else method
+        outcome = {"method": used}
+        if used == "keys":
+            self._perform(app, target, {"type": {"_0": text}})
+        else:
+            left = self._type_by_paste(app, target, text, fall_back=method == "auto")
+            if left:
+                self._perform(app, target, {"type": {"_0": left}})
+                outcome = {"method": "keys", "fallback_from": "paste"}
+        # Return may have submitted the field and emptied it: nothing to look for then.
+        return self._acted(app, target, "type_text", {"type": {"_0": text}}, args,
+                           outcome, shows=None if "\n" in text else text)
+
+    def _type_by_paste(self, app, target, text, fall_back):
+        """Deliver `text` through the clipboard and return what is left for the keys.
+
+        A newline stays a press of Return, as it is when typed, so each line is pasted
+        on its own. When the app does not pick a paste up and `fall_back` is set, the
+        rest is handed back if keys can produce it; otherwise the failure stands,
+        because keys would silently drop every character the keyboard layout lacks.
+        """
+        lines = text.replace("\r\n", "\n").split("\n")
+        for position, line in enumerate(lines):
+            if position:
+                self._perform(app, target, {"pressKey": {"_0": "Return"}})
+            if not line:
+                continue
+            try:
+                self._perform(app, target, {"paste": {"text": line, "format": "text"}})
+            except RuntimeError as exc:
+                left = "\n".join(lines[position:])
+                if not (fall_back and _paste_unread(str(exc)) and left.isascii()):
+                    raise
+                self._log("paste was not picked up; typing the rest with keys")
+                return left
+        return ""
 
     def tool_paste(self, args):
         app, target = self.authorised_app(args.get("app"))
@@ -4493,14 +5011,15 @@ class ComputerUseServer(StdioServer):
         if fmt not in PASTE_FORMATS:
             raise ValueError("format must be text, md, or html")
         action = {"paste": {"text": str(args["text"]), "format": fmt}}
-        return self._action(app, target, action, "paste")
+        return self._action(app, target, action, "paste", args,
+                            shows=str(args["text"]) if fmt == "text" else None)
 
     def tool_press_key(self, args):
         app, target = self.authorised_app(args.get("app"))
         key = str(args.get("key") or "")
         if not key.strip():
             raise ValueError("key is required")
-        return self._action(app, target, {"pressKey": {"_0": key}}, "press_key")
+        return self._action(app, target, {"pressKey": {"_0": key}}, "press_key", args)
 
     def tool_scroll(self, args):
         app, target = self.authorised_app(args.get("app"))
@@ -4512,7 +5031,7 @@ class ComputerUseServer(StdioServer):
         if pages <= 0:
             raise ValueError("pages must be > 0")
         action = {"scroll": {"at": self._at(args), "direction": direction, "pages": pages}}
-        return self._action(app, target, action, "scroll")
+        return self._action(app, target, action, "scroll", args)
 
     def tool_drag(self, args):
         app, target = self.authorised_app(args.get("app"))
@@ -4521,14 +5040,13 @@ class ComputerUseServer(StdioServer):
                 raise ValueError("%s must be a finite number" % key)
         action = {"drag": {"from": [float(args["from_x"]), float(args["from_y"])],
                            "to": [float(args["to_x"]), float(args["to_y"])]}}
-        return self._action(app, target, action, "drag")
+        return self._action(app, target, action, "drag", args)
 
     def tool_set_value(self, args):
         app, target = self.authorised_app(args.get("app"))
-        return self._action(app, target, {"setValue": {
-            "elementID": self._element_id(args),
-            "value": str(args.get("value", "")),
-        }}, "set_value")
+        element, value = self._element_id(args), str(args.get("value", ""))
+        action = {"setValue": {"elementID": element, "value": value}}
+        return self._action(app, target, action, "set_value", args, shows=value, element=element)
 
     def tool_select_text(self, args):
         app, target = self.authorised_app(args.get("app"))
@@ -4544,7 +5062,7 @@ class ComputerUseServer(StdioServer):
             action["selectText"]["prefix"] = str(args["prefix"])
         if args.get("suffix") is not None:
             action["selectText"]["suffix"] = str(args["suffix"])
-        return self._action(app, target, action, "select_text")
+        return self._action(app, target, action, "select_text", args)
 
     def tool_perform_secondary_action(self, args):
         app, target = self.authorised_app(args.get("app"))
@@ -4554,7 +5072,7 @@ class ComputerUseServer(StdioServer):
         return self._action(app, target, {"performSecondaryAction": {
             "action": action_name,
             "elementID": self._element_id(args),
-        }}, "perform_secondary_action")
+        }}, "perform_secondary_action", args)
 
     # -- browser -----------------------------------------------------------
     #
@@ -4711,7 +5229,12 @@ class ComputerUseServer(StdioServer):
 
     # -- helpers -----------------------------------------------------------
 
-    def _action(self, app, target, action, tool_name):
+    def _action(self, app, target, action, tool_name, args, **shown):
+        self._perform(app, target, action)
+        return self._acted(app, target, tool_name, action, args, {}, **shown)
+
+    def _perform(self, app, target, action):
+        """Send one action, opening the app's session first if the service wants one."""
         payload = {"app": app, "action": action}
         try:
             self.call(PERFORM_ACTION, payload, timeout=180.0)
@@ -4721,14 +5244,32 @@ class ComputerUseServer(StdioServer):
             self._log("no active session; opening one for %s" % target["bundle_id"])
             self.call(GET_SKYSHOT, {"app": app}, timeout=180.0)
             self.call(PERFORM_ACTION, payload, timeout=180.0)
-        config.audit(self.policy, {
-            "event": "action",
-            "tool": tool_name,
-            "app": target["bundle_id"],
-            "arguments": _redact(tool_name, action),
-        })
-        return self._text(json.dumps({"ok": True, "tool": tool_name,
-                                      "app": target["bundle_id"]}))
+
+    def _acted(self, app, target, tool_name, action, args, outcome, shows=None, element=None):
+        """Audit a finished action and answer it, with the new state under `observe`.
+
+        `shows` is text the action should have left in the focused element (or in
+        `element`). The state is only read when it is also returned: every read moves
+        the baseline of the next diff, so a silent one would hide the action's effect
+        from the caller's next get_app_state.
+        """
+        config.audit(self.policy, dict(outcome, event="action", tool=tool_name,
+                                       app=target["bundle_id"],
+                                       arguments=_redact(tool_name, action)))
+        answer = dict({"ok": True, "tool": tool_name, "app": target["bundle_id"]}, **outcome)
+        if not args.get("observe"):
+            return self._text(json.dumps(answer))
+        try:
+            state = self._render_state(target, self.call(GET_SKYSHOT, {"app": app},
+                                                         timeout=180.0))["content"]
+        except (RuntimeError, ReplError) as exc:
+            # The action went through; failing here would invite doing it twice.
+            state = [{"type": "text", "text": "[state unavailable: %s]" % exc}]
+        else:
+            verified = _state_shows(state[0]["text"], shows, element)
+            if verified is not None:
+                answer["verified"] = verified
+        return {"content": [{"type": "text", "text": json.dumps(answer)}] + state}
 
     @staticmethod
     def _at(args):
@@ -4766,6 +5307,7 @@ class ComputerUseServer(StdioServer):
         text = skyshot.get("text")
         if not isinstance(text, str):
             raise RuntimeError("service returned no accessibility text")
+        text = _one_line_per_node(text)
         instructions = skyshot.get("appSpecificInstructions")
         if isinstance(instructions, str) and instructions.strip():
             text = ("<app_specific_instructions>\n%s\n</app_specific_instructions>\n%s"
@@ -4842,6 +5384,7 @@ def _environment_report(policy):
         "launchAgent": guard.agent_plist_path() if guard.agent_installed() else "(not installed)",
         "launchAgentLoaded": guard.agent_loaded(),
         "nodeRepl": config.node_repl_command()[0],
+        "cliDaemon": _daemon_report(),
     }
     info.update(_policy_report(policy))
     plugin = browser_mod.plugin_paths()
@@ -4849,6 +5392,14 @@ def _environment_report(policy):
     if not vendor:
         info["vendorHint"] = guard.fetch_vendor_hint()
     return info
+
+
+def _daemon_report():
+    """off | not running | running (pid N): the process that serves `--call`."""
+    if not daemon.idle_seconds():
+        return "off (CUA_DAEMON_IDLE=0)"
+    resident = daemon.ping()
+    return "running (pid %s)" % resident["pid"] if resident else "not running"
 
 
 def _policy_report(policy):
@@ -4883,6 +5434,151 @@ def _redact(tool_name, action):
         body = json.dumps(action)
         return {"redacted": True, "length": len(body)}
     return action
+
+
+def _typing_method(text):
+    """`keys` or `paste`: what type_text's `auto` uses for this text.
+
+    Key presses only produce what the current keyboard layout has, so the service
+    drops CJK, emoji and accented letters under every input source. With an input
+    method active (Pinyin, Kana, ...) ASCII punctuation is at risk too, because the
+    method gets the keys first. Letters, digits and spaces arrive either way.
+    """
+    if not text.isascii():
+        return "paste"
+    plain = all(char.isalnum() or char in " \t\r\n" for char in text)
+    return "keys" if plain or _ascii_keyboard() else "paste"
+
+
+# The last answer of _ascii_keyboard() and when it expires (time.monotonic()).
+_KEYBOARD = {"ascii": False, "until": 0.0}
+
+
+def _ascii_keyboard():
+    """True when a plain keyboard layout is selected, not an input method.
+
+    Asked of the system at most every three seconds: the selection changes when the
+    user switches it, not between two calls of a tool.
+    """
+    now = time.monotonic()
+    if now >= _KEYBOARD["until"]:
+        _KEYBOARD.update(ascii=_read_ascii_keyboard(), until=now + 3.0)
+    return _KEYBOARD["ascii"]
+
+
+def _read_ascii_keyboard():
+    """Read the selected input sources from the HIToolbox preferences, which follow
+    the input menu at once. Unreadable counts as an input method: that costs a paste,
+    the other mistake costs characters."""
+    try:
+        exported = subprocess.run(["defaults", "export", "com.apple.HIToolbox", "-"],
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                  timeout=5).stdout
+        sources = plistlib.loads(exported).get("AppleSelectedInputSources") or []
+        kinds = [source.get("InputSourceKind") for source in sources
+                 if isinstance(source, dict)]
+    except Exception:
+        return False
+    return ("Keyboard Layout" in kinds
+            and not any(kind in ("Input Mode", "Keyboard Input Method") for kind in kinds))
+
+
+def _paste_unread(message):
+    """The service's complaint when the target app never took the clipboard."""
+    return "read the clipboard" in (message or "").lower()
+
+
+_FOCUSED = "The focused UI element is "
+# What can follow the nodes instead of, or after, the focused element: the selected
+# text in a fence, the selected elements, and a note about either.
+_SELECTED_TEXT = "Selected text: ```"
+_SELECTED_NODES = "Selected:"
+_NOTE = "Note: Pay special attention"
+# How a node's line starts, in a tree and (after ~ or +) in a diff. A line of a value
+# can start the same way: "3 apples".
+_NODE_START = re.compile(r"[~+]?\t*\d+ ")
+
+
+def _ends_nodes(line):
+    return line == _SELECTED_NODES or line.startswith((_SELECTED_TEXT, _NOTE))
+
+
+def _one_line_per_node(text):
+    """Show the line breaks inside element values as `\\n`, so every node is one line.
+
+    The service prints a value as it is: the second line of a text area starts at
+    column 0 and reads like another node. A line that does not start like a node is
+    therefore joined to the node above it. One that does (a value's own "3 apples")
+    cannot be told from a node in general and stays where it is, except in the focused
+    element: the text repeats that element in full after the nodes, which gives its
+    exact extent. Indices are never touched, and what follows the nodes (the selection
+    and the note about it) is passed through.
+    """
+    tree, focused, rest = text, None, ""
+    cut = text.rfind("\n" + _FOCUSED)
+    if cut >= 0 and _NODE_START.match(text, cut + 1 + len(_FOCUSED)):
+        focused = text[cut + 1 + len(_FOCUSED):]
+        stops = [at for at in (focused.find("\n" + _SELECTED_TEXT),
+                               focused.find("\n" + _SELECTED_NODES + "\n"),
+                               focused.find("\n" + _NOTE)) if at >= 0]
+        if stops:
+            focused, rest = focused[:min(stops)], focused[min(stops):]
+        tree = _join_focused(text[:cut], focused)
+    lines = tree.split("\n")
+    shown, in_node = [], False
+    for position, line in enumerate(lines):
+        if _ends_nodes(line):
+            shown.extend(lines[position:])
+            break
+        # A blank line right before what follows the nodes separates the two;
+        # anywhere else in a node it is the value's own trailing line break.
+        separator = line == "" and (position + 1 == len(lines)
+                                    or _ends_nodes(lines[position + 1]))
+        if _NODE_START.match(line):
+            shown.append(line)
+            in_node = True
+        elif in_node and not separator:
+            shown[-1] += "\\n" + line
+        else:
+            shown.append(line)
+            in_node = False
+    if focused is not None:
+        shown.append(_FOCUSED + focused.replace("\n", "\\n") + rest)
+    return "\n".join(shown)
+
+
+def _join_focused(tree, focused):
+    """`tree` with the focused element's lines joined, wherever it stands as a node."""
+    if "\n" not in focused:
+        return tree
+    start = tree.find(focused)
+    while start >= 0:
+        line_start = tree.rfind("\n", 0, start) + 1
+        end = start + len(focused)
+        if (re.fullmatch(r"[~+]?\t*", tree[line_start:start])
+                and (end == len(tree) or tree[end] == "\n")):
+            return tree[:start] + focused.replace("\n", "\\n") + tree[end:]
+        start = tree.find(focused, start + 1)
+    return tree
+
+
+def _state_shows(state, shows, element=None):
+    """Whether a rendered state has `shows` in the focused element, or in `element`.
+
+    None when there is nothing to look for or the state does not list that element
+    (a diff leaves unchanged ones out), so False always means it was looked at.
+    """
+    if not shows:
+        return None
+    if element is None:
+        own = re.compile(re.escape(_FOCUSED))
+    else:  # its line in the tree or diff, or its repeat as the focused element
+        own = re.compile(r"(?:%s|[~+]?\t*)%s " % (re.escape(_FOCUSED), re.escape(str(element))))
+    lines = [line for line in state.split("\n") if own.match(line)]
+    if not lines:
+        return None
+    needle = shows.replace("\n", "\\n")
+    return any(needle in line for line in lines)
 
 
 def _read_image(url):
@@ -4944,10 +5640,21 @@ def _file_path(url):
 
 
 def _state_file(kind, name):
-    """A fresh, timestamped path under <state>/<kind>/."""
+    """A fresh, timestamped path under <state>/<kind>/.
+
+    The stamp goes down to the millisecond: calls through the CLI daemon come several
+    a second, and a name that only carried the second let one screenshot replace another.
+    """
     directory = os.path.join(config.state_dir(), kind)
     os.makedirs(directory, exist_ok=True)
-    return os.path.join(directory, "%s-%s" % (time.strftime("%Y%m%d-%H%M%S"), name))
+    now = time.time()
+    while True:
+        stamp = "%s-%03d" % (time.strftime("%Y%m%d-%H%M%S", time.localtime(now)),
+                             int(now * 1000) % 1000)
+        path = os.path.join(directory, "%s-%s" % (stamp, name))
+        if not os.path.exists(path):
+            return path
+        now += 0.001
 
 
 def _sniff_mime(payload):
@@ -4981,16 +5688,72 @@ def _cli_call(args):
     if problem:
         print("error: %s" % problem, file=sys.stderr)
         return 2
-    server = ComputerUseServer(screenshots=args.screenshots, log=_log, one_shot=True)
     try:
-        result = server.handle_tool_call({"name": args.call, "arguments": tool_args})
-    finally:
-        server.shutdown()
-    content = [_spill_image(block, args.call) if block.get("type") == "image" else block
-               for block in result.get("content") or []]
-    payload = {"tool": args.call, "isError": bool(result.get("isError")), "content": content}
+        reply = daemon.call({"tool": args.call, "arguments": tool_args,
+                             "screenshots": args.screenshots})
+    except daemon.Lost as exc:
+        reply = {"failed": str(exc)}
+    if reply is None:  # no daemon for this call: bring up a bridge of our own
+        server = ComputerUseServer(screenshots=args.screenshots, log=_log, one_shot=True)
+        try:
+            payload = _tool_payload(server, args.call, tool_args)
+        finally:
+            server.shutdown()
+    elif "exit" in reply:
+        raise SystemExit(reply["exit"])
+    else:
+        payload = reply.get("payload") or {
+            "tool": args.call, "isError": True,
+            "content": [{"type": "text", "text": str(reply.get("failed") or "no answer")}]}
     print(json.dumps(payload, indent=2, ensure_ascii=False))
     return 1 if payload["isError"] else 0
+
+
+def _tool_payload(server, tool, tool_args):
+    """Run one tool and shape its MCP result for the CLI: images become file paths."""
+    result = server.handle_tool_call({"name": tool, "arguments": tool_args})
+    keep = server.policy["screenshots_keep"]
+    content = [_spill_image(block, tool, keep) if block.get("type") == "image" else block
+               for block in result.get("content") or []]
+    return {"tool": tool, "isError": bool(result.get("isError")), "content": content}
+
+
+def _cmd_daemon(args):
+    """Serve `--call` requests over the state directory's socket until idle.
+
+    Each request is a one-shot CLI call that happens to find the bridge open: the
+    policy is read again, nothing approved in memory carries over, and a tab cannot
+    be held from one request to the next.
+    """
+    server = ComputerUseServer(log=_log, one_shot=True)
+
+    def handle(request):
+        try:
+            server.refresh_policy(request.get("screenshots"))
+        except SystemExit as exc:  # a broken policy file ends the call, not the daemon
+            return {"exit": str(exc)}
+        return {"payload": _tool_payload(server, str(request.get("tool")),
+                                         request.get("arguments") or {})}
+
+    resident = daemon.Daemon(handle, _log)
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, lambda _number, _frame: resident.leaving.set())
+    try:
+        code = resident.run()
+    finally:
+        server.shutdown()
+    # Connection threads may still sit in a read; leave as _terminate() does.
+    os._exit(code)
+
+
+def _cmd_remove_agent(args):
+    daemon.stop()  # or it lingers, holding a bridge to a service that is gone
+    return _report(guard.uninstall_agent(log=_log))
+
+
+def _cmd_stop_daemon(args):
+    print("daemon stopped" if daemon.stop() else "no daemon is running")
+    return 0
 
 
 def _cli_arguments(args):
@@ -5015,16 +5778,44 @@ _IMAGE_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png",
                      "image/webp": ".webp", "image/gif": ".gif"}
 
 
-def _spill_image(block, tool):
-    """Write an image block under the state dir; return a block that points at it."""
+def _spill_image(block, tool, keep=0):
+    """Write an image block under the state dir; return a block that points at it.
+
+    `keep` is the policy's `screenshots_keep`. Every call adds a file of 100-900 KB,
+    so without a cap the directory grows by hundreds of megabytes.
+    """
     try:
         path = _state_file("screenshots", tool + _IMAGE_EXTENSIONS.get(block.get("mimeType"),
                                                                        ".img"))
         with open(path, "wb") as fh:
             fh.write(base64.b64decode(block["data"]))
-        return {"type": "image", "path": path, "mimeType": block.get("mimeType")}
     except Exception as exc:
         return {"type": "text", "text": "[screenshot could not be saved: %s]" % exc}
+    if keep:
+        _prune_screenshots(os.path.dirname(path), keep)
+    return {"type": "image", "path": path, "mimeType": block.get("mimeType")}
+
+
+# What _state_file() names a spilled screenshot: YYYYMMDD-HHMMSS-mmm-<tool>.<extension>
+# (releases before the CLI daemon left the milliseconds out).
+_SPILLED_NAME = re.compile(r"\d{8}-\d{6}-.+\.(?:jpg|png|webp|gif|img)$")
+
+
+def _prune_screenshots(directory, keep):
+    """Delete all but the `keep` newest spilled screenshots in `directory`.
+
+    The timestamp leads the name, so name order is age order. Files this module did
+    not name are left alone, and one that cannot be removed is skipped.
+    """
+    try:
+        names = sorted(name for name in os.listdir(directory) if _SPILLED_NAME.match(name))
+    except OSError:
+        return
+    for name in names[:max(len(names) - keep, 0)]:
+        try:
+            os.remove(os.path.join(directory, name))
+        except OSError:
+            pass
 
 
 def _report(result):
@@ -5120,11 +5911,15 @@ _ARGUMENTS = [
                         "Arguments come from --json or, if absent, from stdin."}),
     ("--json", {"metavar": "ARGS",
                 "help": "JSON object of tool arguments for --call (use '-' to force stdin)"}),
+    ("--daemon", {"action": "store_true",
+                  "help": "serve --call requests from one resident process until idle; "
+                          "--call starts it by itself (CUA_DAEMON_IDLE=0 turns it off)"}),
+    ("--stop-daemon", {"action": "store_true", "help": "stop that resident process and exit"}),
 ]
 
 # One-shot commands, checked in this order; the first flag that is set wins.
 _COMMANDS = [
-    ("remove_agent", lambda args: _report(guard.uninstall_agent(log=_log))),
+    ("remove_agent", _cmd_remove_agent),
     ("vendor", _cmd_vendor),
     ("vendor_list", lambda args: vendor_fetch.main(["--list"],
                                                     default_dest=config.VENDOR_HOME_TREE)),
@@ -5133,6 +5928,8 @@ _COMMANDS = [
         guard.install_vendor(args.install_vendor, log=_log, force=args.force))),
     ("install_agent", lambda args: _report(guard.install_agent(log=_log))),
     ("list_tools", _cmd_list_tools),
+    ("stop_daemon", _cmd_stop_daemon),
+    ("daemon", _cmd_daemon),
     ("call", _cli_call),
     ("preflight", _cmd_preflight),
     ("status", _cmd_status),
@@ -5186,7 +5983,7 @@ if __name__ == "__main__":
 _SOURCES['lib/__init__.py'] = r'''"""Implementation modules for codex-computer-use."""
 '''
 
-_MODULE_ORDER = ['config', 'vendor_fetch', 'guard', 'repl', 'dialog', 'policy', 'browser', 'mcp_stdio', 'appserver_shim']
+_MODULE_ORDER = ['config', 'vendor_fetch', 'guard', 'repl', 'dialog', 'policy', 'browser', 'mcp_stdio', 'daemon', 'appserver_shim']
 
 # ---------------------------------------------------------------------------
 # bootstrap
