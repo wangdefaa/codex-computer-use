@@ -88,6 +88,7 @@ CUA Console 的「状态」页有同一个开关，「说明」页有这条命�
 - 网站写域名，包含它的子域名；`*` 表示全部。
 - `screen_deny` 里的应用只给文字、不给截图；`screenshots_keep` 是命令行截图保留的张数（默认 50）。
 - OpenAI 的服务自己还有一份禁止名单，本地放不开。
+- AI 所在的应用（终端、Claude 这类）和 CUA Console 永远不让操作，写死在引擎里，名单放不开。
 
 ## CUA Console
 

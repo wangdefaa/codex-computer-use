@@ -48,9 +48,26 @@ enum MCP {
 /// Just enough of the Model Context Protocol to be a well-behaved server for any
 /// host: initialize, tools/list, tools/call, ping. Messages are read on one thread
 /// and answered on another, one at a time, so a slow tool does not hold up the reader.
+///
+/// A host keeps its server for hours, and for as long as this process is connected
+/// to the service, the service stays, and with it what it set up to drive the last
+/// app: after the first key press that is six event taps, four of them in the way of
+/// that app's own keyboard and of the pointer, and they are not taken down while
+/// anyone is connected (measured, FINDINGS "CUA 服务"). So a server that has been
+/// asked nothing for `idle` seconds lets go of the service, which then leaves within
+/// seconds, and connects again for the next request.
 final class StdioServer {
     static let protocols = MCP.protocols
     static let name = MCP.name
+    static let defaultIdle = 600
+
+    /// Seconds without a request before the service is let go of (`CUA_STDIO_IDLE`);
+    /// 0 for never.
+    static func idleSeconds(_ environment: [String: String] = Config.environment) -> Int {
+        let raw = (environment["CUA_STDIO_IDLE"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty, let seconds = Double(raw), seconds.isFinite else { return defaultIdle }
+        return Int(min(max(seconds, 0), Daemon.longestIdle))
+    }
 
     private let service: Service
     private let log: Service.Log?
@@ -58,10 +75,19 @@ final class StdioServer {
     private let waiting = NSCondition()
     private var queue: [[String: Any]?] = []
     private let finished = DispatchSemaphore(value: 0)
+    private let idle: TimeInterval
+    private let rest: () -> Void
+    /// Both belong to the thread that answers: whether anything was asked since the
+    /// service was last let go of, and when the last answer was done.
+    private var asked = false
+    private var lastAnswer = Date()
 
-    init(_ service: Service, log: Service.Log? = nil) {
+    init(_ service: Service, log: Service.Log? = nil, idle: TimeInterval = TimeInterval(StdioServer.idleSeconds()),
+         rest: (() -> Void)? = nil) {
         self.service = service
         self.log = log
+        self.idle = idle
+        self.rest = rest ?? { service.shutdown() }
     }
 
     // MARK: in and out
@@ -72,18 +98,34 @@ final class StdioServer {
         Terminal.write(JSON.dumps(message) + "\n")
     }
 
-    private func put(_ message: [String: Any]?) {
+    func put(_ message: [String: Any]?) {
         waiting.lock()
         queue.append(message)
         waiting.signal()
         waiting.unlock()
     }
 
+    /// The next message. If none comes for `idle` seconds after the last answer, the
+    /// service is let go of first: here, on the thread that answers, so never in the
+    /// middle of a request.
     private func take() -> [String: Any]? {
         waiting.lock()
-        defer { waiting.unlock() }
-        while queue.isEmpty { waiting.wait() }
-        return queue.removeFirst()
+        while queue.isEmpty {
+            guard idle > 0, asked else {
+                waiting.wait()
+                continue
+            }
+            if !waiting.wait(until: lastAnswer.addingTimeInterval(idle)), queue.isEmpty {
+                waiting.unlock()
+                asked = false
+                log?("nothing asked for \(Int(idle)) s: letting go of the service")
+                rest()
+                waiting.lock()
+            }
+        }
+        let next = queue.removeFirst()
+        waiting.unlock()
+        return next
     }
 
     private func read() {
@@ -103,11 +145,13 @@ final class StdioServer {
         put(nil)
     }
 
-    private func work() {
+    func work() {
         while let message = take() {
             guard let method = message["method"] as? String, !method.isEmpty,
                   !method.hasPrefix("notifications/") else { continue }
             answer(message, method)
+            asked = true
+            lastAnswer = Date()
         }
         finished.signal()
     }

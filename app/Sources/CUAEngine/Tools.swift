@@ -19,6 +19,9 @@ public enum Catalogue {
           - Prefer element_index-based actions over raw coordinates.
           - get_app_state returns an accessibility diff by default; pass
             disable_diff=true for a full tree.
+          - get_app_state takes query="text" to return only the matching elements and
+            the ones they are inside, and max_elements=N to cap the count. Both read the
+            full tree, and the indices are that tree's.
           - press_key and type_text target the given app, so they cannot fire global
             shortcuts.
           - A browser showing a site the user has put on the deny list is not read, and
@@ -37,15 +40,19 @@ public enum Catalogue {
             browser_status shows which sites may be read and which may be driven.
           - In "ask" mode a system dialog asks the user. While it is open every action is
             refused: wait for the user, and never try to answer the dialog yourself.
+          - A failure with a known way out ends with a "Hint:" line, and with a "Next:"
+            line naming a read-only call when there is one.
 
         """
 
     typealias Properties = [String: [String: Any]]
 
     /// One JSON-schema property.
-    static func prop(_ kind: String, _ description: String? = nil, values: [String]? = nil) -> [String: Any] {
+    static func prop(_ kind: String, _ description: String? = nil, values: [String]? = nil,
+                     minimum: Int? = nil) -> [String: Any] {
         var prop: [String: Any] = ["type": kind]
         if let values { prop["enum"] = values }
+        if let minimum { prop["minimum"] = minimum }
         if let description { prop["description"] = description }
         return prop
     }
@@ -87,7 +94,11 @@ public enum Catalogue {
                     + "background and leaves it there; an app that is not running is launched, "
                     + "which brings it to the front.",
                 ["app": prop("string", "App name, full app path, or unambiguous bundle identifier"),
-                 "disable_diff": prop("boolean", "Return the full accessibility tree instead of a diff")],
+                 "disable_diff": prop("boolean", "Return the full accessibility tree instead of a diff"),
+                 "query": prop("string", "Only the elements whose line contains this text (any case), "
+                               + "each with the elements it is inside. Reads the full tree."),
+                 "max_elements": prop("integer", "At most this many elements. Reads the full tree.",
+                                      minimum: 1)],
                 readOnly: true),
         actionTool("click", "Click an element by index or by pixel coordinates from a screenshot.",
                    ["element_index": prop("string", "Element index to click"),
@@ -422,6 +433,12 @@ extension Service {
         return json(shown)
     }
 
+    /// `open` with these arguments and this environment. A seam: the self-test looks
+    /// at what it is handed and starts nothing.
+    static var opener: ([String], [String: String]) -> Shell.Launch = { arguments, environment in
+        Shell.launch(["/usr/bin/open"] + arguments, timeout: 30, keepError: true, environment: environment)
+    }
+
     /// Raise an app's window locally; no service request can do this.
     func focusApp(_ arguments: [String: Any]) throws -> [String: Any] {
         let (_, target) = try authorisedApp(arguments["app"])
@@ -430,7 +447,9 @@ extension Service {
             throw EngineError.runtime("could not focus \(target.displayName): no bundle identifier or app path")
         }
         let how = bundle.isEmpty ? ["-a", path] : ["-b", bundle]
-        switch Shell.launch(["/usr/bin/open"] + how, timeout: 30, keepError: true) {
+        // `open` may start the app, and the app then has what `open` had: the plain
+        // environment, not this process's.
+        switch Service.opener(how, Shell.plainEnvironment()) {
         case .timedOut: throw EngineError.runtime("focusing \(target.displayName) timed out")
         case .failed: throw EngineError.runtime("could not focus \(target.displayName) (\(how[1])): open did not start")
         case .finished(let done):

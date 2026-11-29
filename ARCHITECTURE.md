@@ -64,7 +64,10 @@ computeruse.sock → SkyComputerUseService（LaunchAgent）→ 无障碍 / 截�
 5. **执行**：发 `ComputerUseIPCAppPerformActionRequest`。服务说还没开会话，就先读一次状态开会话，再重试一次。
 6. **收尾**：写审计日志（输入类工具只记长度，超过 1 MB 滚到 `.1`），结果回给宿主；带 `observe: true` 的动作再读一次
    状态一并返回。`get_app_state` 的截图作为图片块回传，CLI 模式落盘成文件路径，只留最近 `screenshots_keep` 张。
-   无障碍树回传前把值里的换行转成 `\n`，保证一行一个节点。
+   无障碍树回传前把值里的换行转成 `\n`，保证一行一个节点。`get_app_state` 带 `query` / `max_elements` 时向服务要整棵树，
+   引擎只留匹配的行和它们的上级，编号不动，少了多少写在一行 `[…]` 里。
+7. **出错**：服务或去服务路上的失败，出路已知的在报错后面加一行 `Hint:`，下一步是只读调用的再加一行 `Next:`
+   （`Hints.table`）。策略拒绝不加；审计里记的是不带提示的原因。
 
 **CLI 的常驻进程**（`Daemon`）。`--call` 先连 `<state>/daemon.sock`，把工具名和参数交过去；没有人监听就用
 `--daemon` 起一个自己，再交。常驻进程里跑的是同一套第 4–6 步，所以它只省掉第 2、3 步的启动开销（首次 1–2 秒，之后
@@ -76,6 +79,9 @@ computeruse.sock → SkyComputerUseService（LaunchAgent）→ 无障碍 / 截�
 - 一次只服务一个请求，其余的立刻被拒，由调用方在自己进程里照老办法执行。所以它正弹着审批框时，后来的调用仍会撞上
   审批锁文件；
 - 空闲 10 分钟（`CUA_DAEMON_IDLE`）或程序文件变了就退出，`0` 表示不用它。
+
+stdio 的 MCP 会话不退出，但空闲 10 分钟（`CUA_STDIO_IDLE`）会放开服务，下一次调用再连：有人连着，服务装在目标应用上
+的事件 tap 就一直留着。
 
 **HTTP 传输**（`cua --http`，默认关）。给只会按网址登记 MCP server 的客户端：一个常驻的 `cua` 默认在 `127.0.0.1:47318` 上应答
 `POST /mcp`，和 stdio 走同一份分发，授权、弹窗、审计都在这个进程里。`cua --install-http` 把它装成 LaunchAgent
@@ -130,10 +136,22 @@ cua → node_repl → /tmp/codex-browser-use/<uuid>.sock（extension host：浏�
 
 ```
 服务端 forbidden / denied ──→ 拒（本地放不开）
+管理界面、agent 的宿主 ────→ 拒（写死，策略和审批都放不开，也不弹窗）
 本地 deny ─────────────────→ 拒
 本地 allow / 没到期的临时放行 → 放
 mode：open 放 · ask 弹窗问用户 · allowlist 拒，并告诉你怎么放行
 ```
+
+**agent 的宿主**（`Hosts`）：agent 自己的授权框显示在它所在的应用里，能点那个应用就能给自己放行。所以两类应用永远
+不驱动：
+
+- 一份固定名单：专门跑 agent 的应用（Claude、Codex……）和终端。编辑器不在里面，它们平时是普通目标。
+- 调用方父进程链经过的应用包，进程在几层 `.app` 里就算几个。编辑器承载着 agent 时就是这样被挡住的。
+
+链是谁的：stdio 会话和一次性调用是 `cua` 自己这条；常驻进程替很多调用方干活，每个请求从内核取对端的 pid
+（`LOCAL_PEERPID`）再往上走；HTTP 的调用方不是本机进程，只有名单。链要一直走到 launchd 才算数：中途有进程查不到，
+就是「不知道宿主是谁」，这时什么应用都不驱动（常驻进程则不接这个请求，让调用方自己跑、按自己的链判）。它防的是 agent
+顺手或被网页怂恿去点自己的授权框，防不住存心绕开的（[SECURITY.md](SECURITY.md)）。
 
 **`ask` 的弹窗**（`Dialog`）：
 

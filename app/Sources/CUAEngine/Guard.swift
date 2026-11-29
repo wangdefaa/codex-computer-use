@@ -23,12 +23,29 @@ enum Shell {
         return nil
     }
 
+    /// What a program that starts an app for the user is given of this process's
+    /// environment: who the user is and where their files are, and nothing else.
+    ///
+    /// `/usr/bin/open` hands the app it starts everything it was given itself
+    /// (measured, FINDINGS "Swift 引擎"). This process was started by an agent's host
+    /// and carries that host's variables, its session tokens among them. With these
+    /// alone the app gets what it would from the Dock: LaunchServices adds the rest.
+    static func plainEnvironment(from environment: [String: String] = Config.environment) -> [String: String] {
+        var plain = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
+        for key in ["HOME", "USER", "LOGNAME", "TMPDIR"] {
+            if let value = environment[key], !value.isEmpty { plain[key] = value }
+        }
+        return plain
+    }
+
     /// The same, saying which of the two it was, and with something to feed it.
+    /// `environment` replaces this process's own for the program; nil hands it on.
     static func launch(_ arguments: [String], input: Data? = nil, timeout: TimeInterval = 30,
-                       keepError: Bool = false) -> Launch {
+                       keepError: Bool = false, environment: [String: String]? = nil) -> Launch {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: arguments[0])
         process.arguments = Array(arguments.dropFirst())
+        if let environment { process.environment = environment }
         let out = Pipe(), err = Pipe(), feed = Pipe()
         process.standardInput = input == nil ? FileHandle.nullDevice : feed
         process.standardOutput = out

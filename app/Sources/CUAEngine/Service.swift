@@ -31,6 +31,29 @@ public final class Service {
     }
 
     public internal(set) var policy: Policy
+    /// Whose call is being served, which says whose host apps are off limits.
+    enum Caller {
+        /// Whoever started this process.
+        case thisProcess
+        /// Somebody else, who runs in these apps (in none of this Mac's, for an HTTP peer).
+        case hosted([HostApp])
+        /// Nobody: a daemon between two requests. Nothing is driven.
+        case nobody
+    }
+    var caller: Caller
+    private var ownHosts: [HostApp]?
+    /// The apps that host whoever makes the call being served; for this process's
+    /// own caller they are worked out once. nil when they cannot be told (nothing is
+    /// driven then): a chain that could not be followed is looked at again next time.
+    public var hosts: [HostApp]? {
+        switch caller {
+        case .hosted(let apps): return apps
+        case .nobody: return nil
+        case .thisProcess:
+            if ownHosts == nil { ownHosts = Hosts.ancestors(of: getpid()) }
+            return ownHosts
+        }
+    }
     let log: Log?
     /// One tool call per process (the command line): nothing may be held across calls.
     let oneShot: Bool
@@ -53,7 +76,8 @@ public final class Service {
     /// its own here, so that the tools reach no real browser.
     var browser: BrowserClient?
 
-    public init(screenshots: String? = nil, log: Log? = nil, oneShot: Bool = false) throws {
+    public init(screenshots: String? = nil, log: Log? = nil, oneShot: Bool = false,
+                hosts: [HostApp]? = nil) throws {
         var policy = try Policy.load()
         let wanted = screenshots.flatMap { $0.isEmpty ? nil : $0 }
         if let wanted { policy.screenshots = wanted }
@@ -61,6 +85,7 @@ public final class Service {
         self.screenshots = wanted
         self.log = log
         self.oneShot = oneShot
+        self.caller = hosts.map(Caller.hosted) ?? .thisProcess
         policyStamp = FileStamp(Config.policyPath())
         approvalsStamp = FileStamp(Config.approvalsPath())
     }
@@ -220,7 +245,7 @@ public final class Service {
         let target = try Authorization.resolveTarget(app) { type, payload, timeout in
             try self.request(type, payload, timeout: timeout)
         }
-        let grant = try Authorization.authorize(&policy, target, app)
+        let grant = try Authorization.authorize(&policy, target, app, hosts: hosts)
         Audit.write(policy, [
             "event": "app_authorised",
             "app": target.bundleID,
@@ -254,7 +279,16 @@ public final class Service {
         } catch {
             let why = message(of: error)
             Audit.write(policy, ["event": "refused", "tool": name, "app": arguments["app"] ?? NSNull(), "reason": why])
-            return failure(error is EngineError ? why : "Computer Use failed: \(why)")
+            var shown = error is EngineError ? why : "Computer Use failed: \(why)"
+            // The way out, when it is known, for what failed in or on the way to the
+            // service. A refusal gets none: it is not something to get around. The
+            // browser tools say their own. The audit line keeps the bare reason.
+            if case EngineError.runtime = error,
+               !PythonText.hasPrefix(name, "browser_"),
+               let hint = Hints.text(for: why, app: arguments["app"]) {
+                shown += "\n" + hint
+            }
+            return failure(shown)
         }
     }
 
@@ -272,13 +306,19 @@ public final class Service {
     }
 
     func getAppState(_ arguments: [String: Any]) throws -> [String: Any] {
+        let (query, limit) = try StateText.parseNarrowing(arguments)
         let (app, target) = try authorisedApp(arguments["app"])
         var payload: [String: Any] = ["app": app]
-        if let diff = arguments["disable_diff"], !(diff is NSNull) { payload["disableDiff"] = JSON.truthy(diff) }
-        return try renderState(target, try call(Request.getSkyshot, payload, timeout: 180))
+        if query != nil || limit != nil {
+            payload["disableDiff"] = true
+        } else if let diff = arguments["disable_diff"], !(diff is NSNull) {
+            payload["disableDiff"] = JSON.truthy(diff)
+        }
+        return try renderState(target, try call(Request.getSkyshot, payload, timeout: 180),
+                               query: query, limit: limit)
     }
 
-    func renderState(_ target: Target, _ result: Any?) throws -> [String: Any] {
+    func renderState(_ target: Target, _ result: Any?, query: String? = nil, limit: Int? = nil) throws -> [String: Any] {
         guard let result = result as? [String: Any] else {
             throw EngineError.runtime("service returned no app state")
         }
@@ -289,6 +329,7 @@ public final class Service {
         guard var text = (skyshot["text"] as? String).map(StateText.oneLinePerNode) else {
             throw EngineError.runtime("service returned no accessibility text")
         }
+        text = StateText.narrowed(text, query: query, limit: limit)
         if let instructions = skyshot["appSpecificInstructions"] as? String,
            !instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             text = "<app_specific_instructions>\n\(instructions)\n</app_specific_instructions>\n\(text)"

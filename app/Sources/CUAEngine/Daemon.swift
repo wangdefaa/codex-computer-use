@@ -39,6 +39,19 @@ final class Connection {
         return credentials.cr_version == XUCRED_VERSION && credentials.cr_uid == getuid()
     }
 
+    /// Seam for reading `LOCAL_PEERPID`, so a test can verify the fallback when the
+    /// kernel does not give a pid.
+    static var peerPIDReader: (Int32) -> Int32? = { descriptor in
+        var pid: pid_t = 0
+        var length = socklen_t(MemoryLayout<pid_t>.size)
+        guard getsockopt(descriptor, SOL_LOCAL, LOCAL_PEERPID, &pid, &length) == 0,
+              length == socklen_t(MemoryLayout<pid_t>.size), pid > 0 else { return nil }
+        return pid
+    }
+
+    /// The pid of the process at the other end of this unix socket, from the kernel.
+    func peerPID() -> Int32? { Connection.peerPIDReader(descriptor) }
+
     /// How long a read or a write may take; nil for as long as it takes.
     func limit(_ seconds: TimeInterval?) {
         var time = timeval(tv_sec: Int(seconds ?? 0), tv_usec: 0)
@@ -120,11 +133,12 @@ enum Daemon {
     /// A request carries at most one pasted text, a reply at most one screenshot path.
     static let maxLine = 64 * 1024 * 1024
     static let startWait: TimeInterval = 5
-    /// Variables that change what a call does. CUA_DAEMON_IDLE, CUA_HTTP_IDLE and
-    /// CUA_HTTP_PORT only govern the resident listeners, so a caller with another
-    /// value is still served.
+    /// Variables that change what a call does. CUA_DAEMON_IDLE, CUA_HTTP_IDLE,
+    /// CUA_STDIO_IDLE and CUA_HTTP_PORT only govern the resident listeners, so a
+    /// caller with another value is still served.
     static let settingsPrefixes = ["CUA_", "CODEX_", "SKY_CUA_", "NODE_REPL_"]
-    static let settingsExcluded: Set<String> = ["CUA_DAEMON_IDLE", "CUA_HTTP_IDLE", "CUA_HTTP_PORT", "CUA_HTTP_BIND"]
+    static let settingsExcluded: Set<String> = ["CUA_DAEMON_IDLE", "CUA_HTTP_IDLE", "CUA_HTTP_PORT", "CUA_HTTP_BIND",
+                                                "CUA_STDIO_IDLE"]
 
     /// The daemon accepted a request and went away before answering it.
     struct Lost: Error {
@@ -286,7 +300,7 @@ enum Daemon {
 
     /// Accepts connections, serves one request at a time, leaves when idle.
     final class Resident {
-        private let handle: ([String: Any]) -> [String: Any]
+        private let handle: ([String: Any], [HostApp]) -> [String: Any]
         private let log: (String) -> Void
         private let idle = Daemon.idleSeconds()
         private let build = Daemon.build()
@@ -296,10 +310,15 @@ enum Daemon {
         private var leaving = false
         private var lastRequest = ProcessInfo.processInfo.systemUptime
 
-        /// `handle` turns a request into a reply, for one caller at a time.
-        init(handle: @escaping ([String: Any]) -> [String: Any], log: @escaping (String) -> Void) {
+        /// `handle` turns a request, and the apps its sender runs in, into a reply, for
+        /// one caller at a time.
+        init(handle: @escaping ([String: Any], [HostApp]) -> [String: Any], log: @escaping (String) -> Void) {
             self.handle = handle
             self.log = log
+        }
+
+        convenience init(handle: @escaping ([String: Any]) -> [String: Any], log: @escaping (String) -> Void) {
+            self.init(handle: { request, _ in handle(request) }, log: log)
         }
 
         func leave() {
@@ -388,19 +407,25 @@ enum Daemon {
                 leave()
             } else if request["settings"] as? String != settings {
                 _ = connection.send(["refused": "settings"])
-            } else if !takeTurn() {
+            } else if let hosts = connection.peerPID().flatMap({ Hosts.ancestors(of: $0) }) {
+                if takeTurn() {
+                    serve(connection, request, hosts: hosts)
+                    return
+                }
                 _ = connection.send(["refused": "busy"])
             } else {
-                serve(connection, request)
-                return
+                // Who is asking cannot be told (no pid, or a chain that ends before its
+                // root: the sender may be gone already). This process does not answer
+                // for them: a caller that is still there runs the tool itself.
+                _ = connection.send(["refused": "peer"])
             }
             connection.close()
         }
 
-        private func serve(_ connection: Connection, _ request: [String: Any]) {
+        private func serve(_ connection: Connection, _ request: [String: Any], hosts: [HostApp]) {
             connection.limit(nil)
             _ = connection.send(["accepted": true])
-            _ = connection.send(handle(request))
+            _ = connection.send(handle(request, hosts))
             state.lock()
             lastRequest = ProcessInfo.processInfo.systemUptime
             busy = false

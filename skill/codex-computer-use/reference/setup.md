@@ -113,6 +113,7 @@ starts. Its stderr goes to `<state>/daemon.log`.
 | `CUA_MCP_STATE_DIR` / `CUA_MCP_POLICY` | State folder / policy file | `~/.codex-computer-use` |
 | `CUA_BIN` | The `cua` the launcher runs instead of the installed app's | the app's |
 | `CUA_DAEMON_IDLE` | Idle seconds before the CLI daemon exits; `0` turns it off | `600` |
+| `CUA_STDIO_IDLE` | Idle seconds before an MCP session on stdio lets go of the service (`0`: never); the next call reconnects | `600` |
 | `CUA_HTTP_PORT` / `CUA_HTTP_BIND` / `CUA_HTTP_IDLE` | The HTTP listener's port / IPv4 address / idle seconds before it lets go of the service (`0`: never) | `47318` / `127.0.0.1` / `600` |
 | `CUA_SHIM_DEBUG` / `CUA_SHIM_TRACE` | The stand-in's method log / trace file | off / on |
 | `CODEX_HOME` | Codex home | `~/.codex` |

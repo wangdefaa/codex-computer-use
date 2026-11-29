@@ -248,6 +248,13 @@ public enum CommandLineTool {
         return 0
     }
 
+    /// Make the `Service` for `cua --http`: the caller is a TCP peer, possibly on
+    /// another machine, so there is no local process chain (`hosts` is empty and
+    /// only `Hosts.known` applies).
+    static func makeHTTPService(screenshots: String?, log: Service.Log? = HTTP.Server.logLine) throws -> Service {
+        try Service(screenshots: screenshots, log: log, oneShot: true, hosts: [])
+    }
+
     static func serveHTTP(_ options: Options) throws -> Int32 {
         let (resolved, problem) = HTTP.resolvePort(options.port)
         guard let port = resolved else {
@@ -261,7 +268,9 @@ public enum CommandLineTool {
         }
         HTTP.Server.rollOverLogFile()
         let token = try HTTP.loadOrCreateToken()
-        let service = try Service(screenshots: options.screenshots, log: HTTP.Server.logLine, oneShot: true)
+        // The caller is a TCP peer, possibly on another machine: no process chain,
+        // `hosts` is empty and only `Hosts.known` applies.
+        let service = try makeHTTPService(screenshots: options.screenshots)
         let server = HTTP.Server(port: port, bind: bind, token: token, service: service,
                                  screenshots: options.screenshots)
         Signals.watch { number in
@@ -420,12 +429,14 @@ public enum CommandLineTool {
         return JSON.truthy(payload["isError"]) ? 1 : 0
     }
 
-    /// Serve `--call` requests over the state directory's socket until idle. Each
-    /// request is a one-off call that happens to find the bridge open: the policy is
-    /// read again and nothing approved in memory carries over.
-    static func daemon() throws -> Int32 {
-        let service = try Service(log: Terminal.log, oneShot: true)
-        let resident = Daemon.Resident(handle: { request in
+    /// One daemon request, judged by the apps its sender runs in (`hosts`, which the
+    /// daemon worked out from the kernel's word on who is at the other end). Never by
+    /// the daemon's own, which are those of whoever happened to start it; and nothing
+    /// carries over to the next request.
+    static func daemonHandler(for service: Service) -> ([String: Any], [HostApp]) -> [String: Any] {
+        { request, hosts in
+            service.caller = .hosted(hosts)
+            defer { service.caller = .nobody }
             do {
                 try service.refreshPolicy(screenshots: request["screenshots"] as? String)
             } catch {
@@ -434,7 +445,16 @@ public enum CommandLineTool {
             }
             return ["payload": toolPayload(service, Service.string(request["tool"]),
                                            request["arguments"] as? [String: Any] ?? [:])]
-        }, log: Terminal.log)
+        }
+    }
+
+    /// Serve `--call` requests over the state directory's socket until idle. Each
+    /// request is a one-off call that happens to find the bridge open: the policy is
+    /// read again and nothing approved in memory carries over.
+    static func daemon() throws -> Int32 {
+        let service = try Service(log: Terminal.log, oneShot: true, hosts: [])
+        service.caller = .nobody
+        let resident = Daemon.Resident(handle: daemonHandler(for: service), log: Terminal.log)
         Signals.watch { _ in resident.leave() }
         let code = resident.run()
         service.shutdown()
@@ -498,6 +518,21 @@ enum DebugDump {
             Terminal.write(NodeRepl.bridgeSource())
         case "state-text":
             Terminal.write(StateText.oneLinePerNode(Terminal.input()))
+        case "hint":
+            let asked = JSON.object(Terminal.input()) ?? [:]
+            let message = (asked["message"] as? String) ?? ""
+            let hint = Hints.text(for: message, app: asked["app"])
+            Terminal.out(JSON.dumps(["text": hint ?? NSNull()] as [String: Any]))
+        case "state-narrow":
+            let asked = JSON.object(Terminal.input()) ?? [:]
+            do {
+                let (query, limit) = try StateText.parseNarrowing(asked)
+                let text = (asked["text"] as? String) ?? ""
+                Terminal.out(JSON.dumps(["text": StateText.narrowed(text, query: query, limit: limit)]))
+            } catch let error as EngineError {
+                Terminal.err(error.message)
+                return 2
+            }
         case "policy":
             Terminal.out(JSON.dumps(plain(try Policy.from(JSON.parse(Terminal.input()))), indent: 2))
         case "authorize":
@@ -506,11 +541,14 @@ enum DebugDump {
             let asked = JSON.object(Terminal.input()) ?? [:]
             var policy = try Policy.from(asked["policy"])
             do {
-                let grant = try Authorization.authorize(&policy, target(asked["target"]), (asked["app"] as? String) ?? "")
+                let grant = try Authorization.authorize(&policy, target(asked["target"]),
+                                                        (asked["app"] as? String) ?? "", hosts: [])
                 Terminal.out(JSON.dumps(["grant": grant]))
             } catch EngineError.denied(let why) {
                 Terminal.out(JSON.dumps(["denied": why]))
             }
+        case "host-decide":
+            return hostDecide()
         case "policy-text":
             // {"text": the file as it is, "name", "entry", "section"}: the file as it
             // would be with the entry on that list. Nothing is read or written.
@@ -620,7 +658,7 @@ enum DebugDump {
         Typing.keyboardGiven = JSON.truthy(asked["ascii"])
         var replies = asked["replies"] as? [String: [Any]] ?? [:]
         var sent: [[String: Any]] = []
-        let service = try Service(oneShot: JSON.truthy(asked["one_shot"]))
+        let service = try Service(oneShot: JSON.truthy(asked["one_shot"]), hosts: [])
         let browser = listedBrowser(asked, for: service)
         service.transport = { type, payload, _ in
             sent.append(["type": type, "payload": payload])
@@ -655,5 +693,127 @@ enum DebugDump {
             "screenshots": policy.screenshots, "screenshots_keep": policy.screenshotsKeep,
             "browser": ["read": policy.browserRead, "write": policy.browserWrite, "deny": policy.browserDeny],
         ]
+    }
+
+    /// Pure host-chain and refusal check from stdin JSON only; never inspects real processes.
+    static func hostDecide() -> Int32 {
+        guard let asked = JSON.object(Terminal.input()) else {
+            Terminal.err("error: host-decide expects a JSON object on stdin")
+            return 2
+        }
+        guard case .int(let rawStart) = JSON.kind(asked["start"]),
+              let start = Int32(exactly: rawStart) else {
+            Terminal.err("error: start must be a 32-bit integer pid")
+            return 2
+        }
+        guard let rawProcesses = asked["processes"] as? [Any] else {
+            Terminal.err("error: processes must be a list of process objects")
+            return 2
+        }
+        var table: [Int32: (parent: Int32, path: String?)] = [:]
+        for item in rawProcesses {
+            guard let entry = item as? [String: Any],
+                  case .int(let rawPid) = JSON.kind(entry["pid"]),
+                  let pid = Int32(exactly: rawPid),
+                  case .int(let rawParent) = JSON.kind(entry["parent"]),
+                  let parent = Int32(exactly: rawParent) else {
+                Terminal.err("error: each process must have integer pid and parent")
+                return 2
+            }
+            var path: String?
+            if let rawPath = entry["path"], !(rawPath is NSNull) {
+                guard let text = rawPath as? String else {
+                    Terminal.err("error: process path must be a string or null")
+                    return 2
+                }
+                path = text
+            }
+            table[pid] = (parent: parent, path: path)
+        }
+        var identifiers: [String: String?] = [:]
+        if let rawIdentifiers = asked["identifiers"] {
+            guard let map = rawIdentifiers as? [String: Any] else {
+                Terminal.err("error: identifiers must be an object")
+                return 2
+            }
+            for (bundle, value) in map {
+                if value is NSNull {
+                    identifiers[bundle] = .some(nil)
+                } else if let text = value as? String {
+                    identifiers[bundle] = text.isEmpty ? .some(nil) : text
+                } else {
+                    Terminal.err("error: each identifier must be a string or null")
+                    return 2
+                }
+            }
+        }
+        let hasTarget = asked["target"] != nil && !(asked["target"] is NSNull)
+        let hasApp = asked["app"] != nil && !(asked["app"] is NSNull)
+        var parsedTarget: Target?
+        var parsedApp = ""
+        if hasTarget || hasApp {
+            guard let rawTarget = asked["target"] as? [String: Any] else {
+                Terminal.err("error: target must be an object")
+                return 2
+            }
+            var bundleID = ""
+            if let rawBundle = rawTarget["bundleID"] {
+                guard let text = rawBundle as? String else {
+                    Terminal.err("error: target.bundleID must be a string")
+                    return 2
+                }
+                bundleID = text
+            }
+            var displayName = ""
+            if let rawName = rawTarget["displayName"] {
+                guard let text = rawName as? String else {
+                    Terminal.err("error: target.displayName must be a string")
+                    return 2
+                }
+                displayName = text
+            }
+            var appPath: String?
+            if let rawPath = rawTarget["appPath"], !(rawPath is NSNull) {
+                guard let text = rawPath as? String else {
+                    Terminal.err("error: target.appPath must be a string or null")
+                    return 2
+                }
+                appPath = text.isEmpty ? nil : text
+            }
+            if hasApp {
+                guard let text = asked["app"] as? String else {
+                    Terminal.err("error: app must be a string")
+                    return 2
+                }
+                parsedApp = text
+            }
+            parsedTarget = Target(bundleID: bundleID, displayName: displayName, appPath: appPath,
+                                  risk: nil, warning: nil)
+        }
+
+        let kept = (Hosts.lookup, Hosts.identifier)
+        defer { (Hosts.lookup, Hosts.identifier) = kept }
+        Hosts.lookup = { table[$0] }
+        Hosts.identifier = { identifiers[$0] ?? nil }
+
+        // `hosts` is null when the chain cannot be followed. `refused` is what
+        // `authorize` would say: `name` and `hosting` are null when it is not about
+        // one particular host.
+        let hosts = Hosts.ancestors(of: start)
+        let listed: [[String: Any]]? = hosts?.map { ["path": $0.path, "bundleID": $0.bundleID, "name": $0.name] }
+        var answer: [String: Any] = ["hosts": listed ?? NSNull()]
+        if let target = parsedTarget {
+            if let objection = Hosts.objection(to: target, typed: parsedApp, hosts: hosts) {
+                answer["refused"] = [
+                    "name": objection.name ?? NSNull(),
+                    "hosting": objection.hosting ?? NSNull(),
+                    "message": objection.message,
+                ] as [String: Any]
+            } else {
+                answer["refused"] = NSNull()
+            }
+        }
+        Terminal.out(JSON.dumps(answer, indent: 2))
+        return 0
     }
 }

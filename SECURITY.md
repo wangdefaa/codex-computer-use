@@ -10,6 +10,18 @@ Use GitHub private vulnerability reporting for a concrete vulnerability in the s
 
 Do not include credentials, tokens, private content, screenshots, raw app-state payloads, elicitation contents or audit files. Do not open a public issue before the report has been assessed.
 
+## Apps the agent runs in
+
+Computer Use never drives CUA Console, the apps on the caller's parent-process chain (the terminal or agent app it was started from), or a fixed list of terminals and agent apps. No policy or approval lifts that. It keeps an agent from clicking its own permission prompts by habit or because a web page told it to. It is not a boundary against an agent that sets out to get around it:
+
+- **The chain is the caller's own.** A caller that starts a helper detached from its parent chain is judged by the fixed list alone. So is every HTTP client, which is not a local process to begin with.
+- **Editors and IDEs are not on the fixed list.** One that hosts the agent is refused through the chain; to a caller started elsewhere it is an ordinary app.
+- **A terminal multiplexer breaks the chain.** Inside tmux or screen the ancestor is the multiplexer's server, not the terminal. The fixed list still covers the common terminals.
+- **An agent in a browser tab is a web page.** The rule knows apps, not sites: keep the agent's own site off `browser.write`.
+- **The check is made on the app as it was found.** The engine hands the service the app's path; an app the user allowed that is swapped for a link to another one between the check and the action is not caught. This needs an allowed app the agent can replace, or `open` mode.
+
+Keep apps that can run commands or approve things out of `allow`, and stay out of `open` mode.
+
 ## The HTTP transport
 
 Off unless you turn it on (`cua --install-http`, or the switch in CUA Console). It listens on `127.0.0.1` unless you give it another address, and a client that holds the token in `~/.codex-computer-use/http-token` can then drive this Mac, under the same policy and approval rules as a client on stdio. What it does not protect against, by design:

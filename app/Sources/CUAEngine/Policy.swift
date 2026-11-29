@@ -245,7 +245,8 @@ enum Audit {
 /// The local half of the decision. The order, for every call that names an app:
 ///
 ///   1. the service's own policy: "forbidden" / "denied" is final
-///      (and so is the console app, where this policy is edited)
+///      (and so are the console app, where this policy is edited, and the apps the
+///      agent runs in: `Hosts`)
 ///   2. the local deny list: final
 ///   3. the local allow list, or a temporary approval still in force: allowed
 ///   4. mode "open": allowed
@@ -260,7 +261,8 @@ enum Authorization {
         let reply = try request(policyRequest, ["app": app], timeout)
         guard JSON.truthy(reply["ok"]) else {
             let why = (reply["error"] as? String) ?? JSON.dumps(reply)
-            throw EngineError.denied("Computer Use service could not resolve app '\(app)': \(why)")
+            // A fault, not a decision: the app is not there, or the service is not.
+            throw EngineError.runtime("Computer Use service could not resolve app '\(app)': \(why)")
         }
         guard let result = reply["result"] as? [String: Any], let found = result["target"] as? [String: Any] else {
             throw EngineError.denied("Computer Use service returned no target for app '\(app)'")
@@ -290,7 +292,7 @@ enum Authorization {
 
     /// The identifier to hand to the service, or `.denied` with the reason. In "ask"
     /// mode this is where the user is asked, and where the answer is kept.
-    static func authorize(_ policy: inout Policy, _ target: Target, _ app: String) throws -> String {
+    static func authorize(_ policy: inout Policy, _ target: Target, _ app: String, hosts: [HostApp]?) throws -> String {
         // Nothing runs while an approval dialog is open, so nothing can click it.
         if ApprovalLock.pending() {
             throw EngineError.denied("An approval dialog is waiting for the user; nothing runs until it is "
@@ -301,6 +303,12 @@ enum Authorization {
         if [bundle, app].contains(where: { PythonText.equals(PythonText.lower($0), Config.consoleBundleID) }) {
             throw EngineError.denied("\(target.displayName) is where the user edits what Computer Use may do, "
                 + "so Computer Use never drives it. No policy or approval changes that.")
+        }
+        // Nor the app the agent runs in, where its own permission prompts are shown:
+        // an agent that could click those would be approving itself. `hosts` is nil
+        // when nobody could tell where the call comes from, and then any app may be it.
+        if let objection = Hosts.objection(to: target, typed: app, hosts: hosts) {
+            throw EngineError.denied(objection.message)
         }
         if matches(policy.deny, target, app) {
             throw EngineError.denied("\(target.displayName) is on the local deny list (\(Config.policyPath())).")

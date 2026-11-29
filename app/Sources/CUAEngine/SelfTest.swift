@@ -40,6 +40,9 @@ enum SelfTest {
         // there is no console to ask and the system dialog cannot be shown.
         DebugDump.noDialog()
         setenv("CUA_DAEMON_IDLE", "30", 1)
+        // Nor may a check depend on the app these checks were started from: until a
+        // check says otherwise every process is a child of launchd and in no bundle.
+        Hosts.lookup = { _ in (parent: 1, path: nil) }
 
         json()
         files_()
@@ -47,6 +50,8 @@ enum SelfTest {
         policy()
         authorization(scratch)
         stateText()
+        stateTextNarrow()
+        hints()
         screenshots(scratch)
         nodeRepl()
         shim(scratch)
@@ -66,6 +71,7 @@ enum SelfTest {
         vendor(scratch)
         noStandIn(scratch)
         http(scratch)
+        hosts(scratch)
 
         Terminal.out(failures == 0 ? "\nall checks passed" : "\n\(failures) check(s) failed")
         return failures == 0 ? 0 : 1
@@ -238,11 +244,11 @@ enum SelfTest {
         func policy(_ stored: [String: Any]) -> Policy { (try? Policy.from(stored)) ?? Policy() }
         func decide(_ stored: [String: Any], _ target: Target, _ app: String? = nil) -> String? {
             var held = policy(stored)
-            return try? Authorization.authorize(&held, target, app ?? target.bundleID)
+            return try? Authorization.authorize(&held, target, app ?? target.bundleID, hosts: [])
         }
         func refusal(_ stored: [String: Any]) -> String? {
             var held = policy(stored)
-            return denial { try Authorization.authorize(&held, textEdit, "TextEdit") }
+            return denial { try Authorization.authorize(&held, textEdit, "TextEdit", hosts: []) }
         }
 
         check("allowlist mode refuses an app that is not listed",
@@ -266,7 +272,7 @@ enum SelfTest {
         try? JSON.dumps([Config.consoleBundleID: ["until": later]]).write(toFile: approvals, atomically: true, encoding: .utf8)
         var wideOpen = policy(["mode": "open", "allow": [Config.consoleBundleID]])
         wideOpen.sessionApprovals[Config.consoleBundleID] = "accepted"
-        let consoleRefusal = denial { try Authorization.authorize(&wideOpen, console, "CUA Console") }
+        let consoleRefusal = denial { try Authorization.authorize(&wideOpen, console, "CUA Console", hosts: []) }
         check("open mode, the allow list and an approval together do not open the console app",
               consoleRefusal?.contains("never drives it") == true, consoleRefusal ?? "(granted)")
         try? JSON.dumps(["com.apple.TextEdit": ["until": later]]).write(toFile: approvals, atomically: true, encoding: .utf8)
@@ -335,6 +341,358 @@ enum SelfTest {
             let shown = StateText.oneLinePerNode(sent)
             check(label, shown == expected, JSON.dumps(shown))
         }
+    }
+
+    private static func stateTextNarrow() {
+        let focused = "The focused UI element is "
+        let deepTree = [
+            "Window: \"HeaderOnly\", App: TextEdit.",
+            "0 window HeaderOnly",
+            "\t1 group Toolbar",
+            "\t\t2 button Undo",
+            "\t10 group Editor",
+            "\t\t11 scroll area",
+            "\t\t\t12 button Save",
+            "\t\t\t\t13 static text SaveLabel",
+            "\t\t\t14 button Cancel",
+            "\t\t15 static text Value: 12",
+            "20 menu bar",
+            "\t21 menu item Café Éclair",
+            "\t22 menu item Cafe\u{0301}",
+            "",
+            "\(focused)12 button FocusedOnly",
+        ].joined(separator: "\n")
+
+        check("narrowing with no query or limit returns the text byte-for-byte",
+              StateText.narrowed(deepTree, query: nil, limit: nil) == deepTree
+                && StateText.narrowed(deepTree, query: " \t\n ", limit: nil) == deepTree)
+
+        let threeDown = StateText.narrowed(deepTree, query: "Save", limit: nil)
+        let expectedThreeDown = [
+            "Window: \"HeaderOnly\", App: TextEdit.",
+            "0 window HeaderOnly",
+            "\t10 group Editor",
+            "\t\t11 scroll area",
+            "\t\t\t12 button Save",
+            "\t\t\t\t13 static text SaveLabel",
+            "[query \"Save\": 2 of 12 elements match; shown with the elements they are inside]",
+            "",
+            "\(focused)12 button FocusedOnly",
+        ].joined(separator: "\n")
+        check("a match brings its ancestors without siblings; uppercase SAVE matches Save",
+              threeDown == expectedThreeDown
+                && StateText.narrowed(deepTree, query: "SAVE", limit: nil) == [
+                    "Window: \"HeaderOnly\", App: TextEdit.",
+                    "0 window HeaderOnly",
+                    "\t10 group Editor",
+                    "\t\t11 scroll area",
+                    "\t\t\t12 button Save",
+                    "\t\t\t\t13 static text SaveLabel",
+                    "[query \"SAVE\": 2 of 12 elements match; shown with the elements they are inside]",
+                    "",
+                    "\(focused)12 button FocusedOnly",
+                ].joined(separator: "\n"), JSON.dumps(threeDown))
+
+        let exactThreeDownTree = [
+            "0 window Root",
+            "\t1 group SiblingBefore",
+            "\t2 group Branch",
+            "\t\t3 group InnerBefore",
+            "\t\t4 group Inner",
+            "\t\t\t5 button Target",
+            "\t\t\t\t6 static text ChildOfTarget",
+            "\t\t\t7 button SiblingAfter",
+            "\t8 group SiblingEnd",
+        ].joined(separator: "\n")
+        let exactThreeDown = StateText.narrowed(exactThreeDownTree, query: "Target", limit: nil)
+        let expectedExactThreeDown = [
+            "0 window Root",
+            "\t2 group Branch",
+            "\t\t4 group Inner",
+            "\t\t\t5 button Target",
+            "\t\t\t\t6 static text ChildOfTarget",
+            "[query \"Target\": 2 of 9 elements match; shown with the elements they are inside]",
+        ].joined(separator: "\n")
+        let leafOnlyTree = [
+            "0 window Root",
+            "\t1 group SiblingBefore",
+            "\t2 group Branch",
+            "\t\t3 group InnerBefore",
+            "\t\t4 group Inner",
+            "\t\t\t5 button ExactLeaf",
+            "\t\t\t\t6 static text ChildDesc",
+            "\t\t\t7 button SiblingAfter",
+            "\t8 group SiblingEnd",
+        ].joined(separator: "\n")
+        let leafOnly = StateText.narrowed(leafOnlyTree, query: "ExactLeaf", limit: nil)
+        let expectedLeafOnly = [
+            "0 window Root",
+            "\t2 group Branch",
+            "\t\t4 group Inner",
+            "\t\t\t5 button ExactLeaf",
+            "[query \"ExactLeaf\": 1 of 9 elements match; shown with the elements they are inside]",
+        ].joined(separator: "\n")
+        check("a match three levels down brings exactly its three ancestors, not siblings or children",
+              leafOnly == expectedLeafOnly && exactThreeDown == expectedExactThreeDown,
+              JSON.dumps(leafOnly))
+
+        let sharedTree = [
+            "0 window Root",
+            "\t1 group Panel",
+            "\t\t2 button Alpha",
+            "\t\t3 button Skip",
+            "\t\t4 button AlphaTwo",
+            "\t5 group Other",
+            "\t\t6 button Beta",
+        ].joined(separator: "\n")
+        let shared = StateText.narrowed(sharedTree, query: "alpha", limit: nil)
+        let expectedShared = [
+            "0 window Root",
+            "\t1 group Panel",
+            "\t\t2 button Alpha",
+            "\t\t4 button AlphaTwo",
+            "[query \"alpha\": 2 of 7 elements match; shown with the elements they are inside]",
+        ].joined(separator: "\n")
+        check("two matches sharing an ancestor show it once, in tree order with original indices",
+              shared == expectedShared, JSON.dumps(shared))
+
+        let composed = StateText.narrowed(deepTree, query: "\u{00E9}", limit: nil)
+        let expectedComposed = [
+            "Window: \"HeaderOnly\", App: TextEdit.",
+            "20 menu bar",
+            "\t21 menu item Café Éclair",
+            "[query \"\\u00e9\": 1 of 12 elements match; shown with the elements they are inside]",
+            "",
+            "\(focused)12 button FocusedOnly",
+        ].joined(separator: "\n")
+        let composedUpper = StateText.narrowed(deepTree, query: "\u{00E9}clair", limit: nil)
+        let expectedComposedUpper = [
+            "Window: \"HeaderOnly\", App: TextEdit.",
+            "20 menu bar",
+            "\t21 menu item Café Éclair",
+            "[query \"\\u00e9clair\": 1 of 12 elements match; shown with the elements they are inside]",
+            "",
+            "\(focused)12 button FocusedOnly",
+        ].joined(separator: "\n")
+        let decomposed = StateText.narrowed(deepTree, query: "e\u{0301}", limit: nil)
+        let expectedDecomposed = [
+            "Window: \"HeaderOnly\", App: TextEdit.",
+            "20 menu bar",
+            "\t22 menu item Cafe\u{0301}",
+            "[query \"e\\u0301\": 1 of 12 elements match; shown with the elements they are inside]",
+            "",
+            "\(focused)12 button FocusedOnly",
+        ].joined(separator: "\n")
+        check("non-ASCII matching compares Unicode scalars: composed é finds É and not decomposed e+combining",
+              composed == expectedComposed && composedUpper == expectedComposedUpper && decomposed == expectedDecomposed,
+              JSON.dumps(composed) + " | " + JSON.dumps(decomposed))
+
+        let byValue12 = StateText.narrowed(deepTree, query: "12", limit: nil)
+        let expectedByValue12 = [
+            "Window: \"HeaderOnly\", App: TextEdit.",
+            "0 window HeaderOnly",
+            "\t10 group Editor",
+            "\t\t15 static text Value: 12",
+            "[query \"12\": 1 of 12 elements match; shown with the elements they are inside]",
+            "",
+            "\(focused)12 button FocusedOnly",
+        ].joined(separator: "\n")
+        let headerMiss = StateText.narrowed(deepTree, query: "HeaderOnly", limit: nil)
+        let expectedHeaderMiss = [
+            "Window: \"HeaderOnly\", App: TextEdit.",
+            "0 window HeaderOnly",
+            "[query \"HeaderOnly\": 1 of 12 elements match; shown with the elements they are inside]",
+            "",
+            "\(focused)12 button FocusedOnly",
+        ].joined(separator: "\n")
+        let headerOnlyTree = [
+            "Window: \"BannerTitle\", App: TextEdit.",
+            "0 window Doc",
+            "\t1 button OK",
+            "",
+            "\(focused)1 button FocusedWord",
+        ].joined(separator: "\n")
+        let bannerMiss = StateText.narrowed(headerOnlyTree, query: "BannerTitle", limit: nil)
+        let focusedMiss = StateText.narrowed(headerOnlyTree, query: "FocusedWord", limit: nil)
+        check("indices, headers and focused-element lines are not searched, and lines around stay in place",
+              byValue12 == expectedByValue12 && headerMiss == expectedHeaderMiss
+                && bannerMiss == "Window: \"BannerTitle\", App: TextEdit.\n[query \"BannerTitle\": none of 2 elements match]\n\n\(focused)1 button FocusedWord"
+                && focusedMiss == "Window: \"BannerTitle\", App: TextEdit.\n[query \"FocusedWord\": none of 2 elements match]\n\n\(focused)1 button FocusedWord",
+              JSON.dumps(byValue12) + " | " + JSON.dumps(bannerMiss))
+
+        let multilineRaw = "Window: \"m.txt\", App: TextEdit.\n0 window m.txt\n\t1 text area Value: first line\nsecond line\n\t2 button Done\n\n\(focused)1 text area Value: first line\nsecond line"
+        let multilineFlat = StateText.oneLinePerNode(multilineRaw)
+        let multilineFound = StateText.narrowed(multilineFlat, query: "second line", limit: nil)
+        let expectedMultiline = [
+            "Window: \"m.txt\", App: TextEdit.",
+            "0 window m.txt",
+            "\t1 text area Value: first line\\nsecond line",
+            "[query \"second line\": 1 of 3 elements match; shown with the elements they are inside]",
+            "",
+            "\(focused)1 text area Value: first line\\nsecond line",
+        ].joined(separator: "\n")
+        check("a value that held a line break matches as one line after oneLinePerNode",
+              multilineFound == expectedMultiline, JSON.dumps(multilineFound))
+
+        let selectedFooterTree = [
+            "There has been no change in the accessibility tree for Window: \"x\".",
+            "Selected:",
+            "\t58 row (selected)",
+            "",
+            "Note: Pay special attention to the content selected by the user.",
+        ].joined(separator: "\n")
+        let selectedFooterMiss = StateText.narrowed(selectedFooterTree, query: "row", limit: nil)
+        check("lines after Selected: are not treated as nodes when no node precedes them",
+              selectedFooterMiss == [
+                "There has been no change in the accessibility tree for Window: \"x\".",
+                "[query \"row\": none of 0 elements match]",
+                "Selected:",
+                "\t58 row (selected)",
+                "",
+                "Note: Pay special attention to the content selected by the user.",
+              ].joined(separator: "\n"), JSON.dumps(selectedFooterMiss))
+
+        let limitedAlone = StateText.narrowed(sharedTree, query: nil, limit: 3)
+        let expectedLimitedAlone = [
+            "0 window Root",
+            "\t1 group Panel",
+            "\t\t2 button Alpha",
+            "[3 of 7 elements shown; raise max_elements or narrow the query for the rest]",
+        ].joined(separator: "\n")
+        let limitedWithQuery = StateText.narrowed(sharedTree, query: "alpha", limit: 3)
+        let expectedLimitedWithQuery = [
+            "0 window Root",
+            "\t1 group Panel",
+            "\t\t2 button Alpha",
+            "[query \"alpha\": 2 of 7 elements match; shown with the elements they are inside]",
+            "[3 of 4 elements shown; raise max_elements or narrow the query for the rest]",
+        ].joined(separator: "\n")
+        check("max_elements caps the count alone and with a query, and emits no limit note when nothing is cut",
+              limitedAlone == expectedLimitedAlone
+                && limitedWithQuery == expectedLimitedWithQuery
+                && StateText.narrowed(sharedTree, query: nil, limit: 7) == sharedTree
+                && StateText.narrowed(sharedTree, query: nil, limit: 50) == sharedTree
+                && StateText.narrowed(sharedTree, query: "alpha", limit: 4) == expectedShared
+                && StateText.narrowed(sharedTree, query: "alpha", limit: 20) == expectedShared,
+              JSON.dumps(limitedWithQuery))
+
+        let trickyQuery = "a\"b\\c\nd"
+        let trickyResult = StateText.narrowed(sharedTree, query: trickyQuery, limit: nil)
+        check("a query with a quote, backslash and line break is echoed on one JSON-escaped line",
+              trickyResult == "[query \"a\\\"b\\\\c\\nd\": none of 7 elements match]"
+                && !trickyResult.contains("\n"), JSON.dumps(trickyResult))
+
+        func badArgs(_ args: [String: Any]) -> String? {
+            do { _ = try StateText.parseNarrowing(args); return nil } catch EngineError.runtime(let why) { return why } catch { return nil }
+        }
+        let ok200 = String(repeating: "a", count: 200)
+        let bad201 = String(repeating: "a", count: 201)
+        let badDecomposed202 = String(repeating: "e\u{0301}", count: 101)
+        check("parseNarrowing accepts valid query/max_elements and rejects invalid shapes and bounds",
+              badArgs(["query": ok200, "max_elements": 1]) == nil
+                && badArgs(["query": "   ", "max_elements": NSNull()]) == nil
+                && badArgs(["query": bad201])?.contains("query") == true
+                && badArgs(["query": badDecomposed202])?.contains("query") == true
+                && badArgs(["query": 42])?.contains("query") == true
+                && badArgs(["query": true])?.contains("query") == true
+                && badArgs(["max_elements": 0])?.contains("max_elements") == true
+                && badArgs(["max_elements": -1])?.contains("max_elements") == true
+                && badArgs(["max_elements": 1.5])?.contains("max_elements") == true
+                && badArgs(["max_elements": "3"])?.contains("max_elements") == true
+                && badArgs(["max_elements": true])?.contains("max_elements") == true)
+    }
+
+    private static func hints() {
+        let rows: [(String, String, Any?, String)] = [
+            ("cannotClickOffscreenElement",
+             "-10005 cannotClickOffscreenElement", "TextEdit",
+             "Hint: That element is outside the visible part of the window. Click it by its x and y in the screenshot instead of by element_index.\nNext: get_app_state {\"app\": \"TextEdit\"}"),
+            ("frontmostApplicationChanged",
+             "Action failed: frontmostApplicationChanged while clicking", "TextEdit",
+             "Hint: Another app came to the front while this ran. Call focus_app for this app, then read its state before acting again."),
+            ("an app that is not there, as the service says it",
+             "Computer Use service could not resolve app 'Nope': Invalid app: Nope", nil,
+             "Hint: No app matched that name. Use a bundle identifier from list_apps.\nNext: list_apps {}"),
+            ("an index that is gone",
+             "-10005: 99999 is an invalid element ID", "TextEdit",
+             "Hint: No element has that index now. Indices change with every read: read the state and use one from that answer.\nNext: get_app_state {\"app\": \"TextEdit\"}"),
+            ("keyPressIncludedNoNonModifierKeys",
+             "keyPressIncludedNoNonModifierKeys", "TextEdit",
+             "Hint: A key press needs one key that is not a modifier, as in super+a."),
+            ("keyNotFound",
+             "keyNotFound(\"Shift\")", "TextEdit",
+             "Hint: The service does not know that key name. Names are xdotool's: Shift_L, not Shift."),
+            ("-10009",
+             "permissions are not granted (-10009)", "TextEdit",
+             "Hint: The service lacks Accessibility or Screen Recording permission. Only the user can grant them, in System Settings: tell them."),
+            ("permissions are not granted",
+             "Screen Recording permissions are not granted", nil,
+             "Hint: The service lacks Accessibility or Screen Recording permission. Only the user can grant them, in System Settings: tell them."),
+            ("node_repl exited before answering",
+             "node_repl eval error: {\"message\": \"node_repl exited before answering\"}", "com.apple.TextEdit",
+             "Hint: The action may have been carried out before the connection was lost. Read the state before doing it again.\nNext: get_app_state {\"app\": \"com.apple.TextEdit\"}"),
+            ("the helper, with its code",
+             "-10005 codex app-server exited", "TextEdit",
+             "Hint: The service could not start its helper. Have `cua --preflight` run and report what it says.\nNext: computer_use_status {}"),
+            ("codex app-server exited",
+             "helper failed: codex app-server exited unexpectedly", nil,
+             "Hint: The service could not start its helper. Have `cua --preflight` run and report what it says.\nNext: computer_use_status {}"),
+        ]
+        for (label, message, app, expected) in rows {
+            let got = Hints.text(for: message, app: app)
+            check("hint for \(label) matches the table", got == expected, got ?? "(nil)")
+        }
+
+        let firstWins = Hints.text(for: "frontmostApplicationChanged, then Invalid app: x", app: "TextEdit")
+        let offscreenOver10005 = Hints.text(for: "-10005 cannotClickOffscreenElement", app: "TextEdit")
+        check("a message matching two rows gets the first",
+              firstWins == "Hint: Another app came to the front while this ran. Call focus_app for this app, then read its state before acting again."
+                && offscreenOver10005?.hasPrefix("Hint: That element is outside the visible part of the window.") == true,
+              "\(firstWins ?? "nil") | \(offscreenOver10005 ?? "nil")")
+
+        check("an unknown error gets no hint",
+              Hints.text(for: "element 5 is gone", app: "TextEdit") == nil
+                && Hints.text(for: "", app: "TextEdit") == nil)
+
+        // -10005 is the code of several failures, and "could not resolve app" is said of
+        // a service that is not there as well: neither says what to do.
+        check("a code or a wrapper that stands for several failures gets no hint by itself",
+              Hints.text(for: "-10005 timeoutReached", app: "TextEdit") == nil
+                && Hints.text(for: "Computer Use server error -10005", app: "TextEdit") == nil
+                && Hints.text(for: "Computer Use service could not resolve app 'TextEdit': "
+                              + "cua connect failed: connect ECONNREFUSED", app: "TextEdit") == nil
+                && Hints.text(for: "Computer Use service could not resolve app 'x': Ambiguous app identifier 'x'. "
+                              + "Use an app name or full app path.", app: "x") == nil)
+
+        let noNextOffscreen = "Hint: That element is outside the visible part of the window. Click it by its x and y in the screenshot instead of by element_index."
+        let noNextRepl = "Hint: The action may have been carried out before the connection was lost. Read the state before doing it again."
+        check("state rows drop Next: when app is missing, non-string or empty",
+              Hints.text(for: "cannotClickOffscreenElement", app: nil) == noNextOffscreen
+                && Hints.text(for: "cannotClickOffscreenElement", app: 7) == noNextOffscreen
+                && Hints.text(for: "cannotClickOffscreenElement", app: "") == noNextOffscreen
+                && Hints.text(for: "cannotClickOffscreenElement", app: "   ") == noNextOffscreen
+                && Hints.text(for: "node_repl exited before answering", app: nil) == noNextRepl
+                && Hints.text(for: "node_repl exited before answering", app: true) == noNextRepl
+                && Hints.text(for: "node_repl exited before answering", app: "") == noNextRepl)
+
+        let trickyApp = "My \"App\"\ncafé"
+        let trickyHint = Hints.text(for: "cannotClickOffscreenElement", app: trickyApp) ?? ""
+        let trickyLines = PythonText.split(trickyHint, on: "\n")
+        let nextPrefix = "Next: get_app_state "
+        let jsonPart = trickyLines.count == 2 && PythonText.hasPrefix(trickyLines[1], nextPrefix)
+            ? String(trickyLines[1].unicodeScalars.dropFirst(nextPrefix.unicodeScalars.count)) : ""
+        let decodedApp = (JSON.object(jsonPart)?["app"] as? String)
+        check("an app with a line break, quote and non-ASCII stays on one ASCII JSON line and decodes back to itself",
+              trickyLines.count == 2 && jsonPart.unicodeScalars.allSatisfy(\.isASCII) && decodedApp == trickyApp,
+              JSON.dumps(trickyHint))
+
+        let alreadyWithNext = "-10005 cannotClickOffscreenElement\n" + (offscreenOver10005 ?? "")
+        let alreadyWithoutNext = "cannotClickOffscreenElement\n" + noNextOffscreen
+        let unrelatedHint = "cannotClickOffscreenElement\nHint: unrelated note"
+        check("an error that already ends with a table hint is not given a second one",
+              Hints.text(for: alreadyWithNext, app: "TextEdit") == nil
+                && Hints.text(for: alreadyWithoutNext, app: "TextEdit") == nil
+                && Hints.text(for: unrelatedHint, app: "TextEdit") == offscreenOver10005)
     }
 
     private static func screenshots(_ scratch: String) {

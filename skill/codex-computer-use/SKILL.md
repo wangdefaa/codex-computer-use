@@ -43,7 +43,7 @@ Registering the MCP server is in [reference/setup.md](reference/setup.md).
 
 | Tool | Purpose |
 |---|---|
-| `get_app_state` | **Call first.** Opens a session; returns the accessibility tree + screenshot |
+| `get_app_state` | **Call first.** Opens a session; returns the accessibility tree + screenshot. `query` / `max_elements` return part of the tree |
 | `click` | Click by `element_index`, or by screenshot `x`/`y` |
 | `type_text` | Type literal text (`\n` presses Return); `method`: `auto` (default), `keys`, `paste` |
 | `paste` | Insert `text` through the clipboard; `format`: `text` (default), `md`, `html` |
@@ -106,6 +106,9 @@ Details that matter:
 
 - The tree is a **diff** by default; pass `disable_diff: true` for the full tree (e.g. after you
   ignored the last one). It covers the app's **key window** only — its first line names the window.
+- In a big window ask for the part you need: `query: "save"` returns only the elements whose line
+  contains that text (any case), each with the elements it is inside; `max_elements: N` caps the
+  count. Both read the full tree and keep its indices, and a `[…]` line says what was left out.
 - `app` takes a display name, app path or bundle id. If a name fails, retry once with the bundle
   id from `list_apps`; don't call `list_apps` just to resolve a name.
 - Prefer `element_index`; use screenshot `x`/`y` only when the tree is missing or useless.
@@ -198,7 +201,9 @@ Every app is checked twice: the **service policy** (`forbidden` / `denied` is fi
 edit. Do not work around it, and do not edit `policy.json` unless the user explicitly asks.
 
 The user manages all of this in **CUA Console**, an app of their own. Computer Use refuses to
-drive it under every policy (`never drives it`) — don't look for a way around that. Likewise
+drive it under every policy (`never drives it`) — don't look for a way around that. The same goes
+for the app you run in and for terminals and agent apps in general: your own permission prompts
+live there. Likewise
 `"$CUA" --manage …` is that app's interface: never call it to change the policy or the approvals.
 A policy edit applies to your next call; no restart is needed. When the user points you at the
 copy of this skill inside the app (`CUA Console.app/Contents/Resources/skill/codex-computer-use`),
@@ -242,6 +247,9 @@ No confirmation needed for dismissing cookie/ToS banners, downloading, scrolling
 
 ## 8. Troubleshooting
 
+A failure with a known way out ends with a `Hint:` line, and a `Next:` line when a read-only call
+is the next step. Follow those first.
+
 | Symptom | Fix |
 |---|---|
 | Connection errors on every tool | `computer_use_status`; the guard starts the service on demand |
@@ -249,17 +257,20 @@ No confirmation needed for dismissing cookie/ToS banners, downloading, scrolling
 | `-10005 codex app-server exited`, shim `method not found` | `"$CUA" --preflight` |
 | `permissions are not granted (-10009)` | Ask the user to grant Accessibility + Screen Recording (§5) |
 | `is not allowed`, `deny list`, `needs approval`, `not approved`, `blocked`, `-10006`, `-10015` | Policy refusal: report it; don't bypass it or edit the policy |
-| `-10007 runningApplicationNotFound`, `could not resolve app` | Use the bundle id from `list_apps` |
+| `Invalid app:`, `-10007 runningApplicationNotFound` | No app by that name: use the bundle id from `list_apps` |
+| `could not resolve app` with a connection error | The service is not answering: `computer_use_status` |
 | `noActiveSession`, "must call get_app_state" | Call `get_app_state` first |
 | `An approval dialog is waiting for the user` | The user has not answered yet: wait and tell them; don't retry in a loop |
 | `Nothing runs until the policy file is fixed` | The policy file was edited into something unreadable: tell the user; don't repair it yourself |
-| `never drives it` | That is CUA Console, where the user sets your permissions: it is off limits |
+| `never drives it` | CUA Console, the app you run in, or another terminal or agent app: off limits under every policy |
+| `could not find out which app this call was made from`, `cannot tell it from the app the agent runs in` | The engine could not rule out that the target is the app you run in, so it does not drive it: report it |
 | `did not approve`, `Nobody answered the approval dialog` | The user said no (or was away): stop and report |
 | `frontmostApplicationChanged` | `focus_app`, then act |
 | `"verified": false` | The value does not contain what you sent — read the returned state before retrying |
 | Electron / browser-based app: nothing changed after an action, or `"verified": false` | Its state is stale in the background: `focus_app`, wait a second or two, read again — do **not** resend |
 | Electron app's tree is almost empty | It builds the tree after the first read: `get_app_state` again a moment later |
 | `cannotClickOffscreenElement` | Click by screenshot `x`/`y` instead of `element_index` |
+| `is an invalid element ID` | That index is from an older read: `get_app_state` again and use one from it |
 | `type_text` answered `"fallback_from": "paste"` | The app ignored the paste, so keys typed it: check the result |
 | `keyPressIncludedNoNonModifierKeys`, `keyNotFound("Shift")` | Add a non-modifier key; use xdotool names (`Shift_L`) |
 | `--call` never returns | Pass `--json '{}'` |

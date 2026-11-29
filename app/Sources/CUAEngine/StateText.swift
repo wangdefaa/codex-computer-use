@@ -136,6 +136,159 @@ enum StateText {
         }
         return nil
     }
+
+    /// Validate `query` and `max_elements` for `get_app_state` (and `--debug-dump state-narrow`),
+    /// before anything is sent to the service.
+    static func parseNarrowing(_ arguments: [String: Any]) throws -> (query: String?, limit: Int?) {
+        var query: String?
+        if let raw = arguments["query"], !(raw is NSNull) {
+            guard case .string(let text) = JSON.kind(raw) else {
+                throw EngineError.runtime("query must be a string")
+            }
+            guard text.unicodeScalars.count <= 200 else {
+                throw EngineError.runtime("query must be at most 200 Unicode scalars")
+            }
+            if !PythonText.strip(text).isEmpty { query = text }
+        }
+        var limit: Int?
+        if let raw = arguments["max_elements"], !(raw is NSNull) {
+            guard case .int(let count) = JSON.kind(raw), count >= 1 else {
+                throw EngineError.runtime("max_elements must be a whole number >= 1")
+            }
+            limit = Int(count)
+        }
+        return (query, limit)
+    }
+
+    /// Only the nodes matching `query`, each with the nodes it is inside, and at most
+    /// `limit` of them. What stands before the nodes and after them stays as it is,
+    /// and so do the kept lines: indices and indentation are the full tree's. What was
+    /// left out is said in a line after the last node shown.
+    static func narrowed(_ text: String, query: String?, limit: Int?) -> String {
+        let activeQuery = query.flatMap { PythonText.strip($0).isEmpty ? nil : $0 }
+        guard activeQuery != nil || limit != nil else { return text }
+
+        let lines = Scalars(text.unicodeScalars)
+            .split(separator: newline, omittingEmptySubsequences: false).map(Scalars.init)
+
+        var footerStart = lines.count
+        var firstNode: Int?
+        for (index, line) in lines.enumerated() {
+            if endsNodes(line) || line.starts(with: focused) {
+                footerStart = index
+                break
+            }
+            if firstNode == nil, startsNode(line, at: 0) {
+                firstNode = index
+            }
+        }
+
+        // The blank lines between the nodes and what follows stay with what follows,
+        // so the notes come right after the last node shown.
+        var nodesEnd = footerStart
+        while nodesEnd > 0, lines[nodesEnd - 1].isEmpty { nodesEnd -= 1 }
+        let before = Array(lines[..<(firstNode ?? nodesEnd)])
+        let after = Array(lines[nodesEnd...])
+
+        struct Node {
+            let depth: Int
+            let body: Scalars
+            var lines: [Scalars]
+        }
+
+        var nodes: [Node] = []
+        if let start = firstNode {
+            for line in lines[start..<nodesEnd] {
+                if startsNode(line, at: 0) {
+                    let (depth, bodyStart) = nodeParts(line)
+                    nodes.append(Node(depth: depth, body: Scalars(line[bodyStart...]), lines: [line]))
+                } else if !nodes.isEmpty {
+                    nodes[nodes.count - 1].lines.append(line)
+                }
+            }
+        }
+
+        let total = nodes.count
+        var matchCount = 0
+        let keptIndices: [Int]
+        if let activeQuery {
+            let needle = Scalars(PythonText.lower(activeQuery).unicodeScalars)
+            var parents = [Int?](repeating: nil, count: total)
+            var stack: [Int] = []
+            var kept = [Bool](repeating: false, count: total)
+            for index in 0..<total {
+                while let top = stack.last, nodes[top].depth >= nodes[index].depth {
+                    stack.removeLast()
+                }
+                parents[index] = stack.last
+                stack.append(index)
+
+                let bodyText = String(String.UnicodeScalarView(nodes[index].body))
+                let loweredBody = Scalars(PythonText.lower(bodyText).unicodeScalars)
+                if find(loweredBody, needle) != nil {
+                    matchCount += 1
+                    var cursor: Int? = index
+                    while let at = cursor, !kept[at] {
+                        kept[at] = true
+                        cursor = parents[at]
+                    }
+                }
+            }
+            keptIndices = (0..<total).filter { kept[$0] }
+        } else {
+            keptIndices = Array(0..<total)
+        }
+
+        let shownIndices: [Int]
+        if let limit {
+            shownIndices = Array(keptIndices.prefix(max(0, limit)))
+        } else {
+            shownIndices = keptIndices
+        }
+
+        var out: [Scalars] = before
+        for index in shownIndices {
+            out += nodes[index].lines
+        }
+
+        if let activeQuery {
+            let quoted = JSON.dumps(activeQuery, ensureASCII: true)
+            let summary: String
+            if matchCount > 0 {
+                summary = "[query \(quoted): \(matchCount) of \(total) elements match; shown with the elements they are inside]"
+            } else {
+                summary = "[query \(quoted): none of \(total) elements match]"
+            }
+            out.append(Scalars(summary.unicodeScalars))
+        }
+        if limit != nil, shownIndices.count < keptIndices.count {
+            let cut = "[\(shownIndices.count) of \(keptIndices.count) elements shown; raise max_elements or narrow the query for the rest]"
+            out.append(Scalars(cut.unicodeScalars))
+        }
+        out += after
+
+        var joined = String.UnicodeScalarView()
+        for (position, line) in out.enumerated() {
+            if position > 0 { joined.append(newline) }
+            joined.append(contentsOf: line)
+        }
+        return String(joined)
+    }
+
+    /// (tab depth, scalar offset of text after index and its single following space)
+    /// for a line where `startsNode(line, at: 0)` holds.
+    private static func nodeParts(_ line: Scalars) -> (depth: Int, bodyStart: Int) {
+        var position = 0
+        if position < line.count, line[position] == "~" || line[position] == "+" { position += 1 }
+        let tabs = position
+        while position < line.count, line[position] == "\t" { position += 1 }
+        let depth = position - tabs
+        while position < line.count, line[position].properties.generalCategory == .decimalNumber {
+            position += 1
+        }
+        // `startsNode` already checked the single space after the digits.
+        return (depth, position + 1)
+    }
 }
 
 /// Screenshots: reading the one the service made, and keeping the copies the

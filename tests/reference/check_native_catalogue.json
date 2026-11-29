@@ -238,6 +238,15 @@
     "disable_diff": {
      "description": "Return the full accessibility tree instead of a diff",
      "type": "boolean"
+    },
+    "max_elements": {
+     "description": "At most this many elements. Reads the full tree.",
+     "minimum": 1,
+     "type": "integer"
+    },
+    "query": {
+     "description": "Only the elements whose line contains this text (any case), each with the elements it is inside. Reads the full tree.",
+     "type": "string"
     }
    },
    "required": [

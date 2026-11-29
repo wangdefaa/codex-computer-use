@@ -133,6 +133,23 @@
   自然复现不了。对策在 `guard.wait_for_socket(asked=True)`：等到 0.5 秒和 2 秒时问一次 `launchctl print` 的
   `state`，是 `not running`（没在跑、也没排上启动）就再 kickstart 一次。验证用的是等价的情形：不 kickstart 直接等，
   0.8 秒后服务起来（冒烟里两个引擎各一项）；**真碰上那个时间窗时这条路走没走到，没见过**。
+- **服务装的事件 tap，连接在它就在**（2026-11-29，`CGGetEventTapList`，TextEdit 的一份临时文稿）：第一次读状态后 1 个
+  （只监听，mask `240040a`）；第一次 `press_key` 后 6 个，其中 4 个会拦事件：目标应用上两个（HID，mask `182000` 和
+  `1c00`，后者是按键）、ViewBridgeAuxiliary 上一个（`1c00`）、全局一个（`200000`），另有两个只监听的。再按两次还是 6 个，
+  不累加。会话开着空闲 60 秒一个不少；会话一关，服务 2 秒内退出，6 个全没。也就是说谁连着服务，谁就让这些 tap 留着：
+  常驻进程和 HTTP 是空闲 600 秒放手，stdio 的 MCP 会话原先从不放手，宿主开多久它们留多久。lcu 记过漏清时全系统每个
+  按键打两遍（`research/2026-11-29-lcu.md`），本机没见到，也没去试。
+- **stdio 会话空闲就放开服务**：`CUA_STDIO_IDLE` 秒（默认 600，`0` 是不放）没人问，就 `shutdown()`（放掉桥和浏览器
+  连接）。实测设成 8：空闲 14 秒时会话还开着，服务进程没了，tap 是 0；之后一次 `press_key` 照常成功（引擎自己重连、
+  重开会话），tap 回到 6；再空闲又没了。代价是下一次调用多 1–1.7 秒，下一次读状态是整棵树。lcu 的做法是发
+  `ComputerUseIPCCodexTurnEndedRequest` / `AppStopRequest`，那要回合号，还要先读带「电脑历史」的状态请求，这里没用。
+
+- **服务对不认识的应用回 `Invalid app: <原样的名字>`**（2026-11-29，名字、bundle id、路径三种写法都是）。技能说明里
+  一直写的 `-10007 runningApplicationNotFound` 这次没出现，什么情况下出没测。同一个 bundle id 装了两份时回
+  `Ambiguous app identifier '…'. Multiple apps share this bundle identifier: <路径…>. Use an app name or full app path.`
+- **`-10005` 是一类错误的码**：`-10005 cannotClickOffscreenElement`、`-10005: 99999 is an invalid element ID`、
+  `-10005 timeoutReached`（目标应用一启动就退出）、`-10005 codex app-server exited` 都是它。按码给提示会给错，
+  `Hints.table` 只认原话。
 
 ## 后台操作
 
@@ -285,6 +302,29 @@
     （`An approval dialog is waiting for the user`），不另弹；锁文件事后都不在。
   - 应用的授权要先经服务解析目标，所以得有服务；网站的只要 `node_repl`。想逼出系统弹窗又不动 launchd：换一个 `HOME`
     （里面把 `.codex-computer-use/vendor/macos` 链到真的运行时、`CODEX_HOME` 指真的 `~/.codex`），Console 就找不到了。
+
+- **agent 的宿主永不驱动**（2026-11-29，`Hosts`）：
+  - 父进程链量过：Claude Code 里的 shell 往上是 `zsh ← claude ← -zsh ← /usr/bin/login ← iTermServer-3.7.9 ←
+    /Applications/iTerm.app/Contents/MacOS/iTerm2`。`iTermServer` 在 `~/Library/Application Support/iTerm2/`，不在任何
+    应用包里；`login` 属于 root，路径可能读不到。所以父 pid（`sysctl`）和路径（`proc_pidpath`）分开取，读不到路径不停。
+  - 名单里本机核对过标识的：Claude（`com.anthropic.claudefordesktop`）、Claude Code（`com.anthropic.claude-code`，在
+    `~/Library/Application Support/Claude-3p/claude-code/<版本>/claude.app`）、Codex（`com.openai.codex`，装出来叫
+    `ChatGPT.app`）、DeepSeek Harness、Terminal、iTerm2。其余本机没装，标识照 lcu 的名单，没核对。
+  - 经真实服务：拿一个自己编的小应用当宿主（它启动的 `cua` 以它为父进程），策略是空名单的 allowlist，所以什么都不会
+    被启动。直接调用回「不在名单」；经小应用调用回 `HostProbe hosts the agent that is asking…`，`mode: open` 也一样；
+    Claude.app 按标识、名字、路径都回 `is an app agents run in…`；iTerm2 轮不到本地，服务先回
+    `not allowed … for safety reasons`。
+  - 常驻进程：同一个进程（同一个 pid，每次 0.02 秒）交替答直接调用和经小应用的调用，各按各的链（`LOCAL_PEERPID`）。
+  - 链上每个进程在几层 `.app` 里就算几个宿主（Electron 的 helper 和它外面的应用各算一个）。只认「在包里」的话，
+    Xcode 里的 agent 就点不了 Simulator（它在 `Xcode.app/Contents/Developer/Applications/`），审查时测出来过。
+  - 链走不到 launchd 就算未知，未知时全拒。读链的两个调用在本会话的沙箱里也通，root 的 `login` 连路径都读得到；
+    70 层 `sh` 夹在中间照样走到头（一次性 1.8 秒里的零头，常驻进程 0.2 秒），所以正常环境不会落进「未知」。
+  - 只比标识和路径，不比名字：`iTerm.app` 管自己叫 iTerm2，VS Code 的包叫 `Visual Studio Code.app`、名字是 Code。
+    服务既没给标识也没给路径的目标（没见过，只是代码里留着这条路）没法和宿主区分，调用方有宿主时不驱动。
+  - 宿主守卫不挡正常使用：从 iTerm2 里读 TextEdit 照常放行。
+  - stdio 会话（经小应用起一个 MCP 会话）也量过：宿主、名单、找不到应用时的提示三种回答都对。
+  - 管不到的：调用方把帮手从父进程链上摘出去（双 fork、交给 launchd）就只剩名单；tmux / screen 里的祖先是它的
+    server；HTTP 只有名单；用户放行的应用在判定和动作之间被换成指向别处的链接（引擎交给服务的是路径）。
 
 ## CLI 常驻进程
 
@@ -624,13 +664,28 @@
   第一个字符放进方括号（`Guard.processPattern`），自检里起一个命令行带着这个匹配式的进程，确认找不到它。
 - **删掉 Python 之后回放还在看基准**：再抽 88 处改动（每个文件 4 处），88 处都红。
 - **秒数太大会崩**：`CUA_HTTP_IDLE=1e300` 在 `Int(seconds)` 上 SIGTRAP，`CUA_DAEMON_IDLE` 早就一样。现在夹到 10⁹ 秒。
-- **离线检查**：`smoke.py --offline` 231 项，含 HTTP 的 44 项（`http_transport.py --wide` 再多 5 项）；`cua --selftest` 467 项；
+- **离线检查**：`smoke.py --offline` 235 项，含 HTTP 的 44 项（`http_transport.py --wide` 再多 5 项）；`cua --selftest` 543 项；
   `CUAConsole --selftest` 在空的 `HOME` 下 59 项。224 项的时候量过一遍 23 秒，之后没再量。
 - **只剩一个引擎之后经真实服务跑过**（2026-11-29，拼音输入法，TextEdit 在后台、临时文稿）：构建目录里的 `cua`
   `smoke.py --state --paste --type com.apple.TextEdit` 302 项全过；包里的那份 `--state` 243 项全过，服务按带引号的
   `<state>/bin/codex` 找到了路径带空格的 `cua`。
 - **装好的那份走过一遍**（2026-11-29）：`build-app.sh --install` 之后，经技能目录的启动脚本（`~/.claude/skills/…/bin/cua`）在默认
   状态目录 `--preflight` 通过，`approvalDialog` 是装好的 `CUAConsole`，启动代理的 plist 和换引擎之前逐字节相同。
+- **`open` 把自己的环境整个交给它启动的应用**（2026-11-29，一个只写出变量名的无界面小应用）：从 Claude Code 里起的
+  `open -g -n Probe.app`，应用里看得到 `CLAUDE_CODE_SESSION_ID`、`CLAUDE_CODE_MESSAGING_TOKEN`、`ANTHROPIC_*`、`NVM_*`
+  等七十来个变量。给 `open` 只留 `HOME` `USER` `LOGNAME` `TMPDIR` 和系统的 `PATH`，应用拿到的就是这五个加 LaunchServices
+  自己补的（`SHELL`、`SSH_AUTH_SOCK`、`XPC_*`、`__CFBundleIdentifier`、`__CF_USER_TEXT_ENCODING`、`COMMAND_MODE`）。
+  `focus_app` 现在这样调（`Shell.plainEnvironment`）；`open -b` 找不到没登记过的应用，所以经真服务的那一遍没跑成，
+  靠的是上面这次直接量和自检里的接缝。
+- **服务自己启动的应用带着服务的环境**（同一个小应用，对它调 `get_app_state`）：变量有 `CODEX_HOME`、
+  `CUA_MCP_STATE_DIR`，`PATH` 是 `<state>/bin:/usr/bin:/bin:/usr/sbin:/sbin`，放替身 `codex` 的目录排在最前。服务把
+  一个终端或编辑器拉起来的话，里面的 `PATH` 就从这个开始（登录 shell 自己的配置通常会再往前加）。没处理：服务靠这个
+  `PATH` 找替身。
+- **失败提示和按词读树**（2026-11-29）：服务或去服务路上的失败，出路量过的在报错后面加 `Hint:` / `Next:`
+  （`Hints.table`，9 行）；解析目标失败原来算拒绝，现在算运行时错误（是找不到，不是不许），所以也带得上。
+  `get_app_state` 的 `query` / `max_elements` 在引擎里筛：拿一份另写的 Python 实现对了 6000 棵随机树，逐字一致。
+  经真实服务：提示见过（`Invalid app:` 那条）；`query` 在一份临时文稿的 TextEdit 上跑过（自己在后台起的，19 个节点）：
+  文件名筛出 3 个，大写的词照样匹配，没匹配的只剩表头和说明行，`max_elements: 5` 给 5 个加一行说明。大树上没量过省多少。
 - **没测的**：GitHub 上的 `ci.yml` / `release.yml`（本机照它的步骤跑过：包里的 `cua` 自检、回放、界面自检、验签名）；
   ABC 键盘下的 `type_text` 这次没重跑。
 

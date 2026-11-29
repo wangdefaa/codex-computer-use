@@ -243,12 +243,12 @@ extension SelfTest {
             return (try? Policy.from(stored.merging(extra) { _, given in given })) ?? Policy()
         }
         func grant(_ held: inout Policy, _ target: Target = textEdit) -> String? {
-            try? Authorization.authorize(&held, target, target.displayName)
+            try? Authorization.authorize(&held, target, target.displayName, hosts: [])
         }
         func refusal(_ answer: Dialog.Answer) -> String {
             next = answer
             var held = policy()
-            return denial { try Authorization.authorize(&held, textEdit, "TextEdit") } ?? "(granted)"
+            return denial { try Authorization.authorize(&held, textEdit, "TextEdit", hosts: []) } ?? "(granted)"
         }
 
         let wait = policy().approvalsTimeout
@@ -598,6 +598,151 @@ extension SelfTest {
               payload["tool"] as? String == "get_app_state" && payload["isError"] as? Bool == false
                 && image["data"] == nil && ((image["path"] as? String) ?? "").hasPrefix(Config.stateDir() + "/screenshots/"),
               JSON.dumps(image))
+
+        // Service error hints through handleToolCall.
+        tools = try service()
+        replies[perform] = [["ok": false, "kind": "service", "error": "-10005 cannotClickOffscreenElement"]]
+        let hinted = tools.handleToolCall("click", ["app": app, "element_index": 5])
+        let hintedAudit = events(log).last ?? [:]
+        let expectedHinted = "-10005 cannotClickOffscreenElement\n"
+            + "Hint: That element is outside the visible part of the window. Click it by its x and y in the screenshot instead of by element_index.\n"
+            + "Next: get_app_state {\"app\": \"TextEdit\"}"
+        check("a matching runtime error from the service ends with Hint: and Next:, while the audit reason stays bare",
+              failed(hinted) && words(hinted) == expectedHinted
+                && hintedAudit["reason"] as? String == "-10005 cannotClickOffscreenElement"
+                && !((hintedAudit["reason"] as? String) ?? "").contains("Hint:"),
+              words(hinted) + " | audit=" + JSON.dumps(hintedAudit))
+
+        tools = try service(["deny": ["cannotClickOffscreenElement"]])
+        replies[Authorization.policyRequest] = [["ok": true, "result": [
+            "decision": "allowed",
+            "target": ["bundleIdentifier": "com.example.off", "displayName": "cannotClickOffscreenElement",
+                       "appPath": "/Applications/Off.app"] as [String: Any],
+        ] as [String: Any]]]
+        let deniedWithNeedle = tools.handleToolCall("click", ["app": "cannotClickOffscreenElement", "element_index": 1])
+        check("a denied error whose text contains a hint needle gets no hint",
+              failed(deniedWithNeedle) && words(deniedWithNeedle).contains("cannotClickOffscreenElement")
+                && !words(deniedWithNeedle).contains("Hint:") && !words(deniedWithNeedle).contains("Next:"),
+              words(deniedWithNeedle))
+
+        tools = try service()
+        tools.browser = ListedBrowser(["tabs": [["error": "-10005 cannotClickOffscreenElement"],
+                                                ["fails": "node_repl exited before answering"]]])
+        let browserErr = tools.handleToolCall("browser_tabs", [:])
+        let browserRuntime = tools.handleToolCall("browser_tabs", [:])
+        check("browser tools never get service hints",
+              failed(browserErr) && words(browserErr) == "-10005 cannotClickOffscreenElement"
+                && failed(browserRuntime) && words(browserRuntime) == "node_repl exited before answering",
+              words(browserErr) + " | " + words(browserRuntime))
+
+        // An app the service cannot find is a failure with a way out; a service that is
+        // not there, and an identifier two apps share, are told as they are (above).
+        tools = try service()
+        replies[Authorization.policyRequest] = [["ok": false, "error": "Invalid app: Nope"]]
+        let unknownApp = tools.handleToolCall("get_app_state", ["app": "Nope"])
+        let unknownAudit = events(log).last ?? [:]
+        check("an app the service cannot find: the way to the names it does know, and nothing is read",
+              failed(unknownApp)
+                && words(unknownApp) == "Computer Use service could not resolve app 'Nope': Invalid app: Nope\n"
+                    + "Hint: No app matched that name. Use a bundle identifier from list_apps.\nNext: list_apps {}"
+                && sent.map(\.type) == [Authorization.policyRequest]
+                && unknownAudit["event"] as? String == "refused"
+                && unknownAudit["reason"] as? String
+                    == "Computer Use service could not resolve app 'Nope': Invalid app: Nope",
+              words(unknownApp) + " | audit=" + JSON.dumps(unknownAudit))
+
+        // get_app_state narrowing: disableDiff, instructions order, screenshot block, early validation.
+        let narrowShot = URL(fileURLWithPath: shot).absoluteString
+        let richSkyshot: [String: Any] = ["ok": true, "result": ["skyshot": [
+            "text": "Window: \"Doc\", App: TextEdit.\n0 window Doc\n\t1 group Panel\n\t\t2 button Save\n\t\t3 button Cancel\n\nThe focused UI element is 2 button Save",
+            "appSpecificInstructions": "Be careful.",
+            "screenshot": ["url": narrowShot],
+            "observedHostnames": [String](),
+        ] as [String: Any]]]
+        tools = try service(["screenshots": "image"])
+        replies[look] = [richSkyshot]
+        let queried = tools.handleToolCall("get_app_state", ["app": app, "query": "save", "disable_diff": false])
+        let queriedPayload = sent.last { $0.type == look }?.payload ?? [:]
+        let queriedBlocks = queried["content"] as? [[String: Any]] ?? []
+        let expectedQueriedText = "<app_specific_instructions>\nBe careful.\n</app_specific_instructions>\n"
+            + "Window: \"Doc\", App: TextEdit.\n0 window Doc\n\t1 group Panel\n\t\t2 button Save\n"
+            + "[query \"save\": 1 of 4 elements match; shown with the elements they are inside]\n"
+            + "\nThe focused UI element is 2 button Save"
+        check("get_app_state with query forces disableDiff true, keeps app instructions first and keeps the screenshot",
+              !failed(queried) && queriedPayload["disableDiff"] as? Bool == true
+                && words(queried) == expectedQueriedText
+                && queriedBlocks.count == 2 && queriedBlocks[1]["type"] as? String == "image",
+              JSON.dumps(queriedPayload) + " | " + words(queried))
+
+        tools = try service(["screenshots": "image"])
+        replies[look] = [richSkyshot]
+        let capped = tools.handleToolCall("get_app_state", ["app": app, "max_elements": 2, "disable_diff": false])
+        let cappedPayload = sent.last { $0.type == look }?.payload ?? [:]
+        check("get_app_state with max_elements also forces disableDiff true even when disable_diff is false",
+              !failed(capped) && cappedPayload["disableDiff"] as? Bool == true
+                && words(capped).contains("[2 of 4 elements shown; raise max_elements or narrow the query for the rest]"),
+              JSON.dumps(cappedPayload) + " | " + words(capped))
+
+        tools = try service(["screenshots": "text"])
+        replies[look] = [richSkyshot]
+        _ = tools.handleToolCall("get_app_state", ["app": app])
+        let plainPayload = sent.last { $0.type == look }?.payload ?? [:]
+        _ = tools.handleToolCall("get_app_state", ["app": app, "disable_diff": false, "query": "   "])
+        let blankQueryPayload = sent.last { $0.type == look }?.payload ?? [:]
+        check("without query or max_elements (or with whitespace-only query), disableDiff stays as requested",
+              plainPayload["disableDiff"] == nil && blankQueryPayload["disableDiff"] as? Bool == false,
+              JSON.dumps(plainPayload) + " | " + JSON.dumps(blankQueryPayload))
+
+        tools = try service()
+        let badNarrowCalls: [[String: Any]] = [
+            ["app": app, "query": String(repeating: "x", count: 201)],
+            ["app": app, "query": 123],
+            ["app": app, "max_elements": 0],
+            ["app": app, "max_elements": -1],
+            ["app": app, "max_elements": 1.5],
+            ["app": app, "max_elements": "3"],
+            ["app": app, "max_elements": true],
+        ]
+        let badResults = badNarrowCalls.map { tools.handleToolCall("get_app_state", $0) }
+        check("invalid query or max_elements fails before the service is asked anything",
+              badResults.allSatisfy(failed) && sent.isEmpty,
+              "sent=\(sent.count) results=\(badResults.map { words($0) }.joined(separator: " | "))")
+
+        // focus_app runs `open`, and `open` gives the app it starts all that it has itself.
+        let keptOpener = Service.opener
+        defer { Service.opener = keptOpener }
+        var started: [(arguments: [String], environment: [String: String])] = []
+        Service.opener = { arguments, environment in
+            started.append((arguments, environment))
+            return .finished(Shell.Result(status: 0, out: "", err: ""))
+        }
+        tools = try service()
+        replies[Service.Request.frontmostWindow] = [["ok": true, "result": ["bundleIdentifier": "com.apple.TextEdit"]]]
+        let raised = tools.handleToolCall("focus_app", ["app": app])
+        let system = "/usr/bin:/bin:/usr/sbin:/sbin"
+        let host = ["HOME": "/Users/u", "USER": "u", "LOGNAME": "u", "TMPDIR": "/tmp/u/", "PATH": "/agent/bin:/usr/bin",
+                    "CLAUDE_CODE_SESSION_ID": "s", "ANTHROPIC_API_KEY": "k", "CUA_MCP_STATE_DIR": "/x",
+                    "SHELL": "/bin/zsh", "LANG": "C", "NODE_OPTIONS": "--require /x.js"]
+        check("focus_app gives `open` who the user is and where their files are, and nothing else this process was given",
+              !failed(raised) && said(raised)["focused"] as? Bool == true
+                && started.count == 1 && started[0].arguments == ["-b", "com.apple.TextEdit"]
+                && started[0].environment == Shell.plainEnvironment()
+                && Set(started[0].environment.keys).isSubset(of: ["HOME", "USER", "LOGNAME", "TMPDIR", "PATH"])
+                && started[0].environment["PATH"] == system
+                && Shell.plainEnvironment(from: host)
+                    == ["HOME": "/Users/u", "USER": "u", "LOGNAME": "u", "TMPDIR": "/tmp/u/", "PATH": system]
+                && Shell.plainEnvironment(from: ["HOME": "", "CLAUDECODE": "1"]) == ["PATH": system],
+              "\(started.count) calls, \(started.first?.environment.keys.sorted() ?? [])")
+        var child = "not run"
+        if case .finished(let done) = Shell.launch(["/usr/bin/env"], environment: Shell.plainEnvironment(from: host)) {
+            child = done.out
+        }
+        let names = Set(child.split(separator: "\n").map { String($0.prefix(while: { $0 != "=" })) })
+        check("a program started with that environment has it, and not this process's own",
+              names.isSubset(of: ["HOME", "USER", "LOGNAME", "TMPDIR", "PATH", "__CF_USER_TEXT_ENCODING"])
+                && child.contains("HOME=/Users/u\n") && child.contains("PATH=\(system)\n")
+                && !child.contains("CLAUDE") && !child.contains("ANTHROPIC") && !child.contains("NODE_OPTIONS"),
+              names.sorted().joined(separator: " "))
     }
 
     static func typing() {
@@ -713,6 +858,45 @@ extension SelfTest {
         check("a tool that fails is an answer with isError, not a protocol error",
               called["isError"] as? Bool == true
                 && ((called["content"] as? [[String: Any]])?.first?["text"] as? String) == "unknown tool: nope")
+
+        // Left alone, a session lets go of the service. A request without an id is
+        // handled and answered with nothing, so nothing is written to stdout here.
+        final class Count {
+            private let lock = NSLock()
+            private var value = 0
+            func add() { lock.lock(); value += 1; lock.unlock() }
+            var now: Int { lock.lock(); defer { lock.unlock() }; return value }
+        }
+        let rests = Count()
+        let resting = StdioServer(service, idle: 0.2, rest: { rests.add() })
+        let worker = Thread { resting.work() }
+        worker.start()
+        usleep(700_000)
+        let untouched = rests.now
+        resting.put(["method": "ping"])
+        usleep(900_000)
+        let once = rests.now
+        usleep(700_000)
+        let still = rests.now
+        resting.put(["method": "ping"])
+        usleep(900_000)
+        let twice = rests.now
+        resting.put(nil)
+        let never = Count()
+        let awake = StdioServer(service, idle: 0, rest: { never.add() })
+        let other = Thread { awake.work() }
+        other.start()
+        awake.put(["method": "ping"])
+        usleep(600_000)
+        awake.put(nil)
+        check("a session asked nothing for a while lets go of the service: not before it was asked anything, once, and again after the next request",
+              untouched == 0 && once == 1 && still == 1 && twice == 2, "\(untouched) \(once) \(still) \(twice)")
+        check("with an idle time of 0 it never does; the time is CUA_STDIO_IDLE in seconds, 600 unless it says otherwise",
+              never.now == 0 && StdioServer.idleSeconds([:]) == 600 && StdioServer.idleSeconds(["CUA_STDIO_IDLE": "0"]) == 0
+                && StdioServer.idleSeconds(["CUA_STDIO_IDLE": " 45 "]) == 45
+                && StdioServer.idleSeconds(["CUA_STDIO_IDLE": "soon"]) == 600
+                && StdioServer.idleSeconds(["CUA_STDIO_IDLE": "-5"]) == 0
+                && StdioServer.idleSeconds(["CUA_STDIO_IDLE": "1e300"]) == Int(Daemon.longestIdle))
     }
 
     /// A daemon in this process, listening in the scratch state folder. The second

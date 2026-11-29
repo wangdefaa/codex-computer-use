@@ -186,6 +186,7 @@ def main():
     PROGRAM[:] = [cua]
     check_layout()
     check_launcher(cua)
+    check_host_guard(cua)
     check_native(cua, mode="bless" if args.bless else "replay")
     if not args.no_http:
         check_http_transport(cua)
@@ -628,6 +629,149 @@ def check_launcher(cua):
                   and r_bstat.returncode == 0 and dialog != ""
                   and os.path.realpath(dialog) == os.path.realpath(real_bundle_console),
                   (r_bplist.returncode, b_prog0, r_bstat.returncode, dialog))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def check_host_guard(cua):
+    """Host-chain and known-host hard refusal via --debug-dump (offline)."""
+    print("== host guard (offline)")
+    work = tempfile.mkdtemp(prefix="cua-host-guard-")
+    try:
+        absent_state = os.path.join(work, "uncreated-state")
+        env = {
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+            "HOME": os.path.join(work, "home"),
+            "CUA_MCP_STATE_DIR": absent_state,
+            "CUA_MCP_POLICY": os.path.join(absent_state, "policy.json"),
+        }
+        os.makedirs(env["HOME"])
+
+        def dump(name, payload):
+            raw = payload if isinstance(payload, bytes) else json.dumps(payload).encode("utf-8")
+            done = subprocess.run([cua, "--debug-dump", name], input=raw,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  env=env, timeout=30)
+            parsed = None
+            if done.returncode == 0:
+                try:
+                    parsed = json.loads(done.stdout.decode("utf-8"))
+                except ValueError:
+                    parsed = None
+            return done.returncode, parsed, done.stderr
+
+        # 1. Exact iTerm chain with nil path on login and unbundled iTermServer; target allowed vs hosting.
+        iterm_procs = [
+            {"pid": 500, "parent": 400, "path": "/bin/zsh"},
+            {"pid": 400, "parent": 300, "path": "/usr/local/bin/claude"},
+            {"pid": 300, "parent": 200, "path": None},
+            {"pid": 200, "parent": 100, "path": "/Users/u/Library/Application Support/iTerm2/iTermServer-1"},
+            {"pid": 100, "parent": 1, "path": "/Applications/iTerm.app/Contents/MacOS/iTerm2"},
+        ]
+        ids = {"/Applications/iTerm.app": "com.googlecode.iterm2"}
+        c_only, j_only, _ = dump("host-decide", {"start": 500, "processes": iterm_procs, "identifiers": ids})
+        c_ok, j_ok, _ = dump("host-decide", {
+            "start": 500, "processes": iterm_procs, "identifiers": ids,
+            "target": {"bundleID": "com.example.app", "displayName": "Example",
+                       "appPath": "/Applications/Example.app"},
+            "app": "Example",
+        })
+        c_host, j_host, _ = dump("host-decide", {
+            "start": 500, "processes": iterm_procs, "identifiers": ids,
+            "target": {"bundleID": "COM.GOOGLECODE.ITERM2", "displayName": "iTerm2",
+                       "appPath": "/Applications/iTerm.app"},
+            "app": "iTerm2",
+        })
+        want_hosts = [{"path": "/Applications/iTerm.app", "bundleID": "com.googlecode.iterm2", "name": "iTerm"}]
+        check("host-decide walks the chain purely from stdin and distinguishes allowed from hosting",
+              c_only == 0 and j_only == {"hosts": want_hosts}
+              and c_ok == 0 and j_ok == {"hosts": want_hosts, "refused": None}
+              and c_host == 0 and j_host == {
+                  "hosts": want_hosts,
+                  "refused": {
+                      "name": "iTerm",
+                      "hosting": True,
+                      "message": ("iTerm2 hosts the agent that is asking, so Computer Use never drives it. "
+                                  "No policy or approval changes that."),
+                  },
+              }
+              and not os.path.exists(absent_state),
+              (j_only, j_ok, j_host))
+
+        # 2. Symlinked bundle path and known table without any chain.
+        real_app = os.path.join(work, "RealIDE.app")
+        link_app = os.path.join(work, "LinkIDE.app")
+        os.makedirs(real_app)
+        os.symlink(real_app, link_app)
+        c_sym, j_sym, _ = dump("host-decide", {
+            "start": 10,
+            "processes": [{"pid": 10, "parent": 1, "path": real_app + "/Contents/MacOS/ide"}],
+            "identifiers": {},
+            "target": {"bundleID": "", "displayName": "LinkIDE", "appPath": link_app + "/"},
+            "app": "LinkIDE",
+        })
+        c_known, j_known, _ = dump("host-decide", {
+            "start": 10,
+            "processes": [{"pid": 10, "parent": 1, "path": "/usr/bin/python3"}],
+            "identifiers": {},
+            "target": {"bundleID": "com.mitchellh.ghostty", "displayName": "Ghostty",
+                       "appPath": "/Applications/Ghostty.app"},
+            "app": "Ghostty",
+        })
+        check("host-decide catches symlinked host paths (empty bundleID) and known agent apps",
+              c_sym == 0 and (j_sym or {}).get("refused") == {
+                  "name": "RealIDE",
+                  "hosting": True,
+                  "message": ("LinkIDE hosts the agent that is asking, so Computer Use never drives it. "
+                              "No policy or approval changes that."),
+              }
+              and c_known == 0 and (j_known or {}).get("refused") == {
+                  "name": "Ghostty",
+                  "hosting": False,
+                  "message": ("Ghostty is an app agents run in, so Computer Use never drives it. "
+                              "No policy or approval changes that."),
+              },
+              (j_sym, j_known))
+
+        # 3. A chain that cannot be followed to its root is unknown, and then nothing is driven.
+        c_gap, j_gap, _ = dump("host-decide", {
+            "start": 500, "processes": iterm_procs[:2], "identifiers": ids,
+            "target": {"bundleID": "com.apple.TextEdit", "displayName": "TextEdit",
+                       "appPath": "/System/Applications/TextEdit.app"},
+            "app": "TextEdit",
+        })
+        deep = [{"pid": 1000 + i, "parent": 999 + i if i else 1,
+                 "path": "/bin/sh" if i else "/Applications/Deep.app/Contents/MacOS/Deep"} for i in range(200)]
+        c_deep, j_deep, _ = dump("host-decide", {"start": 1199, "processes": deep, "identifiers": {}})
+        check("host-decide: a chain with a gap is unknown and refuses every app; a long one is followed to its end",
+              c_gap == 0 and j_gap == {
+                  "hosts": None,
+                  "refused": {"name": None, "hosting": None,
+                              "message": ("Computer Use could not find out which app this call was made from, "
+                                          "so it drives nothing. No policy or approval changes that.")},
+              }
+              and c_deep == 0 and j_deep == {"hosts": [{"path": "/Applications/Deep.app", "bundleID": "", "name": "Deep"}]},
+              (j_gap, j_deep))
+
+        # 4. Malformed inputs exit 2, and authorize dump refuses known apps even in open mode.
+        bad_codes = [dump("host-decide", bad)[0] for bad in (
+            b"", b"not-json", b"[]", {}, {"start": "1", "processes": []},
+            {"start": 1, "processes": "bad"}, {"start": 1, "processes": [], "target": 5},
+        )]
+        c_auth, j_auth, _ = dump("authorize", {
+            "policy": {"mode": "open", "allow": ["com.anthropic.claudefordesktop", "Claude"],
+                       "deny": ["Claude"]},
+            "target": {"bundle_id": "com.anthropic.claudefordesktop", "display_name": "Claude",
+                       "app_path": "/Applications/Claude.app"},
+            "app": "Claude",
+        })
+        check("host-decide exits 2 on malformed input and authorize refuses known apps ahead of policy lists",
+              bad_codes == [2] * len(bad_codes)
+              and c_auth == 0
+              and j_auth == {"denied": ("Claude is an app agents run in, so Computer Use never drives it. "
+                                        "No policy or approval changes that.")}
+              and not os.path.exists(absent_state),
+              (bad_codes, j_auth))
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

@@ -30,6 +30,7 @@ SkyComputerUseService → 从自身 PATH 解析 codex app-server → 命中 `cua
 | 13 | 对 `Config.consoleBundleID` 的拒绝写死在授权里、排在本地 deny 之前，不可配置、不可审批 | agent 点管理界面给自己放行 |
 | 14 | 授权弹窗谁来画都不动规则：`CUAConsole --approve` 只回一个答案；锁文件、超时、默认拒绝、审计、写名单、写 `approvals.json` 全在发问的那个 `cua` 进程里。没给出四种回答之一就回落到 `osascript`，不得当成允许 | 界面的毛病变成放行 |
 | 15 | HTTP 传输（`cua --http`）默认关，默认只绑 IPv4 的 `127.0.0.1`。别的地址只在用户自己给出时才绑（`--bind` / `CUA_HTTP_BIND` / 管理界面；IPv4 字面量，`0.0.0.0` 是全部），从不绑 IPv6，agent 和测试不替用户改。每个请求：`Host` 恰好是「这条连接落在的地址:<端口>」（数字对数字，不认 `localhost` 和任何域名）、没有 `Origin`、带对的令牌，按 `HTTP.inspectHead` 的顺序判，不回 `Access-Control-*`。令牌只在 `<state>/http-token`（0600），不进 plist、参数、环境、日志、审计、任何输出；用户自定的从标准输入进来（`--set-http-token`），16–256 个字符。和 stdio 同一份分发，策略、弹窗、审计都在这个进程里；请求里的东西不进日志，被拒的只记计数 | 网页或别的进程能驱动这台 Mac；令牌泄露 |
+| 16 | agent 的宿主永不驱动：`Hosts.known`（专门跑 agent 的应用和终端）对谁都拒；调用方父进程链经过的每一层应用包对这个调用方拒。链：stdio 和一次性调用是本进程的，常驻进程按每个请求的 `LOCAL_PEERPID` 取调用方的，HTTP 没有链。链走不到 launchd（有进程查不到、成环）算「未知」，未知时所有应用都拒、常驻进程不接这个请求，**不能当成没有宿主**。只比标识和路径，不比名字；服务没给这两样的目标，调用方有宿主时也拒。写死在授权里，排在管理界面之后、本地 deny 之前，不可配置、不可审批、不弹窗；名单只增不减 | agent 点自己宿主里的授权框给自己放行 |
 
 ## 2. 布局
 
@@ -37,7 +38,8 @@ SkyComputerUseService → 从自身 PATH 解析 codex app-server → 命中 `cua
 app/                        Swift 包，三个产物：
   Sources/CUAEngine/        引擎（库）：Config、JSON（含 TOML）、PyJSON（按 CPython 的读法读写 JSON）、Policy（策略 / 审批 /
                             锁 / 审计）、Dialog（授权弹窗、改写策略文件）、Guard（LaunchAgent、PATH 注入、-10005 自愈）、
-                            AppServerShim、NodeRepl、StateText（树的整理、截图）、Service、Tools（工具目录和动作）、
+                            AppServerShim、NodeRepl、StateText（树的整理和按词筛选、截图）、Hints（失败提示）、Hosts（agent 的宿主：
+                            名单和父进程链）、Service、Tools（工具目录和动作）、
                             MCP（分发、stdio）、HTTP / HTTPServer（HTTP 传输：令牌、agent、请求校验、监听）、Daemon（CLI
                             常驻进程）、CommandLine、Browser*（发现 / host 客户端 / 按站点授权 / 工具）、Vendor*（发布源 /
                             下载验签 / 换入 / 命令）、Manage（`--manage`、`--remove-agent`）、SelfTest*；
@@ -162,6 +164,10 @@ APP="$HOME/Applications/CUA Console.app/Contents/MacOS/cua"            # 装好�
 - **比对来自 URL、策略文件、工具参数的文字，用 `PythonText` 按标量比**：`String` 的 `==` / `hasPrefix` 按字素和
   规范等价算（`é` 等于 `e` 加组合符；前缀后面紧跟组合符就不成立），`lowercased()` 对希腊词尾 σ 的结果也和记录不同；
   `JSONSerialization` 还会吃掉每个字符串开头的 U+FEFF，所以 `JSON.parse` 走 `Py.loads`，别换回去。
+- **替用户启动应用的子进程别继承环境**：`open` 把自己的环境整个交给应用，宿主的会话令牌也在里面（实测，FINDINGS
+  「Swift 引擎」）。`focus_app` 走 `Service.opener`，给的是 `Shell.plainEnvironment()`。
+- **连着服务就是让它的事件 tap 留着**：第一次按键后 6 个，4 个拦着目标应用的键盘（FINDINGS「CUA 服务」）。常驻的东西
+  （常驻进程、HTTP、stdio 会话）空闲后都要放手，别为了省那一两秒重连把空闲时间关掉。
 - **HTTP：`Host` 别放开 `localhost`**：服务只绑 IPv4，别的进程绑得上 `[::1]` 的同一个端口，按 `localhost` 连的客户端会把令牌
   发给它（实测，FINDINGS「HTTP 传输」）。
 - **HTTP：客户端发来的东西别进 `http.log`**：它是个文件，不是宿主自己的 stderr。记过一次方法名，拿着令牌的客户端就能往里写
@@ -191,6 +197,14 @@ APP="$HOME/Applications/CUA Console.app/Contents/MacOS/cua"            # 装好�
 - **测试里起引擎，`HOME` 也换成临时的**：审批锁在 `~/Library/Caches/codex-computer-use/approval.lock`，本机所有引擎都认它。
   回放用过真实的 `HOME`：引擎一「询问」就占住真锁，那一刻用户自己的会话被挡，真弹窗开着时回放也红，两个 smoke 并排跑
   互相红。只换状态目录不够。
+- **`Service(…)` 不给 `hosts` 就是按本进程的父进程链判**：替别人干活的（常驻进程、HTTP）必须显式给，常驻进程每个请求
+  换成调用方的、用完清掉。`authorize` 的 `hosts` 没有默认值就是为了这个，别加。
+- **自检不看真实的父进程链**：`SelfTest.run` 一开始把 `Hosts.lookup` 换成「谁都是 launchd 的孩子、不在任何包里」，不然
+  从哪个终端跑，哪个终端就成了宿主，结果因人而异。要链的检查自己给。
+- **测试里别起真的 `cua --call` 当客户端**：常驻进程一拒绝（忙、设置不同、认不出调用方），它就自己干，去连真实服务、
+  重写真实的启动代理。要「另一个进程」就用只会说 socket 的（自检里是 `/usr/bin/nc -U`）。
+- **进程链别设步数上限、别在查不到时返回已找到的**：第一版 64 步封顶，套 65 层 `sh -c` 宿主就看不见了（审查发现，
+  真实服务上 70 层复测过）；调用方发完请求就退出，链是空的，请求照跑。
 - **按命令行找进程用 `Guard.processPattern`**：`pgrep -f <原文>` 会找到另一个正问同一句话的 `pgrep`。两份状态报告同时跑，各自
   看见「Codex 在运行」（于是拒绝自愈）和一个并不存在的服务进程（于是去杀它）。
 
@@ -208,13 +222,18 @@ APP="$HOME/Applications/CUA Console.app/Contents/MacOS/cua"            # 装好�
 - **加工具**：`Tools.swift` 的 `Catalogue.tools` 加 schema，`Service.handlers` 加实现；动作类用 `actionTool()` 注册
   （自带 `observe`），一次调用要发多个动作的照 `type_text` 用 `perform()` + `acted()`。`cua --selftest` 加对着假服务的
   一例；同步 `tests/smoke.py` 的 `EXPECTED_TOOLS`（要求完全一致）和 SKILL.md 的工具表；工具目录在回放里，`--bless`。
+- **加失败提示**：`Hints.table` 加一行，自检里一例。只收出路实测过的；关键词取服务原话里只指这一种失败的一段，
+  别拿错误码当关键词（`-10005` 下面有越界点击、过期编号、超时好几种）；`Next:` 只能是只读工具。策略拒绝
+  （`EngineError.denied`）不带提示。
+- **加宿主名单**：`Hosts.known` 加一行（bundle id 照应用的 `Info.plist` 写），自检里那张对照表同步。只收专门跑 agent
+  的应用和终端；编辑器、浏览器不收，它们靠父进程链。怎么判用 `--debug-dump host-decide`（进程表从标准输入给，不看真进程）。
 - **加替身的方法**：在 `AppServerShim.handlers` 注册，响应形状镜像真实的 `codex app-server`（用 §4 的探针对着真实的 CLI 取）。
 - **换协议版本**：改 `Config.apiVersion`，重跑冒烟。
 - **改回放里有的行为**（策略字段、授权顺序和拒绝的措辞、LaunchAgent、替身的方法、树的整理、`bridge.js`、工具的 schema 和
   动作、弹窗的文案和协议、策略文件的改写、常驻进程的协议、MCP 的应答、运行时的挑选和验签）：改完 `--offline` 会红，
   确认红的正是要改的那几项，再 `--bless`。
 - **加环境变量**：会改变一次调用结果的，名字用 `Daemon.settingsPrefixes` 里的前缀，否则常驻进程会拿着旧设置替新调用
-  干活；只影响常驻进程或监听自己的（`CUA_DAEMON_IDLE`、`CUA_HTTP_*`）加进 `Daemon.settingsExcluded`。
+  干活；只影响常驻进程或监听自己的（`CUA_DAEMON_IDLE`、`CUA_HTTP_*`、`CUA_STDIO_IDLE`）加进 `Daemon.settingsExcluded`。
 - **加策略字段**：`Policy` 加带默认值的属性、`Policy.from()` 加校验；要在管理界面里可编辑，`PolicyDraft` 的
   `init(policy:)` 和 `merged(into:)` 两处都要加，再加到页面上。
 - **加 `--manage` 操作**：`Manage.operations` 和 `Manage.handlers` 各加一项；写操作必须先校验、原子写入、记审计。
