@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Engine
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      # /usr/bin/python3 is the oldest Python the engine has to run on (3.9).
+      - name: Syntax under the system Python
+        run: |
+          /usr/bin/python3 --version
+          /usr/bin/python3 - skill/codex-computer-use/bin/cua.py \
+              skill/codex-computer-use/engine/server.py \
+              skill/codex-computer-use/engine/lib/*.py tests/smoke.py <<'PY'
+          import ast, sys
+          for path in sys.argv[1:]:
+              ast.parse(open(path, encoding="utf-8").read(), path)
+          print("%d files parse" % len(sys.argv[1:]))
+          PY
+
+      # Everything that needs neither OpenAI's runtime nor the service.
+      - name: Offline checks
+        run: /usr/bin/python3 tests/smoke.py --offline
+
+  app:
+    name: CUA Console
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the app
+        run: tools/build-app.sh
+
+      # The Swift engine that is replacing the Python one in stages, held against it:
+      # its own checks, then file by file and answer by answer.
+      - name: The Swift engine agrees with the Python one
+        run: |
+          cua="$(swift build --package-path app -c release --show-bin-path)/cua"
+          "$cua" --selftest
+          /usr/bin/python3 tests/smoke.py --offline --native "$cua"
+
+      # Save, be refused, revoke: the app against its bundled engine, in a scratch folder.
+      - name: Round trip through the bundled engine
+        run: |
+          CUA_MCP_STATE_DIR="$(mktemp -d)" \
+            "app/build/CUA Console.app/Contents/MacOS/CUAConsole" --selftest
+
+      - name: The bundle is still as it was signed
+        run: codesign --verify --deep --strict "app/build/CUA Console.app"
+
+      - name: Pack
+        run: ditto -c -k --sequesterRsrc --keepParent "app/build/CUA Console.app" CUA-Console.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CUA-Console
+          path: CUA-Console.zip
+          retention-days: 14

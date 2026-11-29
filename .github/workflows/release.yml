@@ -1,0 +1,58 @@
+name: Release
+
+# Pushing a tag like v1.0.0 builds the app and attaches it to a release of that name.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The tag names the engine's version
+        run: |
+          version="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' skill/codex-computer-use/engine/lib/config.py)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME, but config.VERSION is $version" >&2
+            exit 1
+          fi
+
+      - name: Offline checks
+        run: /usr/bin/python3 tests/smoke.py --offline
+
+      # Refuses to bundle if the skill folder holds a binary: no OpenAI component ships.
+      - name: Build the app
+        run: tools/build-app.sh
+
+      - name: Round trip through the bundled engine
+        run: |
+          CUA_MCP_STATE_DIR="$(mktemp -d)" \
+            "app/build/CUA Console.app/Contents/MacOS/CUAConsole" --selftest
+
+      - name: Pack
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent "app/build/CUA Console.app" \
+            "CUA-Console-$GITHUB_REF_NAME.zip"
+          shasum -a 256 "CUA-Console-$GITHUB_REF_NAME.zip" > "CUA-Console-$GITHUB_REF_NAME.zip.sha256"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          解压后把 `CUA Console.app` 拖进「应用程序」。这个包只做了临时签名、没有公证，第一次打开前在终端运行一次：
+
+          ```bash
+          xattr -dr com.apple.quarantine "/Applications/CUA Console.app"
+          ```
+
+          包里不含 OpenAI 的运行时：打开 app 后在「运行时」页下载，或从本机的 Codex 复制。
+          NOTES
+          gh release create "$GITHUB_REF_NAME" \
+            "CUA-Console-$GITHUB_REF_NAME.zip" "CUA-Console-$GITHUB_REF_NAME.zip.sha256" \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes

@@ -21,9 +21,8 @@ Computer Use is slow, token-hungry and can make irreversible mistakes. Use it wh
 
 ## 2. Health check, always
 
-Everything ships as one executable, `<skill>/bin/cua.py` (stdlib Python 3), where `<skill>` is
-this skill's directory. The same file also serves as `codex` for the service — never invoke
-that mode by hand.
+The entry point is `<skill>/bin/cua.py` (stdlib Python 3, no build step), where `<skill>` is this
+skill's directory. Never invoke its `app-server` mode by hand: that is what the service talks to.
 
 ```bash
 CUA="<skill>/bin/cua.py"          # absolute path
@@ -31,7 +30,7 @@ CUA="<skill>/bin/cua.py"          # absolute path
 ```
 
 Healthy means `"socketConnectable": true`, `"bridge": "running"` and
-`"appServerReachable": true`. Otherwise go to §9 — do not start improvising clicks.
+`"appServerReachable": true`. Otherwise go to §10 — do not start improvising clicks.
 
 ## 3. Tools
 
@@ -166,6 +165,7 @@ service, so they can be down while everything else works.
 - **Access is per site** (§5). Reading needs the site on the read or write list; `browser_click`,
   `browser_navigate` and `browser_claim_tab` need the write list (navigating: both the current
   site and the destination). If the tab you need is `hidden`, tell the user which site you need.
+  A navigation that ends on a site you may not read returns only that site (`host`), no URL or title.
 - Tab ids come from `browser_tabs` and change as tabs close; on "no open browser tab has id",
   list again.
 - `browser_navigate` / `browser_click` claim the tab only for the call. `browser_claim_tab` holds
@@ -175,21 +175,35 @@ service, so they can be down while everything else works.
 ## 5. Policy
 
 Every app is checked twice: the **service policy** (`forbidden` / `denied` is final), then the
-**local policy** `~/.config/codex-computer-use/policy.json` (template `reference/policy.example.json`):
+**local policy** `~/.codex-computer-use/policy.json` (template `reference/policy.example.json`):
 
 - `mode`: `allowlist` (**default — nothing allowed until listed**) | `ask` | `open`.
-  In `ask`, a system dialog asks the user (Deny / Allow for 30 minutes / Always allow) and your call
-  waits for the answer. **While it is open every action is refused** — wait for the user, and
-  never try to answer, click or dismiss the dialog yourself.
+  In `ask`, a dialog on the screen asks the user (Deny / Allow for 30 minutes / Always allow) and
+  your call waits for the answer. It is a CUA Console window when that app is installed, a system
+  dialog otherwise. **While it is open every action is refused** — wait for the user, and never
+  try to answer, click or dismiss the dialog yourself, with these tools or any other. "Always
+  allow" puts the app or site on the allow lists in that file; "Allow for N" runs out.
 - `allow` / `deny` take bundle ids or app names; `deny` wins. `screen_deny` apps return no screenshot.
 - `browser.read` / `browser.write` / `browser.deny` list sites; `write` implies `read`, `github.com`
   covers its subdomains, `*` covers every site. `"browser"` in the top-level `deny` turns the
   browser tools off.
+- `browser.deny` also binds a browser you drive as an app: while its front tab (frames included)
+  shows a denied site, `get_app_state` returns a refusal instead of the window, and in an MCP
+  session actions on that browser are refused until a later look finds another page. Report it;
+  do not look for another way to read the page.
 
 **If an app or site is refused, stop and tell the user which one.** The message names the file to
 edit. Do not work around it, and do not edit `policy.json` unless the user explicitly asks.
 
-System permissions (Accessibility, Screen Recording) belong to `com.openai.sky.CUAService`.
+The user manages all of this in **CUA Console**, an app of their own. Computer Use refuses to
+drive it under every policy (`never drives it`) — don't look for a way around that. Likewise
+`"$CUA" --manage …` is that app's interface: never call it to change the policy or the approvals.
+A policy edit applies to your next call; no restart is needed. When the user points you at the
+copy of this skill inside the app (`CUA Console.app/Contents/Resources/skill/codex-computer-use`),
+that is the same skill: use its `bin/cua.py`.
+
+System permissions (Accessibility, Screen Recording) belong to `com.openai.sky.CUAService`,
+listed as "ChatGPT Computer Use".
 Without them calls fail with `permissions are not granted (-10009)` — ask the user to grant both
 in System Settings → Privacy & Security.
 
@@ -230,12 +244,14 @@ No confirmation needed for dismissing cookie/ToS banners, downloading, scrolling
 |---|---|
 | Connection errors on every tool | `computer_use_status`; the guard starts the service on demand |
 | `node_repl exited before answering` | `get_app_state` first — the action may have happened; redo only if it did not |
-| `-10005 codex app-server exited`, shim `method not found` | `"$CUA" --preflight`; `CUA_APPSERVER=codex` falls back to the real CLI |
+| `-10005 codex app-server exited`, shim `method not found` | `"$CUA" --preflight` |
 | `permissions are not granted (-10009)` | Ask the user to grant Accessibility + Screen Recording (§5) |
 | `is not allowed`, `deny list`, `needs approval`, `not approved`, `blocked`, `-10006`, `-10015` | Policy refusal: report it; don't bypass it or edit the policy |
 | `-10007 runningApplicationNotFound`, `could not resolve app` | Use the bundle id from `list_apps` |
 | `noActiveSession`, "must call get_app_state" | Call `get_app_state` first |
 | `An approval dialog is waiting for the user` | The user has not answered yet: wait and tell them; don't retry in a loop |
+| `Nothing runs until the policy file is fixed` | The policy file was edited into something unreadable: tell the user; don't repair it yourself |
+| `never drives it` | That is CUA Console, where the user sets your permissions: it is off limits |
 | `did not approve`, `Nobody answered the approval dialog` | The user said no (or was away): stop and report |
 | `frontmostApplicationChanged` | `focus_app`, then act |
 | `"verified": false` | The value does not contain what you sent — read the returned state before retrying |
@@ -248,9 +264,27 @@ No confirmation needed for dismissing cookie/ToS banners, downloading, scrolling
 | `browser_tabs` shows `hidden` > 0 | Those sites are not on the read list — tell the user |
 | `already part of browser session` | A tab left claimed by a crashed run: ask the user to reload the extension |
 
-## 9. When the health check fails
+## 9. What users ask
 
-1. `"$CUA" --preflight` — resolves every component, starts the service, says what is missing.
+- **"Allow for 30 minutes" or "Always allow"?** The first runs out (`approvals.temporary_minutes`)
+  and can be revoked early on CUA Console's Apps and Sites pages; the second writes the app or
+  site onto the allow list, and is taken back by removing it there.
+- **What is logged?** Every call, in `~/.codex-computer-use/audit.jsonl`: typed and pasted text
+  by length only, pages by host only. Past 1 MB the log moves to `audit.jsonl.1`; nothing older
+  is kept. Screenshots reach you directly over MCP and are not stored; the CLI keeps its newest 50.
+- **Why is a `cua.py` process still running?** That is the CLI's daemon (§3). It loosens nothing:
+  every call rereads the policy and asks as usual. `CUA_DAEMON_IDLE=0` turns it off for good.
+- **Why is there sometimes a second pointer on screen?** The service draws it, for clicks, scrolls
+  and drags only — not for typing or keys. It sits on the window you are working in, so a window
+  covered by another hides it, and a one-off CLI call shows it for a blink.
+- **What is the small floating window showing an app?** CUA Console's picture in picture, if the
+  user turned it on: a live view of the window you are working in while it is in the background.
+  It is theirs; it appears and leaves on its own.
+
+## 10. When the health check fails
+
+1. `"$CUA" --preflight` — checks every component and the connection end to end, and says what
+   is missing.
 2. **No runtime** means installing OpenAI binaries on this Mac, so **ask the user first**, then:
    `"$CUA" --install-vendor` if Codex is installed, otherwise `"$CUA" --fetch-vendor`
    (about 620 MB from OpenAI's feed). Both verify signatures and OpenAI's team id.

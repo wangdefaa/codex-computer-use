@@ -1,7 +1,10 @@
 # AGENTS.md — 维护者与 AI agent 须知
 
-面向**改动本项目**的人或 agent。原理看 [ARCHITECTURE.md](ARCHITECTURE.md)，使用看 [README.md](README.md)，
-技能看 [SKILL.md](skill/codex-computer-use/SKILL.md)。本项目不重写引擎，只找对接缝：
+面向**改动本项目**的人或 agent。使用看 [README.md](README.md)，原理看 [ARCHITECTURE.md](ARCHITECTURE.md)。
+实测到的事实都在 [FINDINGS.md](FINDINGS.md)：服务的协议和行为、后台操作、浏览器扩展 host、授权、常驻进程、管理界面、
+状态目录、运行时分发。**动哪一块之前先读对应小节**，别重新推导，也别凭印象改。
+
+本项目不重写引擎，只找对接缝：
 
 ```
 宿主 → server.py（工具/策略/守卫）→ node_repl（签名跳板）→ unix socket → SkyComputerUseService
@@ -12,39 +15,53 @@ SkyComputerUseService → 从自身 PATH 解析 codex app-server → 命中本�
 
 | #  | 不变量 | 违反后果 |
 | -- | --- | --- |
-| 1  | `config.API_VERSION == "CodexComputerUseIPC-5"` 是协议版本唯一真相源（`lib/repl.py` 用它填充 `lib/bridge.js` 的 `__API_VERSION__`） | `-10013 incompatibleClientVersion`，所有请求失败 |
-| 2  | **必须**经 `node_repl` 连 socket；不要自签名、注入 entitlement 或改校验 | 裸进程被 `LOCAL_PEERTOKEN` + `SkyIPCRequirement` 拒掉 |
-| 3  | 服务**必须**由 launchd（LaunchAgent）启动，不能作为普通子进程 | TCC 把权限归因到宿主 → `permissions are not granted` |
-| 4  | shim 默认 `CUA_SHIM_AUTH=unauthenticated`，**不读** `~/.codex/auth.json` | 未经授权接触用户凭据 |
-| 5  | 日志、踪迹、异常**不得**写入 token / 参数 / 结果 | 凭据泄露（已发生过，见 §6） |
-| 6  | `lib/*.py`、`lib/bridge.js`、`server.py` 中**不得出现 `'''`**，文件不得以反斜杠结尾 | 打包器用 `r'''…'''` 内嵌源码，构建报错 |
-| 7  | `skill/codex-computer-use/bin/cua.py` 是**生成物**，不要手改；也只有这**一个**可运行产物，别再加第二套启动器 | 下次打包被覆盖；两种形态漂移 |
-| 8  | 不得修改、裁剪、重打包或重签名任何 OpenAI 组件（含 `Codex Computer Use.app` 内任何文件） | `CodeResources` 失效，Designated Requirement 破坏 |
-| 9  | 不得绕过服务端的 `forbidden` / `denied` 判定 | 安全策略失效 |
-| 10 | `vendor/macos/` 是 OpenAI 专有二进制（已 gitignore）：不得提交、打包进发行版或随仓库发布；`--fetch-vendor` 取回的同样受此约束 | 构成再分发 |
-| 11 | 产物内嵌**可读源码**而非压缩 / 混淆载荷，`--unpack` 必须逐字节还原 `lib/` 与 `server.py` | 失去可审计性 |
+| 1  | 协议版本只写在 `config.API_VERSION`（`CodexComputerUseIPC-5`），`repl.py` 用它填 `bridge.js`。Swift 引擎里是 `Config.apiVersion`，冒烟对照两者相等 | `-10013`，所有请求失败 |
+| 2  | **必须**经 `node_repl` 连 socket；不自签名、不注入 entitlement、不改校验 | 裸进程被 `SkyIPCRequirement` 拒掉 |
+| 3  | 服务**必须**由 launchd（LaunchAgent）启动，不能当普通子进程 | TCC 把权限记到宿主头上，`-10009` |
+| 4  | 替身（`appserver_shim.py`）**不读** `~/.codex/auth.json`：`getAuthStatus` 回空 token，`account/read` 回没有账号。转交凭据的模式删了，别加回来 | 未经授权接触用户凭据 |
+| 5  | 日志、踪迹、异常**不得**写入 token / 参数 / 结果 | 凭据泄露（发生过，见 §4） |
+| 6  | 技能目录原样进签了名的 app 包，运行时**不得往里写东西**：三个入口都设 `sys.dont_write_bytecode`，目录里不留 `__pycache__` 和构建产物 | app 包签名失效 |
+| 7  | 人和宿主用的引擎只有一份（`skill/codex-computer-use/engine/`），`bin/cua.py` 是固定入口，不加打包步骤。Swift 引擎（`app/Sources/CUAEngine`，命令 `cua`）在分阶段替它：替完之前 `cua` 命令不登记、不进 app 包、不写进 SKILL.md（库 `CUAEngine` 已编进 `CUAConsole`），两边都有的行为改一边就改另一边，`smoke.py --native` 守着 | 两份漂移；已登记的路径失效 |
+| 8  | 不得修改、裁剪、重打包或重签名任何 OpenAI 组件 | 签名和 Designated Requirement 破坏 |
+| 9  | 不得绕过服务端的 `forbidden` / `denied` | 安全策略失效 |
+| 10 | 运行时（`~/.codex-computer-use/vendor/macos` 和 `macos.previous`）是 OpenAI 的专有二进制：不提交、不随仓库或 Release 发布、不进 `CUA Console.app`（`build-app.sh` 见到 Mach-O 就中止） | 构成再分发 |
+| 11 | 下载的运行时**必须**过 Ed25519 验签：没有跳过的参数，发布源条目不带签名就拒绝 | 装上被篡改的二进制 |
+| 12 | CUA Console（`app/`）是界面不是引擎：不连服务、不讲 MCP，不自己写策略、审批或运行时——策略、审批、状态和发布源列表在进程内走 `CUAEngine` 的 `Manage.run`（与 `cua --manage` 同路径），运行时替换走 `CUAEngine` 的 `Vendor.fetch` / `install` / `restore`；状态页三个服务按钮和「说明」页命令仍用内置的 `cua.py`。「说明」页只显示接入命令，不替用户登记。显示偏好存 `UserDefaults`，不进策略文件。画中画只读审计日志和屏幕：不向服务或引擎要事件，画面不落盘 | 两套校验漂移 |
+| 13 | 对 `config.CONSOLE_BUNDLE_ID` 的拒绝写死在 `policy.authorize()` 里、排在本地 deny 之前，不可配置、不可审批 | agent 点管理界面给自己放行 |
+| 14 | 授权弹窗谁来画都不动规则：`CUAConsole --approve` 只回一个答案；锁文件、超时、默认拒绝、审计、写名单、写 `approvals.json` 全在发问的引擎进程里（cua.py，或 Swift 的 `cua`）。没给出四种回答之一就回落到 `osascript`，不得当成允许 | 界面的毛病变成放行 |
 
 ## 2. 布局
 
 ```
-server.py              MCP server + CLI 入口：工具、校验、动作映射、截图回传、信号退出
-lib/config.py          vendor 查找、极简 TOML、策略/状态文件
-lib/guard.py           服务守卫：LaunchAgent、PATH 注入、-10005 自愈、vendor 安装、缺失提示
-lib/repl.py            node_repl 客户端：启动、bridge 注入、env 净化与回退
-lib/bridge.js          注入 JS 内核的 socket 桥（4B 帧 / JSON-RPC / 重连）
-lib/browser.py         Chrome 扩展 host 直连客户端：标签页、正文、导航、点击、claim
-lib/policy.py          授权层：服务端策略 → 本地 allow/deny/ask；浏览器按站点 read/write/deny
-lib/dialog.py          ask 模式的系统审批弹窗（osascript）与"弹窗中"锁文件
-lib/mcp_stdio.py       最小 MCP stdio 传输（含服务端发起的 elicitation）
-lib/daemon.py          CLI 常驻进程：socket 与对端 uid 校验、设置 / 构建摘要、一次一个请求、空闲退出
-lib/appserver_shim.py  codex app-server 的最小替身
-lib/vendor_fetch.py    运行时的下载、提取、拷贝与校验（Ed25519 + codesign + Team ID）
-tools/build-single-file.py  打包器：server.py + lib/ → 唯一产物
-tools/fetch-vendor.py       vendor_fetch 的薄 CLI（默认写 <仓库>/vendor/macos）
-tests/smoke.py         端到端冒烟测试（MCP、一次性 CLI、经常驻进程的 CLI）
-skill/codex-computer-use/   技能包：bin/cua.py（产物）、SKILL.md、reference/
-vendor/                提取出的运行时（macos/ 被 gitignore）与其说明
-ARCHITECTURE.md / TOOLS.md  原理与流程 / 面向使用者的工具说明
+skill/codex-computer-use/   技能包，也是整个引擎：原样可运行，原样进 app 包，没有构建步骤
+  bin/cua.py                入口（二十来行）：把 engine/ 加进 sys.path；`app-server` 交给替身，其余交给 server.main()
+  engine/server.py          MCP server + CLI：工具、校验、动作映射、截图回传、信号退出
+  engine/lib/config.py      运行时位置、极简 TOML、策略/状态文件
+  engine/lib/guard.py       服务守卫：LaunchAgent、PATH 注入、-10005 自愈、运行时安装、缺失提示
+  engine/lib/repl.py        node_repl 客户端：启动、bridge 注入、env 净化与回退
+  engine/lib/bridge.js      注入 JS 内核的 socket 桥（4B 帧 / JSON-RPC / 重连）
+  engine/lib/browser.py     Chrome 扩展 host 直连客户端：标签页、正文、导航、点击、claim
+  engine/lib/policy.py      授权层：服务端策略 → 本地 allow/deny/ask；浏览器按站点 read/write/deny
+  engine/lib/dialog.py      ask 模式的审批弹窗（交给 CUA Console 画，回落到 osascript）与"弹窗中"锁文件
+  engine/lib/mcp_stdio.py   最小 MCP stdio 传输
+  engine/lib/daemon.py      CLI 常驻进程：socket 与对端 uid 校验、设置 / 构建摘要、一次一个请求、空闲退出
+  engine/lib/appserver_shim.py  codex app-server 的最小替身
+  engine/lib/vendor_fetch.py    运行时的下载、提取、拷贝与校验（Ed25519 + codesign + Team ID）
+  SKILL.md、reference/      给 agent 的说明
+tools/build-app.sh          构建管理界面：app/ + 技能目录 → app/build/CUA Console.app（临时签名）
+app/Sources/CUAEngine/      Swift 引擎（库），按 engine/ 的模块分文件：Config、JSON（含 TOML）、Policy（策略 / 审批 / 锁 / 审计）、
+                            Dialog（授权弹窗、改写策略文件）、Guard、AppServerShim、NodeRepl、StateText（树的整理、截图）、
+                            Service、Tools（工具目录和动作）、MCP（stdio）、Daemon（常驻进程）、CommandLine、
+                            Browser*（发现 / host 客户端 / 按站点授权 / 工具）、Vendor*（发布源 / 下载验签 / 换入 / 命令）、
+                            Manage（`--manage` 和 `--remove-agent`）、PyJSON（按 CPython 的读法读写 JSON）、SelfTest*；
+                            bridge.js、browser-host.js 是 engine/lib 里那两段 JS 的拷贝，编进二进制
+app/Sources/cua/            命令 `cua`：一行 main；第一个参数是 `app-server` 时就是替身
+app/                        CUA Console（SwiftUI，Swift 包）：链接 CUAEngine 进程内做管理操作和运行时替换，Engine 另调内置的
+                            cua.py 跑状态页命令，Store 管状态，ApprovalPrompt 是授权弹窗，PictureInPicture 是画中画，其余是页面
+tests/smoke.py              冒烟测试：离线部分（--offline），加上端到端的 MCP、一次性 CLI、经常驻进程的 CLI；--native 再拿 Swift 引擎对照
+.github/workflows/          ci.yml（推送 / PR：语法、离线检查、构建 app、自检）、release.yml（v* 标签：打包发 Release）
+ARCHITECTURE.md             原理与流程
+FINDINGS.md                 实测记录：动手前查，测到新的往里记
 LICENSE / SECURITY.md       MIT 许可 / 漏洞报告
 ```
 
@@ -52,203 +69,56 @@ LICENSE / SECURITY.md       MIT 许可 / 漏洞报告
 
 ```bash
 CUA="$PWD/skill/codex-computer-use/bin/cua.py"
-python3 tools/build-single-file.py                                    # 改源码后重建产物
-python3 tests/smoke.py --state com.apple.TextEdit --screenshots image # 单文件（交付形态）
-python3 tests/smoke.py --type com.apple.TextEdit                      # 加测 type_text 矩阵（会往焦点元素里打字）
-python3 tests/smoke.py --browser                                      # 加测浏览器（需扩展已连接）
+python3 tests/smoke.py --offline                                      # 不需要服务和运行时的那部分（CI 跑的就是它）
+python3 tests/smoke.py --state com.apple.TextEdit --screenshots image # 端到端
+python3 tests/smoke.py --type com.apple.TextEdit                      # 加测 type_text（会往焦点元素里打字）
+python3 tests/smoke.py --browser                                      # 加测浏览器（只读：状态和标签页；读写页面的实测见 FINDINGS）
+python3 tests/smoke.py --console                                      # 加测管理界面（swift build + 自检）
+tools/build-app.sh                                                    # 构建 CUA Console.app；--install 装到 ~/Applications
 "$CUA" --preflight && "$CUA" --status && "$CUA" --vendor              # 诊断三连
-"$CUA" --unpack /tmp/up && diff -r lib /tmp/up/lib && diff -q server.py /tmp/up/server.py  # 须逐字节一致
+
+swift build --package-path app -c release --product cua               # Swift 引擎
+NAT="$(swift build --package-path app -c release --show-bin-path)/cua"
+"$NAT" --selftest                                                     # 它自己的逻辑，不碰服务
+python3 tests/smoke.py --offline --native "$NAT"                      # 和 Python 引擎逐项对照
+python3 tests/smoke.py --state com.apple.TextEdit --native "$NAT"     # 再加经真实服务的对照
 ```
 
-- **必须在非沙箱 shell 里跑**：会写 `~/Library/LaunchAgents/`、`~/.config/` 并启动服务；沙箱里的
-  `Operation not permitted` 是环境问题不是代码问题。
-- 源码形态回归：用 `CUA_MCP_LAUNCHER` 指向一个 `exec python3 server.py "$@"` 的包装脚本再跑 smoke。
-- smoke 断言"shim 踪迹必须增长"；功能正常但此项失败，先查是否被切成了 `CUA_APPSERVER=codex`。这一项只在一次性路径
-  （`CUA_DAEMON_IDLE=0`）上断言：经常驻进程的调用不重启服务，踪迹不会长。
-- smoke 自己做的回归：产物 `--unpack` 后与源码逐字节一致（产物没重建会在这里报）、树渲染的离线样例、连续 CLI 调用
-  每次 <2 秒（一次性约 1.6 秒，常驻后约 0.1 秒、断言 <0.5 秒）、常驻进程逐次重读策略且拒绝 claim、带 `--state` 时
-  截图一次一张且只留 `screenshots_keep` 张。跑完会 `--stop-daemon`。
-- `--type` 要目标 app 开着一个可丢弃的文稿并且焦点在正文里。期望的输入方式跟着当前输入源走：ABC 下跑一遍，再**手动**
-  切到拼音跑一遍（程序切换复现不出真实会话，见 §4）。
-- smoke 用 `CUA_MCP_STATE_DIR` 把 LaunchAgent 指向 `<仓库>/.state/bin`；跑完用默认状态目录重跑 `"$CUA" --install-agent` 恢复。
-- 换运行时版本：`tools/fetch-vendor.py --latest` → 跑冒烟 → 通过后把版本号加进 `lib/vendor_fetch.py` 的 `VERIFIED_VERSIONS`。
+- **在非沙箱 shell 里跑**：会写 `~/Library/LaunchAgents/`、状态目录并启动服务；沙箱里的 `Operation not permitted` 是环境
+  问题，不是代码问题。
+- **没有构建步骤**：`bin/cua.py` 直接跑 `engine/` 里的源码。要测另一份拷贝（比如 app 包里那份），用 `CUA_MCP_LAUNCHER`
+  指过去再跑 smoke。
+- **跑端到端之前先 `"$CUA" --stop-daemon`**：默认状态目录的常驻进程还连着服务时，服务不会按 smoke 的状态目录重启，
+  「shim 踪迹必须增长」这一项就失败（实测 `128 -> 128`，其余全过）。
+- **跑完恢复 LaunchAgent**：smoke 把它指向 `<仓库>/.state/bin`。最后用默认状态目录跑一次
+  `env -u CUA_MCP_STATE_DIR -u CUA_MCP_POLICY "$CUA" --install-agent`。
+- `--type` 要目标 app 开着一个可丢弃的文稿、焦点在正文里。ABC 下跑一遍，再**手动**切到拼音跑一遍：程序切换输入源
+  复现不出真实会话（FINDINGS「CUA 服务」）。
+- 管理界面的无界面入口，都用 `CUA_MCP_STATE_DIR` 指到一个**临时**目录再跑：`CUAConsole --selftest`（保存 / 被拒 / 撤销 /
+  并入名单，会写文件）、`--snapshot DIR [--light|--dark]`（每个页面和授权弹窗画成 PNG）、`--motion DIR`（侧边栏
+  收起展开的抓帧）、`--icon DIR`（app 图标的 iconset）。
+- 画中画的采集离屏验不了：`open -n -W -a "$PWD/app/build/CUA Console.app" --args --pip-probe DIR [BUNDLE-ID]` 报权限、
+  帧数和小药丸数（FINDINGS「管理界面」）。每次构建后屏幕录制权限都要重新给，除非用 `CUA_SIGN_IDENTITY` 签——所以**先测再改**：
+  有权限的那份构建还在时把要测的测完，并且别顺手 `--install`，那会把用户授过权的那份换掉。
+- 授权弹窗的回归不弹真窗口：smoke 用一个假的 console 可执行文件测四种回答、乱答、崩溃、超时、锁、回落；
+  Swift 引擎同样的回归在 `cua --selftest` 里（假 console 脚本，系统弹窗换成一个闭包）。
+- 换运行时版本：`"$CUA" --fetch-vendor latest --force` → 冒烟 → 通过后把版本号加进 `vendor_fetch.VERIFIED_VERSIONS`
+  （不行就 `--restore-vendor`）。
+- **Swift 引擎做到哪了**：Python 引擎有的它都有——21 个工具、MCP stdio、`--call` 和常驻进程、`--manage`、运行时的
+  下载 / 安装 / 恢复、`--install-agent` / `--remove-agent`、授权弹窗、`app-server`。`cua` 命令还没登记、没进 app 包
+  （不变量 7）；库已编进 CUA Console。
+- **`Guard.standIn`**：只有 `cua`（`CommandLineTool.run`）设它。没设的进程（CUA Console）不写 `<state>/bin/codex`、
+  不装 LaunchAgent、不起服务，这些函数直接拒绝；别在别处设它。
+- **两个引擎的常驻进程共用 socket 和协议**，互相当成别的构建：谁后 `--call`，谁把对方的请走再起自己的。
+- **别用默认状态目录跑 `cua`**：谁跑过，`<state>/bin/codex` 就指向谁的替身。指到 `.build` 里的二进制，清一次构建服务就
+  找不到 `codex`（`-10005`；Python 引擎下次起服务会改回来）。测试一律 `CUA_MCP_STATE_DIR` 加 `CUA_MCP_POLICY` 指临时目录，
+  跑完同样要恢复 LaunchAgent。
+- **CI**：`ci.yml`（推送 / PR）在 `macos-15` 上用 `/usr/bin/python3`（3.9，引擎支持的最低版本）做语法检查、跑
+  `--offline`、构建 app、拿 Swift 引擎和 Python 引擎对照（`cua --selftest`、`--offline --native`）、跑自检、验签名；`release.yml` 在推 `v*` 标签时核对标签等于 `config.VERSION`，再把 app 的 zip
+  发到 Release。两个文件**还没在 GitHub 上跑过**，只在本机用空的 `HOME` 和 3.9.6 演练过。服务、运行时、TCC 在 CI 上
+  都没有，端到端只能在本机跑。
 
-## 4. 已实测的事实（不必重新推导）
-
-### CUA 服务
-
-- **socket**：`~/Library/Group Containers/2DC432GLL2.com.openai.sky.CUAService/IPC/computeruse.sock`
-  （`SKY_CUA_SERVICE_NATIVE_PIPE_PATH` 可覆盖），4 字节小端长度前缀 + JSON-RPC 2.0。
-- **对端校验**：`LOCAL_PEERTOKEN` 取审计令牌，再按 `SkyIPCRequirement` 校验签名。`node_repl`（team
-  `2DC432GLL2`，带 `application-groups`）满足；未签名进程连上即被断开。拷贝的二进制与原件等价。
-- **接缝**：服务 spawn `<codex> app-server --listen stdio://`，`codex` 从**服务自己的 PATH** 解析
-  （`CodexCLIExecutableLocator`）。app-server 方法面封闭，只有 5 个：`initialize`、`getAuthStatus`、`account/read`、
-  `configRequirements/read`、`config/read`（外加 `initialized` 通知）；服务每个阶段新起一个进程。
-- Codex 主程序**不需要运行**；遗留的 `SkyComputerUseClient mcp` **无法**被外部复用（`bootstrapTimedOut`）。
-- **生命周期跟连接走**：最后一个 node_repl 断开，服务立刻 `exit(0)`、socket 消失。MCP 常驻时一直在
-  （一次调用 0.01–0.3 秒）；一次性的 CLI 调用每次都重新拉起（kickstart 约 0.02 秒，socket 约 0.2 秒就绪，`list_apps`
-  整次约 0.6 秒）。CLI 默认把请求交给常驻进程（见"CLI 常驻进程"），它替 CLI 留着这条连接，之后每次约 0.1 秒。
-- **launchd 节流**：两次启动的最小间隔是 `ThrottleInterval`，默认 10 秒，plist 里写 `guard.SERVICE_THROTTLE_S = 1`。
-  1 是下限（写 0，`launchctl print` 仍是 `minimum runtime = 1`），且按整秒算：距上次启动不足 1 秒再 kickstart 会阻塞
-  整 1 秒，所以紧挨着的连续 CLI 调用约 1.6 秒，隔开 1 秒以上的约 0.6 秒。节流记录只在
-  `/private/var/log/com.apple.xpc.launchd/launchd.log`（`service spawn deferred by N seconds due to throttle`），
-  `log show` 里没有。
-- **动作载荷**：`ComputerUseIPCAppPerformActionRequest` 的 `action` 是 Swift 带关联值的枚举，按
-  `{"<case>": {...}}` 编码，无标签关联值写成 `_0`（`{"type": {"_0": "…"}}`）。`paste` 为
-  `{"paste": {"text": "…", "format": "text|md|html"}}`，两个字段都必填；失败时报
-  `Timed out waiting for the application to read the clipboard`（目标没聚焦或不接受粘贴），结束后服务还原剪贴板。
-- **`type` 只敲得出当前键盘布局上有的字符**：CJK、emoji、带重音的字母在 ABC 和拼音下都被静默丢掉（`café` → `caf`），
-  `€ £ © — …` 这类 Option 组合能出的可以。按键还会过目标 app 的自动大写 / 自动纠错（TextEdit：`hello world` →
-  `Hello world`，`a  b` → `a. b`），粘贴不会。真实拼音会话里 ASCII 标点会丢（`https://` 丢冒号）；用
-  `TISSelectInputSource` 程序切到拼音后，对后台 TextEdit 复现不出来，测输入法要手动切。`type_text` 的 `auto` 规则
-  （`server._typing_method()`）和"粘贴没被读走时，含非 ASCII 就不回退按键"都由此而来。逐行粘贴加回车很快（3 段 0.24 秒）。
-- **读输入源**用 `defaults export com.apple.HIToolbox -` 的 `AppleSelectedInputSources`：实时跟随切换，约 6 毫秒；
-  `InputSourceKind` 有 `Keyboard Layout` / `Input Mode` / `Non Keyboard Input Method`。没有在进程内调 TIS：工具调用跑在
-  工作线程上，常驻进程也没有 run loop。
-- **状态文本（`skyshot.text`）的格式**：全量是 `Window: "…", App: ….`、节点行（`\t`×深度 + 编号 + 空格，0 深度的根不止
-  一个，如 `menu bar`）、一个空行、尾部；diff 是说明行、可选的 `Removed element IDs: …`、带 `~` / `+` 前缀的节点行，
-  尾部前**没有**空行；无变化是 `There has been no change…`。尾部是 `The focused UI element is <该节点整行>`（直到文本
-  结束），有选中文字时换成 `Selected text: ``` … ``` ` 加一段 `Note:`，有选中行时（访达）是 `Selected:`、缩进的节点行、
-  空行、`Note:`，这三种尾部 diff 和 no change 里也带。多行值原样输出，且总排在该行最后（单行是
-  `Value: x, ID: y`，多行变成 `ID: y, Value: …`），续行从第 0 列开始。`server._one_line_per_node()` 据此把值里的换行
-  转成 `\n`：不像节点的行并进上一个节点；像节点的续行（`3 apples`）一般分不出来就原样留着，只有焦点元素能靠尾部
-  那份完整副本精确还原。
-- **每次读状态都会推进 diff 基线**，全量读也算：动作后悄悄读一次，调用方下一次 `get_app_state` 只会看到 no change。
-  所以 `verified` 只跟着 `observe: true` 做（状态一并返回），不要改成默认回读。
-- **取字段形状的方法**（比猜 JSON 可靠）：解析服务二进制的 `__TEXT,__swift5_fieldmd` + `__swift5_reflstr` +
-  `__swift5_typeref`。记录头 16 字节（`mangledTypeName`、`superclass`、`kind:u16`、`fieldRecordSize:u16`、
-  `numFields:u32`），每个字段 12 字节，**字段名指针在 +8**（相对自身，指向 reflstr），类型指针在 +4；
-  `xcrun swift-demangle` 解类型名。
-- **窗口级**：`ComputerUseIPCFrontmostWindowRequest {}` → `{bundleIdentifier, name, windowTitle}`。
-  `ComputerUseIPCAppGetSkyshotRequest` 只收 `{app, disableDiff}`（多传 `overrideScreenshotWindowID` 会被忽略），
-  所以 `get_app_state` 是 key window 粒度。`AppModify activate|deactivate` / `AppStart` 不改前台，`focus_app`
-  因此走本地 `open -b` 再用 FrontmostWindow 复核。
-- **请求面**：服务共 37 个 `ComputerUseIPC*Request`，现用 5 个（list_apps / get_skyshot / policy / perform_action /
-  frontmost_window）。`AppUsageRequest`、`PermissionRequest` 回 `-10003`，`CalendarPlaceholderRequest` 回
-  `"not_implemented"` → **TCC 状态无法经 IPC 查询**，只能从 `-10009` 推断。事件流、录音、Skysight 做过又删了，
-  理由见 ARCHITECTURE.md §9，别重做。
-
-### 后台操作
-
-目标 app 在后台、前台是别的 app 时逐项测过；除另注明的以外，前台 app 全程没变。
-
-- **不要求目标 app 在前台**，动作也不会把它带到前台。`frontmostApplicationChanged` 在这轮测试里一次都没出现。
-- **`get_app_state` 遇到没在运行的 app 会把它启动，并且带到前台**；已在运行的不动。
-- **TextEdit**：读状态、`type` / `paste`、`press_key`（含 `super+q`）、`set_value`、`select_text`、`scroll`、
-  `perform_secondary_action`、坐标点击和拖拽都生效。差别在选区：后台连续做坐标双击或拖拽，选区会**累加**成不连续的
-  几段（截图里好几处高亮，树里的 `Selected text` 只有第一段），前台是替换。按编号点正文区报
-  `-10005 cannotClickOffscreenElement`，改用坐标。
-- **访达**：按编号点行、坐标点击（单选）、滚动、`super+w` 关窗都生效。后台拖拽只选中了终点下面那一行，文件没被移动。
-  对文件名字段 `set_value` 只改了无障碍树里显示的值，磁盘上没改名。
-- **Electron（VS Code）第一次读只有空壳**：窗口、两个空 container、窗口按钮和菜单栏，紧接着（0.1 秒后）再读还是空的，
-  约一分钟后的下一次读才是完整的树（两百多行）——Chromium 被查询之后才开始建无障碍树，最短要等多久没测。副作用是
-  VS Code 弹出"Screen reader usage detected"并切到 Screen Reader Optimized。
-- **Electron 在后台时动作照常落地，但读回来的是旧的**：窗口被前台窗口盖住时，按编号点击、坐标点击、按键、滚动都生效了，
-  截图和树里的值却停在原样——`type_text` 带 `observe` 回 `verified: false`、diff 是 no change，照此重发就打了两遍。
-  `focus_app` 之后 0.5 秒内读到的仍是旧画面和旧值，约 2 秒后才是真的。后台坐标双击只落了光标、没选中词（前台会选中）；
-  后台拖拽没有效果；对 Monaco 编辑器 `set_value` 回 `ok` 但内容没变。
-- 所以给调用方的规则是：原生 app 直接操作；Electron / 浏览器内核的 app、要靠双击或拖拽选中的操作，先 `focus_app`。
-- 同一个 bundle id 装了两份（如 `/Applications` 和外置卷各一个 VS Code）时报 `Ambiguous app identifier`，传完整路径。
-
-### 浏览器扩展 host
-
-- **数据面**：CUA socket 里没有任何浏览器请求。浏览器能力来自 Codex 的 Chrome 插件
-  （`~/.codex/plugins/cache/*/chrome/<ver>`，登记在 `~/Library/Application Support/OpenAI/Codex/chrome-native-hosts-v2.json`；
-  接口清单以 `<plugin>/docs/api.json` 为准）。
-- **插件 `browser-service` 那条路走不通**（别再试）：即使给 node_repl 配齐 `NODE_REPL_TRUSTED_SERVICES`、
-  `NODE_REPL_REQUEST_META`（`x-codex-turn-metadata` 里要有 `session_id`/`turn_id`）、`BROWSER_USE_BACKEND_PATHS`
-  等，`agent.browsers.list()` 仍返回 `[]`，失败原因被吞掉。现行实现直连 extension host。
-- **会合**：扩展一连接，浏览器就拉起 native host，它绑 `/tmp/codex-browser-use/<uuid>.sock`。目录里多是死文件，
-  还混着别的运行时的 socket：**只认 `lsof` 显示由 host 进程持有的**（`lib/browser.host_sockets()`），不做 connect 试探（§6）。
-- **必须经 node_repl**：裸 Python 能 connect 但被 host 丢弃。协议同为 4 字节小端长度前缀 + JSON-RPC 2.0，每个请求带
-  session 信封 `{session_id, turn_id, session_context:"live"}`，params 里显式给的 id（`turnEnded`）覆盖信封。
-  `HELPERS` 每个内核只注入一次，JS 侧只连 Python 给的候选。
-- **方法面**：`ping`、`getInfo`、`getUserTabs`、`getTabs`、`claimUserTab({tabId})`、`attach`/`detach`、
-  `executeCdp({target:{tabId},method,commandParams})`、`turnEnded({session_id,turn_id})`。**没有**
-  `initialize`、`executeTabRead`、`getCommittedTabUrl`、`navigate`、`closeTab`（回 `No handler registered`）；
-  `executeUnhandledCommand` 的 `browser_user_*` 一律不支持。
-- **读 / 导航 / 点击都走 CDP**：`claimUserTab → attach → executeCdp(Runtime.evaluate | Page.navigate) → detach →
-  turnEnded`。导航后轮询 `document.readyState`；点击是 `querySelector(sel).scrollIntoView(); el.click()`。
-- **claim 按 session 记账，只有 `turnEnded` 释放**（`detach` 不释放）。临时会话在 `finally` 里结束；
-  `browser_claim_tab` 的持有会话由 `browser_release` 或 `server.shutdown()` → `HostClient.close()` 结束
-  （MCP 退出、SIGTERM、每次 CLI 调用后都会跑）；CLI 一次一进程，直接拒绝 `browser_claim_tab`。漏掉的 claim 会让
-  `claimUserTab` 一直报 `already part of browser session`，只能让用户 Reload 扩展。
-- **侧边栏关着**时 MV3 worker 被挂起，host 每十几秒换 socket：`_call()` 对 "no chrome extension host is running" /
-  "not connected" / "timed out waiting for" / "closed before response" 重试 5 次、间隔 1s；`browser_click` 的
-  evaluate 只试 1 次，防止点两次。
-- 不需要桌面应用运行、不需要登录；标签页 id 必须是**整数**（`lib/browser._tab_id()` 转换）；`chrome://`、
-  Web Store、扩展页不可脚本化（`The extensions gallery cannot be scripted.`）。
-- **查进程别用 `ps`**（沙箱里静默失败），用 `lsof`。`lsof -- <socket路径>` 在 macOS 27 上**匹配不到** unix socket，
-  要 `lsof -nP -U -Fcn` 全量列出、按 `n` 字段对路径（`lib/browser._socket_holders()`，约 30ms）。
-
-### 授权
-
-- 不校验：只读的 `list_apps` / `frontmost_window` / `browser_status`，以及 `browser_release`（清理动作永不拦）。
-  其余按 app（`policy.authorize()`）或按站点判定。
-- **按站点**（`policy.authorize_browser(policy, level, url)`）：`browser.{read,write,deny}` 是域名列表，
-  `config._browser_rules()` 归一化（小写、去尾点、贴 URL 只取 host；形状不对拒绝启动）。`write` 蕴含 `read`；
-  `deny` 最先判，`*` 连非 http(s) 页也拦；`ask` 按站点弹窗，记住的审批键是 `browser:<level>:<host>`；顶层 `deny`
-  里的 `"browser"` 是总开关。判定用标签页**自己的 URL**（`getUserTabs`），事后复核：读到的页面换了站点要重判，
-  点击表达式带 `location.hostname` 守卫，跳转落到不可读站点就丢掉 title。审计记 host，不记完整 URL。
-
-- **审批弹窗**（`lib/dialog.py`）：`osascript` 的 `display dialog`，参数经 `on run argv` 传入（不拼进脚本，免转义），
-  默认 / 取消按钮都是「拒绝」（取消返回 `-128`），`giving up after` 超时返回 `gave-up`。脚本先 `activate`：实测弹窗期间
-  `lsappinfo front` 是 `osascript`，关掉后焦点回原 app。注意 CUA 的 `FrontmostWindow` / `list_apps` **看不到**
-  osascript（它不是 app 包），查前台别用它们。锁文件固定在 `~/Library/Caches/codex-computer-use/approval.lock`
-  （`{pid, until}`，与 `CUA_MCP_STATE_DIR` 无关，所有进程共用），`authorize()` / `authorize_browser()` 开头检查；
-  进程已死或过期即视为无锁。审批记录同时放在 `policy["_session_approvals"]`（内存）和 `approvals.json`：
-  「始终允许」是 `"accepted"`，「允许 N 分钟」是 `{"until": epoch}`（`config.approval_active()` 判有效，
-  `save_approval()` 顺手清掉过期项）；`persist: false` 时只进内存。每次审批结果写审计。
-  文案按 `defaults read -g AppleLanguages` 选中文或英文。
-
-### CLI 常驻进程
-
-- `--call` 先把请求交给常驻进程（`lib/daemon.py`，就是本程序带 `--daemon` 运行），没有就自己起一个；它留着 bridge，
-  服务因此不退出。实测首次约 1.0–1.7 秒（要启动服务，赶上节流就是 1.7），之后每次 0.09–0.12 秒。
-- **它只是加速，一次请求能做的事与一次性调用完全相同**：`server._cmd_daemon()` 用 `one_shot=True` 建 server，每个请求先
-  `refresh_policy()`——重读策略文件，内存里的审批不带到下一个请求（跨调用的审批只认 `approvals.json`，和分开的进程一样），
-  `browser_claim_tab` 照旧拒绝。策略文件写坏时这次调用以退出码 1 结束，常驻进程不退出。别为了省事让它记住任何东西。
-- **交不出去就自己跑**：`daemon.call()` 返回 `None` 的情况——关掉了（`CUA_DAEMON_IDLE=0`）、连不上也起不来、正忙、设置不同
-  ——调用方都在本进程里按一次性路径执行。常驻进程一次只服务一个请求，其余立刻回 `busy`；所以它弹着审批框时，后来的
-  调用落到一次性路径，被审批锁文件拦下（实测：第二个 `get_app_state` 和 `click` 都报 `An approval dialog is waiting`，
-  `list_apps` 照常）。锁文件的语义没动。
-- **对端与设置**：socket 是 `<state>/daemon.sock`，bind 前 `umask(0o177)`，一出现就是 0600；两端都用 `LOCAL_PEERCRED`
-  （`getsockopt(0, 1, 76)` → `xucred`，取 `version` 和 `uid`）确认对方是同一个用户。请求带两个摘要：`settings` 是
-  `CUA_` / `CODEX_` / `SKY_CUA_` / `NODE_REPL_` 开头的环境变量（`CUA_DAEMON_IDLE` 除外）的 sha256，不一致回
-  `settings`；`build` 是程序文件的路径、大小、mtime，不一致回 `stale` 并让旧进程退出，调用方等它走了再起新的。
-  摘要只比对，不记录。
-- **退出**：空闲 `CUA_DAEMON_IDLE` 秒（默认 600）、`--stop-daemon`、SIGTERM / SIGINT、程序文件变了。退出时走
-  `server.shutdown()`，socket 文件删掉，服务随之退出。`--remove-agent` 先停它，免得留下一个连接已断的后台进程。
-  同一状态目录靠 `daemon.lock` 的 `flock` 保证只有一个。
-- **接受之后断了不重跑**：常驻进程回了 `accepted` 又在答复前消失，`daemon.call()` 抛 `Lost`，CLI 报错并提示先
-  `get_app_state` 看一眼——动作可能已经执行。
-- unix socket 路径上限 103 字节，状态目录太深时常驻进程起不来，CLI 自动留在一次性路径。
-
-### 状态目录
-
-- CLI 把截图落到 `<state>/screenshots`，只留最近 `screenshots_keep` 张（默认 50，`0` 不清理）。清理只认自己起的名字
-  （`YYYYMMDD-HHMMSS-mmm-<tool>.<ext>`，`server._prune_screenshots()`；早先的版本没有毫秒段，同样认），用户放进去的
-  其他文件不删；MCP 不落盘。文件名要到毫秒是因为经常驻进程一秒能跑好几次调用，只到秒时后一张会覆盖前一张。
-- 常驻进程的 `daemon.sock` / `daemon.lock` / `daemon.log`（stderr，超过 256 KB 滚到 `.1`）也在这里。
-- `audit.jsonl` 超过 `config.AUDIT_MAX_BYTES`（1 MB）滚到 `.1`，只留一代；轮转失败也照常追加。
-
-### 运行时分发
-
-- Sparkle feed `persistent.oaistatic.com/codex-app-prod/appcast.xml`，归档名 `ChatGPT-darwin-<arch>-<version>.zip`，
-  内含 `ChatGPT.app`（bundle id 却是 `com.openai.codex`）。`sparkle:edSignature` 是对**归档字节**的 Ed25519 签名，
-  用 app 内嵌 `SUPublicEDKey` 验证（LibreSSL 不含 Ed25519，`lib/vendor_fetch.py` 自带实现）。
-- 易错点：官网的 `sidekick/public/ChatGPT.dmg` 是 **ChatGPT** 应用（`com.openai.chat`），不含 `cua_node`；feed 只发布 arm64。
-
-## 5. 排障手册（按顺序试）
-
-1. `--status`：`socketConnectable` / `bridge` / `appServerReachable` / `vendorDir` / `vendorHint`。
-2. `--vendor`：用的哪份运行时、多份时是否选错；一份都没有 → `--fetch-vendor`。
-3. `--preflight`：组件解析、服务进程、app-server 后端。
-4. `<state>/appserver-shim.log`（只记方法名）确认服务真在用 shim；`CUA_SHIM_DEBUG=1` 看方法名与错误。
-5. `CUA_APPSERVER=codex`：在 shim 与真实 CLI 间做 A/B。
-6. `<state>/service.log`、`log show --last 5m --predicate 'process == "codex"'`（需非沙箱）。
-
-## 6. 坑（都踩过，别再踩）
+## 4. 坑（都踩过，别再踩）
 
 - **`CODEX_CLI_PATH` 会让 `node_repl` 用 `sandbox-exec` 隔离子内核**，宿主本身在 seatbelt 沙箱里时嵌套失败
   （`kernel exited (code=71)`）。`repl.build_env()` 默认剔除它、失败时回退最小 env。**不要加回来。**
@@ -258,14 +128,19 @@ python3 tests/smoke.py --browser                                      # 加测�
 - **收到 SIGTERM / SIGINT 不能走正常的解释器退出**：stdin 读线程是 daemon、卡在 `readline()` 并持有缓冲锁，解释器
   收尾时拿不到锁就 abort（`Fatal Python error: _enter_buffered_busy`，macOS 弹"Python 意外退出"）。
   `server._terminate()` 先 `shutdown()` 再 `os._exit(128+signum)`；换成 `sys.exit()` 会原样复现。
-- **不要对 extension host 的 socket 做 connect 试探**：host 只服务一个连接，断开即退出（试探后 JS 连接回
-  `ECONNREFUSED`）。
-- 服务没有客户端就退出、socket 消失（`ENOENT`）；守卫会 kickstart，`server.call()` 遇 transport 失败重建桥接并重试一次。
+- **不要对 extension host 的 socket 做 connect 试探**：早先的 host 只服务一个连接，断开即退出（试探后 JS 连接回
+  `ECONNREFUSED`）；26.1120 的不退了，但目录里还有别的运行时的 socket，照样不碰。
+- 服务没有客户端就退出、socket 消失（`ENOENT`）；守卫会 kickstart，`server.request()` 遇 transport 失败重建桥接并重试一次。
+  发给服务的请求都走它，**解析目标应用的那一个也是**：它是每个应用工具的第一个请求，绕过去的话，会话开着时服务没了
+  （LaunchAgent 被卸、崩溃）就每次都报 `ECONNREFUSED`、一直不恢复（实测过，FINDINGS「Swift 引擎」）。
 - **常规启动不要用 `kickstart -k`**：被节流推迟的那次启动刚拉起来就被 `-k` 杀掉（launchd 日志 `ran for 1ms`），
   于是再推迟一轮，节流要付两次——默认 10 秒间隔时，这就是连续 CLI 调用每次 15–21 秒的来源。`-k` 只留给
   `guard.ensure_socket()` 里"启动了但 `STARTUP_GRACE_S` 秒内 socket 不通"的重启。
+- **kickstart 不保证起了服务**：launchd 还把 job 记作在运行时（上一个实例正要退出），plain kickstart 什么也不做，
+  也不报错。`wait_for_socket(asked=True)` 会问 launchd 的 `state` 再要一次；别把这段当多余的删掉，也别把宽限后的
+  `-k` 提前（见上一条）。经过在 FINDINGS「CUA 服务」。
 - `-10005 codex app-server exited` 时 `ping` 仍成功，像"连上了但功能坏"；真实原因几乎总是 PATH 上没有可用的 `codex`。
-- **Electron app 在后台时别信读回来的状态**：动作已经落地，截图和树却是旧的（§4"后台操作"）。看着没变就重发，
+- **Electron app 在后台时别信读回来的状态**：动作已经落地，截图和树却是旧的（FINDINGS「后台操作」）。看着没变就重发，
   结果是打两遍、点两次。先 `focus_app`，读到的状态和预期不符时隔一两秒再读，不要直接重试动作。
 - **测试时别对没在运行的 app 调 `get_app_state`**：它会被启动并抢到前台，而且是用户默认配置的那个实例（测 VS Code 时
   就这样打开了用户自己的工作区）。要隔离实例就先自己起好（`open -g -n … --args --user-data-dir=…`），确认进程在了再读；
@@ -273,24 +148,74 @@ python3 tests/smoke.py --browser                                      # 加测�
 - **只点刚读到的编号**：编号每次读都重排，凭上一棵树的印象去点，点到的可能是关闭按钮。
 - 服务拒绝纯修饰键（`keyPressIncludedNoNonModifierKeys`）；键名按 xdotool（`Shift_L` 而非 `Shift`）。
 - `frontmostApplicationChanged` 的触发条件没摸清：后台操作那轮测试一次都没遇到，所以它不是"目标 app 不在前台就报"
-  （§4"后台操作"）。遇到了仍然是先 `focus_app` 再做。
+  （FINDINGS「后台操作」）。遇到了仍然是先 `focus_app` 再做。
 - 截图是 JPEG，尽管 URL 带 `.png`；`server._sniff_mime()` 按魔数判定，别写死。
-- `--call` 加 `2>&1` 会污染 JSON（服务日志走 stderr）；非交互 shell 里不给 `--json` 会一直等 stdin。
+- **两个引擎写同一个 LaunchAgent，路径的写法要一字不差**：Swift 这边一开始用 `expandingTildeInPath`，把状态目录里的 `//`
+  收成了 `/`，plist 就和 Python 写的差一个字节，谁运行谁重写、服务跟着重载。路径一律 `Config.join` / `Config.expandUser`，
+  主目录先认 `$HOME`（`os.path.expanduser` 的规矩；`NSHomeDirectory()` 不认）。
+- **往共用的日志里追加，要 `O_APPEND` 一次写完**：服务会同时起几个替身进程，`FileHandle` 先 seek 到末尾再写，踪迹里就丢行
+  （实测六条丢一条）。审计日志同理，都走 `Files.append`。
+- `--call` 加 `2>&1` 会污染 JSON（服务日志走 stderr）；非交互 shell 里不给 `--json` 会一直等 stdin。测试里起子进程
+  同理：没东西可发就给 `stdin=DEVNULL`，别让它继承（`--debug-dump policy` 读到结尾才动，实测卡满 120 秒超时）。
 - **不要用未脱敏的 proxy 抓 app-server 流量**：早期这么干，把 `getAuthStatus` 的真实 JWT 写进了 `/tmp`。要取形状就用
   只输出 schema 的探针（字符串递归替换为 `<str:N>`，对 `authToken`/`token`/`eyJ…` 强制脱敏），用完立即覆写删除。
-- **未经明确要求，不要探 Messages 类请求**：会读用户短信。
+- **未经明确要求，不要探 Messages 类请求**：会读用户短信。Calendar 类请求同理（读写用户的日历）。
+- **探新运行时的状态形状时别把内容打出来**：读浏览器的 `skyshot` 会把用户正在看的页面带进输出。探针只打印键名和
+  数量（`observedHostnames` 就是这样确认的），不打印树和域名。要看具体的值就别读用户的浏览器：另起一个空配置的实例
+  放自己的测试页（`open -g -n -a "/Applications/Google Chrome.app" --args --user-data-dir=<临时目录> --no-first-run <网址…>`，
+  本机 `/Applications` 和外置卷各有一个 Chrome，按 bundle id 会报 `Ambiguous`，传完整路径），策略用 `CUA_MCP_POLICY`
+  指到一份只放行它的临时文件，测完按 pid 结束它。**`-g` 管不住 Chrome 抢前台**：两次全新启动里有一次直接到了前台，
+  对已在运行的实例再 `open` 一个网址也会把它激活；所有网址在第一次启动时给全，切标签用服务的 `press_key`。
+- **判站点不用 `urlsplit` / `URLComponents`**：它们和 Chromium 的读法不一样，`https://bank.example\@x.example/` 就是这样
+  绕过名单的。两边都走手写的 `config.url_host` / `Authorization.urlHost`，拿不准的回 `""`；名单条目走同一套，读不懂的
+  整份策略拒用（FINDINGS「浏览器扩展 host」）。
+- **Swift 里比对来自 URL、策略文件、工具参数的文字，用 `PythonText` 按标量比**：`String` 的 `==` / `hasPrefix` 按字素和
+  规范等价算（`é` 等于 `e` 加组合符；前缀后面紧跟组合符就不成立），`lowercased()` 对希腊词尾 σ 和 Python 不一样；
+  `JSONSerialization` 还会吃掉每个字符串开头的 U+FEFF，所以 `JSON.parse` 走 `Py.loads`，别换回去。
+- **画中画的采集别写回「显示器 + 只包含目标应用」**：系统会给那个应用的每个窗口加共享小药丸，盖住关闭 / 最小化 / 全屏，
+  这三个按钮也从服务读到的树里消失，agent 就点不到了。现在是「显示器，排除其余应用」（`CapturePlan.Style.display`），
+  旧的留在 `--pip-probe … --style=apps` 里做对照。
+- **CUA Console 里要把别的应用带到前台，别用 `NSRunningApplication.activate()`**：它开着窗口（有程序坞图标）又不在前台时
+  返回 `false`、什么也不动，从终端起的小程序还复现不出来。走 `NSWorkspace.openApplication`（`PiP.bringForward`）。
+- **状态目录别放太深**：`<state>/daemon.sock` 超过 103 字节就没有常驻进程，`--call` 悄悄变成一次性的，服务每次调用完
+  就退出（它画的光标也跟着没了）。要服务留着，用一个开着的 MCP 会话。
+- **测试不真跑会动用户环境的命令**：`--remove-agent`（label 是全局的，换了 HOME 卸的也是用户那个）、对真实目录的
+  `--fetch-vendor` / `--install-vendor` / `--restore-vendor`、连真实扩展 host 的 `browser_*`。对照只比「会做什么」
+  （`--debug-dump`）和临时目录里的结果；`vendor-*` 的 dump 只肯写临时目录。
 
-## 7. 扩展方式
+## 5. 排障（按顺序试）
 
-- **加工具**：`server.py` 的 `TOOLS` 加 schema 并实现 `tool_<name>`；动作类用 `_action_tool()` 注册（自带 `observe`），
-  走 `_action()`（自动开会话、审计、`observe` 回读），一次调用要发多个动作的照 `tool_type_text` 用 `_perform()` + `_acted()`。同步 `tests/smoke.py` 的 `EXPECTED_TOOLS`（要求完全一致）、SKILL.md 工具表、TOOLS.md。
-- **加 shim 方法**：在 `lib/appserver_shim.py` 的 `HANDLERS` 注册，响应形状镜像真实服务（用 §6 的探针取），
-  再用 `CUA_APPSERVER=codex` 做 A/B。
-- **换协议版本**：只改 `config.API_VERSION`，重建后重跑两种运行形态的回归。
-- **换运行时位置**：改 `config.vendor_search_paths()` 的顺序，用 `--vendor` 确认命中。
-- **加内嵌模块**：加进 `tools/build-single-file.py` 的 `MODULES`，排在它导入的所有模块之后；要在包外直接执行的模块，
-  导入按 `__package__` 分支。
-- **加环境变量**：会改变一次调用结果的，名字用 `daemon.SETTINGS_PREFIXES` 里的前缀，否则常驻进程会拿着旧设置替新调用
+1. `--status`：`socketConnectable` / `bridge` / `appServerReachable` / `vendorDir` / `vendorHint`。
+2. `--vendor`：运行时在不在、能不能用；没有就 `--fetch-vendor`。
+3. `--preflight`：组件、服务、签名连接、app-server 逐项检查，查完不留服务。
+4. `<state>/appserver-shim.log`（只记方法名）确认服务找到的 `codex` 是本项目的替身；`CUA_SHIM_DEBUG=1` 看方法名与错误。
+5. `<state>/service.log`、`log show --last 5m --predicate 'process == "codex"'`（需非沙箱）。
+
+## 6. 扩展方式
+
+- **加工具**：`engine/server.py` 的 `TOOLS` 加 schema 并实现 `tool_<name>`；动作类用 `_action_tool()` 注册（自带 `observe`），
+  走 `_action()`（自动开会话、审计、`observe` 回读），一次调用要发多个动作的照 `tool_type_text` 用 `_perform()` + `_acted()`。同步 `tests/smoke.py` 的 `EXPECTED_TOOLS`（要求完全一致）和 SKILL.md 的工具表。Swift 引擎也要有的，加进 `Catalogue.tools` 和
+  `Service.handlers`，冒烟的 `_native_scenarios` 加一例。
+- **加替身的方法**：在 `engine/lib/appserver_shim.py` 的 `HANDLERS` 注册，响应形状镜像真实的 `codex app-server`
+  （用 §4 的探针对着真实的 CLI 取）。切到真实 CLI 做对照的开关（`CUA_APPSERVER=codex`）已删。
+- **换协议版本**：改 `config.API_VERSION` 和 `Config.apiVersion`，重跑冒烟。
+- **改两个引擎都有的东西**（策略字段、授权顺序和拒绝的措辞、LaunchAgent、替身的方法、树的整理、`bridge.js`、
+  工具的 schema 和动作、弹窗的文案和协议、策略文件的改写、常驻进程的协议、MCP 的应答）：Python 和 `CUAEngine` 里对应的
+  文件一起改，`bridge.js` 改完拷过去，冒烟的 `NATIVE_*` 表或 `_native_scenarios` 里加一例。现在没有只在一边的行为：改一边就改另一边。
+- **加引擎模块**：放进 `engine/lib/`，用相对导入（`from . import config`）；`daemon.build()` 会自动把它算进
+  构建摘要。要当脚本直接执行的模块（只有替身是这样），照它在 `__main__` 里补 `sys.path` 并关掉字节码。
+- **加环境变量**：会改变一次调用结果的，名字用 `daemon.SETTINGS_PREFIXES`（Swift：`Daemon.settingsPrefixes`）里的前缀，否则常驻进程会拿着旧设置替新调用
   干活；只影响常驻进程自己的（如 `CUA_DAEMON_IDLE`）要像它一样从摘要里排除。
-- **版本号**：只改 `config.VERSION`。`appserver_shim.py` 的 `USER_AGENT` / `CLIENT_VERSION` 是写死的，只影响
+- **加策略字段**：`config.DEFAULT_POLICY` 加默认值、`policy_from()` 加校验；需要严格拒绝错误形状的再加进
+  `write_policy()`。要在管理界面里可编辑，`PolicyDraft` 的 `init(policy:)` 和 `merged(into:)` 两处都要加，再加到页面上。
+- **加 `--manage` 操作**：`server.MANAGE_OPS` 和 `_MANAGE` 各加一项；写操作必须先校验、原子写入、记审计。
+- **加管理界面的页面**：`Page` 枚举加一项（标题、线条图标）并放进 `Page.groups`，`PageView` 的 `switch` 加一支，
+  页面用 `SettingsPage(.xxx) { … }` 包起来（不整页滚动的用 `.pageColumn(fillsHeight: true)`，别自己写边距和宽度）；`Headless.runSnapshot()` 会自动画它，比窗口长的页面再加进 `-full` 那一组。
+- **加设置项**：会影响 Computer Use 能做什么的是策略字段，走上面"加策略字段"，控件放进 `PreferencesView` 并绑
+  `store.draft`；只管这个 app 怎么显示的是偏好：`Preferences` 里加键，页面上用
+  `@AppStorage(键, store: Preferences.store)`（离屏出图时 `store` 换成一个空的 suite，所以别直接写
+  `UserDefaults.standard`）。
+- **改授权弹窗**：窗口在 `ApprovalPrompt.swift`，协议变了就把 `dialog.PROMPT_PROTOCOL`、`Dialog.promptProtocol` 和
+  `Info.plist` 的 `CUAApprovalPrompt` 一起加一；风险提示的名单在 `Models.swift` 的 `RiskHint`，只是文案，不参与判定。
+- **版本号**：改 `config.VERSION` 和 `Config.version`。`appserver_shim.py` 的 `USER_AGENT` / `CLIENT_VERSION` 是写死的，只影响
   `initialize` 上报的字符串，重新提取组件时顺手同步。
