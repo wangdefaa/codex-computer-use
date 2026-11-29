@@ -120,21 +120,28 @@ struct PromptView: View {
 
     private var request: PromptRequest { model.request }
 
+    /// What is asked about, named the same way whichever it is: an app's name, a site's host.
     private var title: String {
         switch request.kind {
-        case "read": return L("AI 想读取 \(request.host) 的页面", "An AI agent wants to read pages on \(request.host)")
-        case "write": return L("AI 想在 \(request.host) 上点击和跳转", "An AI agent wants to click and navigate on \(request.host)")
+        case "read": return L("AI 想读取「\(request.host)」", "An AI agent wants to read “\(request.host)”")
+        case "write": return L("AI 想操作「\(request.host)」", "An AI agent wants to control “\(request.host)”")
         default:
             let name = request.name.isEmpty ? request.identifier : request.name
             return L("AI 想操作「\(name)」", "An AI agent wants to control “\(name)”")
         }
     }
 
-    private var subtitle: String {
+    /// What kind of thing it is and what it is called exactly, in the fixed-width face.
+    private var identity: String {
+        request.isSite ? L("网站", "Site") + " · " + request.host : L("应用", "App") + " · " + request.identifier
+    }
+
+    /// What saying yes lets the agent do, in a line.
+    private var scope: String {
         switch request.kind {
         case "read": return L("列出这个网站的标签页，读取页面文字", "List this site's tabs and read the text of its pages")
         case "write": return L("点击、跳转、占用标签页，也包括读取页面", "Click, navigate and hold tabs, reading included")
-        default: return request.identifier
+        default: return L("读取窗口内容和截图，点击、输入、拖动", "Read its windows and screenshots; click, type and drag")
         }
     }
 
@@ -155,10 +162,16 @@ struct PromptView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(subtitle)
-                        .font(request.isSite ? .system(size: 12) : .system(size: 11.5, design: .monospaced))
+                    Text(identity)
+                        .font(.system(size: 11.5, design: .monospaced))
                         .foregroundStyle(Theme.muted)
                         .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(scope)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 2)
                 }
                 Spacer(minLength: 0)
             }
@@ -188,9 +201,7 @@ struct PromptView: View {
                          L("这段时间内不再询问", "Not asked about again for that long"))
                     Rectangle().fill(Theme.line).frame(height: 0.5).padding(.leading, 12)
                     fact(L("始终允许", "Always allow"),
-                         request.isSite
-                            ? L("写进名单，以后不再询问", "Goes on the list; never asked again")
-                            : L("写进名单，以后不再询问", "Goes on the list; never asked again"))
+                         L("写进名单，以后不再询问", "Goes on the list; never asked again"))
                 }
                 .card(radius: 10)
             }
@@ -257,13 +268,15 @@ struct PromptView: View {
         .padding(.vertical, 9)
     }
 
+    /// The same 44-point box whatever is in it; a tile is sized to the plate of an
+    /// app icon, so a site does not look a size larger than an app.
     @ViewBuilder private var icon: some View {
         if request.isSite {
-            IconTile(symbol: "globe", size: 44)
+            IconTile.matching("globe", box: 44)
         } else if let image = Self.appIcon(request) {
             Image(nsImage: image).resizable().frame(width: 44, height: 44)
         } else {
-            IconTile(symbol: "app.dashed", size: 44, tint: Theme.muted)
+            IconTile.matching("app.dashed", box: 44, tint: Theme.muted)
         }
     }
 

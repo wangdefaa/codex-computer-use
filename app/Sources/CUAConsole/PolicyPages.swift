@@ -104,6 +104,9 @@ struct ModePanel: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
+            // The icon and the words change where they stand.
+            .contentTransition(.opacity)
+            .animation(Motion.state, value: mode)
         }
     }
 }
@@ -233,6 +236,7 @@ struct SitesView: View {
             }
             .disabled(store.draft.browserOff)
             .opacity(store.draft.browserOff ? 0.45 : 1)
+            .animation(Motion.state, value: store.draft.browserOff)
         }
     }
 }

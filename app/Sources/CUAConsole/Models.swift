@@ -498,18 +498,21 @@ struct HTTPStatus: Equatable, Sendable {
     var state: String?
     var pid: Int?
     var port = HTTP.defaultPort
+    /// The address the listener is on: 127.0.0.1 unless the user moved it.
+    var bind = HTTP.defaultBind
     var url = HTTPStatus.defaultURL
     var tokenFile = ""
     var tokenPresent = false
 
     init(installed: Bool = false, loaded: Bool = false, state: String? = nil, pid: Int? = nil,
          port: Int = HTTP.defaultPort, url: String = HTTPStatus.defaultURL,
-         tokenFile: String = "", tokenPresent: Bool = false) {
+         tokenFile: String = "", tokenPresent: Bool = false, bind: String = HTTP.defaultBind) {
         self.installed = installed
         self.loaded = loaded
         self.state = state
         self.pid = pid
         self.port = port
+        self.bind = bind
         self.url = url
         self.tokenFile = tokenFile
         self.tokenPresent = tokenPresent
@@ -521,9 +524,35 @@ struct HTTPStatus: Equatable, Sendable {
         state = object["state"] as? String
         pid = object["pid"] as? Int
         port = object["port"] as? Int ?? HTTP.defaultPort
+        bind = (object["bind"] as? String).flatMap(HTTP.parseBind) ?? HTTP.defaultBind
         url = object["url"] as? String ?? "http://127.0.0.1:\(port)/mcp"
         tokenFile = object["tokenFile"] as? String ?? ""
         tokenPresent = object["tokenPresent"] as? Bool ?? false
+    }
+
+    /// True when machines other than this one can reach the listener.
+    var exposed: Bool { !HTTP.isLoopback(bind) }
+
+    /// What is wrong with a token the user typed, or nil: the engine's rule, in the
+    /// user's language, and never with the token in it.
+    static func tokenProblem(_ text: String) -> String? {
+        let bytes = Array(text.utf8)
+        guard HTTP.tokenProblem(bytes) != nil else { return nil }
+        let lengths = HTTP.tokenLengths
+        if !lengths.contains(bytes.count) {
+            return L("要 \(lengths.lowerBound) 到 \(lengths.upperBound) 个字符，现在是 \(bytes.count) 个。",
+                     "It must be \(lengths.lowerBound) to \(lengths.upperBound) characters; this is \(bytes.count).")
+        }
+        return L("只能用字母、数字和 - . _ ~ + /（= 只能在末尾）。",
+                 "Letters, digits and - . _ ~ + / only (= at the end at most).")
+    }
+
+    /// What is wrong with an address the user typed, or nil.
+    static func bindProblem(_ text: String) -> String? {
+        HTTP.parseBind(text) == nil
+            ? L("要填本机的一个 IPv4 地址，如 127.0.0.1；0.0.0.0 表示全部。",
+                "An IPv4 address of this Mac, such as 127.0.0.1; 0.0.0.0 is all of them.")
+            : nil
     }
 
     /// One-line `claude mcp add` command for MCP over HTTP. The shell reads the token

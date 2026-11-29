@@ -14,6 +14,7 @@ extension SelfTest {
         httpSharedDispatch()
         httpServerQueueAndIdle(scratch)
         httpCommandLine()
+        httpPlace(scratch)
     }
 
     private static let samplePort = 47_318
@@ -718,14 +719,16 @@ extension SelfTest {
         }
         HTTP.currentUID = keptUID
 
+        // What a token may be is checked in `httpOwnToken`; here, that a file which
+        // holds none is refused in words that do not repeat it.
         let badContents = [
             "",
-            sentinel,                                   // 63 chars
-            sampleTokenHex + "0",                       // 65 hex chars
-            sampleTokenHex.uppercased() + "\n",         // uppercase hex
-            String(sampleTokenHex.dropLast()) + "g\n",  // non-hex
+            String(sentinel.prefix(15)),                // too short
+            sentinel + " " + sentinel,                  // a space
+            sentinel + "\"\n",                          // a quote
             sampleTokenHex + "\r\n",                    // CRLF
             sampleTokenHex + "\n\n",                    // two newlines
+            String(repeating: sentinel, count: 5),      // too long
         ]
         let contentFaults = badContents.map { text in
             fault { target in
@@ -738,7 +741,7 @@ extension SelfTest {
             msg.contains("/http-token")
                 && !msg.contains(sampleTokenHex)
                 && !msg.contains(sampleTokenHex.uppercased())
-                && !msg.contains(sentinel)
+                && !msg.contains(sentinel.prefix(15))
         }
         check("token file faults (symlinks, directory, permissions, owner, content) all fail naming the file and never the content",
               allFaults.allSatisfy { $0 != nil } && neverLeaks,
@@ -747,7 +750,7 @@ extension SelfTest {
         var flippedFirst = sampleTokenBytes; flippedFirst[0] ^= 1
         var flippedMiddle = sampleTokenBytes; flippedMiddle[31] ^= 1
         var flippedLast = sampleTokenBytes; flippedLast[63] ^= 1
-        check("tokenMatches checks all 64 bytes in constant time",
+        check("tokenMatches checks all 64 bytes of the token made here",
               HTTP.tokenMatches(sampleTokenBytes[...], sampleTokenBytes)
                 && !HTTP.tokenMatches(flippedFirst[...], sampleTokenBytes)
                 && !HTTP.tokenMatches(flippedMiddle[...], sampleTokenBytes)
@@ -785,6 +788,8 @@ extension SelfTest {
             \t\t<string>--http</string>
             \t\t<string>--port</string>
             \t\t<string>48123</string>
+            \t\t<string>--bind</string>
+            \t\t<string>127.0.0.1</string>
             \t</array>
             \t<key>RunAtLoad</key>
             \t<true/>
@@ -919,13 +924,18 @@ extension SelfTest {
         let running = printResult
         let gone = Shell.Result(status: 113, out: "", err: "Could not find service")
         printResult = gone
+        // What a replacement of the token that was cut short leaves behind holds a token too.
+        let halfWritten = state + "/http-token.new"
+        try? (sampleTokenHex + "\n").write(toFile: halfWritten, atomically: false, encoding: .utf8)
+        let wasThere = Config.isFile(halfWritten)
         let removed1 = HTTP.uninstallAgent()
         let removed2 = HTTP.uninstallAgent()
         let leave = [["bootout", HTTP.agentTarget()], ["print", HTTP.agentTarget()]]
-        check("uninstallAgent unloads and deletes plist and token, and succeeds when nothing is left",
+        check("uninstallAgent unloads and deletes plist and token, a half-written token with them, and succeeds when nothing is left",
               removed1.0 && removed2.0
                 && !FileManager.default.fileExists(atPath: HTTP.agentPlistPath())
                 && !FileManager.default.fileExists(atPath: state + "/http-token")
+                && wasThere && !FileManager.default.fileExists(atPath: halfWritten)
                 && launchctlCalls == leave + leave && pauses == 0)
 
         // launchd answers bootout before the job is gone: it still prints for a while, and

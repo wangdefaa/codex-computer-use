@@ -113,7 +113,7 @@ starts. Its stderr goes to `<state>/daemon.log`.
 | `CUA_MCP_STATE_DIR` / `CUA_MCP_POLICY` | State folder / policy file | `~/.codex-computer-use` |
 | `CUA_BIN` | The `cua` the launcher runs instead of the installed app's | the app's |
 | `CUA_DAEMON_IDLE` | Idle seconds before the CLI daemon exits; `0` turns it off | `600` |
-| `CUA_HTTP_PORT` / `CUA_HTTP_IDLE` | The HTTP listener's port / idle seconds before it lets go of the service (`0`: never) | `47318` / `600` |
+| `CUA_HTTP_PORT` / `CUA_HTTP_BIND` / `CUA_HTTP_IDLE` | The HTTP listener's port / IPv4 address / idle seconds before it lets go of the service (`0`: never) | `47318` / `127.0.0.1` / `600` |
 | `CUA_SHIM_DEBUG` / `CUA_SHIM_TRACE` | The stand-in's method log / trace file | off / on |
 | `CODEX_HOME` | Codex home | `~/.codex` |
 | `CODEX_APP_PATH` / `CUA_SHIM_DIR` | The Codex.app `--install-vendor` copies from / a folder with your own `codex` wrapper | detected / generated |
@@ -144,6 +144,20 @@ The same tools, policy, approval dialog and audit log as stdio. Every request ne
 the URL must say `127.0.0.1`, not `localhost`; a request with an `Origin` header (any browser's)
 is refused. What it does not protect against is in the project's SECURITY.md.
 
-`--install-http` again restarts the listener and keeps the token: run it after updating the app,
-which leaves the old process running. CUA Console has the same switch on its Status page;
-turning that off and on makes a new token.
+`--install-http` again restarts the listener and keeps its port, address and token: run it after
+updating the app, which leaves the old process running. CUA Console has the same switch on its
+Status page; turning that off and on makes a new token.
+
+Where it listens and what the token is are the user's to choose, never an agent's:
+
+```bash
+"$CUA" --install-http --port 48000 --bind 192.168.1.20   # an IPv4 address of this Mac; 0.0.0.0 is all of them
+"$CUA" --set-http-token                                  # a token of the user's own, read from stdin (typed unseen)
+"$CUA" --new-http-token                                  # a new random one
+```
+
+Moving the listener (another port or address) replaces the token: clients are registered again,
+and a token of the user's own is set again after the move. On any address but `127.0.0.1` other
+machines can connect and the token crosses the network unencrypted. The URL a client registers
+must name the address it connects to, as numbers: `http://192.168.1.20:48000/mcp`. A token is 16 to 256 letters, digits and `- . _ ~ + /`; replacing
+it restarts a running listener, and every client must be registered again.

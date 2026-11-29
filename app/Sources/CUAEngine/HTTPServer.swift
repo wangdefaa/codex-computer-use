@@ -1,9 +1,11 @@
 import Foundation
 
 extension HTTP {
-    /// Resident loopback HTTP/1.1 server for `cua --http`.
+    /// Resident HTTP/1.1 server for `cua --http`: on 127.0.0.1 unless given another
+    /// address of this Mac.
     final class Server {
         let port: Int
+        let bind: String
         private let token: [UInt8]
         private let service: Service
         private let screenshots: String?
@@ -34,12 +36,14 @@ extension HTTP {
         private var wakeRead: Int32 = -1
         private var wakeWrite: Int32 = -1
 
-        init(port: Int, token: [UInt8], service: Service, screenshots: String? = nil,
+        init(port: Int, bind: String = HTTP.defaultBind, token: [UInt8], service: Service,
+             screenshots: String? = nil,
              idle: Int = HTTP.idleSeconds(), requestTimeout: TimeInterval = HTTP.requestTimeout,
              errorDrainSeconds: TimeInterval = HTTP.errorDrainSeconds,
              maxWaiting: Int = HTTP.maxWaitingRequests,
              log: @escaping Service.Log = Server.logLine) {
             self.port = port
+            self.bind = bind
             self.token = token
             self.service = service
             self.screenshots = screenshots
@@ -104,12 +108,32 @@ extension HTTP {
             return String(flat)
         }
 
-        /// Bind strictly to IPv4 `127.0.0.1:<port>` with `SO_REUSEADDR` and without `SO_REUSEPORT`.
-        static func bindLoopback(port: Int) throws -> Int32 {
+        /// Why a listener could not be had: the sentence, and the `errno` behind it.
+        struct BindFailure: Error {
+            let message: String
+            let code: Int32
+        }
+
+        /// Bind to the IPv4 address `bind` and `port`, with `SO_REUSEADDR` and without
+        /// `SO_REUSEPORT`. Never IPv6. `0.0.0.0` here is that one socket and no more:
+        /// a server asked for every address goes through `openListeners`.
+        static func bindListener(bind: String = HTTP.defaultBind, port: Int) throws -> Int32 {
+            switch listener(bind: bind, port: port) {
+            case .success(let fd): return fd
+            case .failure(let failure): throw EngineError.fatal(failure.message)
+            }
+        }
+
+        static func listener(bind: String, port: Int) -> Result<Int32, BindFailure> {
+            var where_ = in_addr()
+            guard HTTP.parseBind(bind) != nil, inet_pton(AF_INET, bind, &where_) == 1 else {
+                return .failure(BindFailure(message: "codex-computer-use: \(bind) is not an IPv4 address", code: EINVAL))
+            }
             let fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
             guard fd >= 0 else {
-                throw EngineError.fatal("codex-computer-use: cannot open TCP socket: "
-                    + String(cString: strerror(errno)))
+                let code = errno
+                return .failure(BindFailure(message: "codex-computer-use: cannot open TCP socket: "
+                    + String(cString: strerror(code)), code: code))
             }
             // The kernel and the dialog are children of this process: none may inherit
             // the listener, or the port would outlive the server.
@@ -124,7 +148,7 @@ extension HTTP {
             address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
             address.sin_family = sa_family_t(AF_INET)
             address.sin_port = UInt16(port).bigEndian
-            address.sin_addr = in_addr(s_addr: UInt32(INADDR_LOOPBACK).bigEndian)
+            address.sin_addr = where_
 
             let bound = withUnsafePointer(to: &address) { pointer in
                 pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
@@ -132,16 +156,103 @@ extension HTTP {
                 }
             }
             if bound != 0 {
-                let reason = String(cString: strerror(errno))
+                let code = errno
                 Darwin.close(fd)
-                throw EngineError.fatal("codex-computer-use: cannot bind 127.0.0.1:\(port): \(reason)")
+                return .failure(BindFailure(message: "codex-computer-use: cannot bind \(bind):\(port): "
+                    + String(cString: strerror(code)), code: code))
             }
             if Darwin.listen(fd, 32) != 0 {
-                let reason = String(cString: strerror(errno))
+                let code = errno
                 Darwin.close(fd)
-                throw EngineError.fatal("codex-computer-use: cannot listen on 127.0.0.1:\(port): \(reason)")
+                return .failure(BindFailure(message: "codex-computer-use: cannot listen on \(bind):\(port): "
+                    + String(cString: strerror(code)), code: code))
             }
-            return fd
+            return .success(fd)
+        }
+
+        /// The IPv4 addresses this Mac has at the moment, on interfaces that are up.
+        static func presentAddresses() -> [String] {
+            var head: UnsafeMutablePointer<ifaddrs>?
+            guard getifaddrs(&head) == 0 else { return [] }
+            defer { freeifaddrs(head) }
+            var found: [String] = []
+            var entry = head
+            while let current = entry {
+                entry = current.pointee.ifa_next
+                guard let address = current.pointee.ifa_addr, address.pointee.sa_family == sa_family_t(AF_INET),
+                      (Int32(current.pointee.ifa_flags) & IFF_UP) != 0 else { continue }
+                var inner = address.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
+                var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+                if inet_ntop(AF_INET, &inner, &text, socklen_t(INET_ADDRSTRLEN)) != nil {
+                    found.append(String(cString: text))
+                }
+            }
+            return found
+        }
+
+        /// What a server asked for `bind` binds: that address, or for `0.0.0.0` each
+        /// address in `present` (127.0.0.1 always, and first) and `0.0.0.0` last.
+        ///
+        /// Each is held by a socket of its own because a socket on `0.0.0.0` alone does
+        /// not keep others off the port: with `SO_REUSEADDR` anyone may bind
+        /// 127.0.0.1:port beside it, and connections to 127.0.0.1 then go to them,
+        /// token included (measured, FINDINGS "HTTP 传输"). An address held exactly
+        /// cannot be bound again. `0.0.0.0` stays for addresses this Mac gets later.
+        static func listenAddresses(bind: String, present: [String]) -> [String] {
+            guard bind == HTTP.anyBind else { return [bind] }
+            var exact = [HTTP.defaultBind]
+            for address in present where HTTP.parseBind(address) != nil && address != HTTP.anyBind
+                && !exact.contains(address) {
+                exact.append(address)
+            }
+            return exact + [HTTP.anyBind]
+        }
+
+        /// The sockets of a server on `bind`, by address. An address that is taken is
+        /// an error (whoever has it would be sent what belongs here); one that went
+        /// away between being listed and being bound is left out.
+        static func openListeners(bind: String, port: Int,
+                                  present: [String] = presentAddresses()) throws -> [(address: String, fd: Int32)] {
+            try hold(listenAddresses(bind: bind, present: present), port: port,
+                     mayBeGone: { $0 != bind && $0 != HTTP.defaultBind })
+        }
+
+        /// A socket on each of `addresses`, or none at all.
+        static func hold(_ addresses: [String], port: Int,
+                         mayBeGone: (String) -> Bool) throws -> [(address: String, fd: Int32)] {
+            var held: [(address: String, fd: Int32)] = []
+            for address in addresses {
+                switch listener(bind: address, port: port) {
+                case .success(let fd):
+                    held.append((address, fd))
+                case .failure(let failure):
+                    if failure.code == EADDRNOTAVAIL, mayBeGone(address) { continue }
+                    for one in held { Darwin.close(one.fd) }
+                    throw EngineError.fatal(failure.message)
+                }
+            }
+            return held
+        }
+
+        /// How often a server on every address looks for addresses it does not hold yet.
+        static let addressesEvery: TimeInterval = 2
+
+        /// This end of a connection, as the client must have named it in `Host`: the
+        /// listener's own address, or with a listener on every address the one this
+        /// client came in on. `0.0.0.0` when that cannot be read, which no `Host` matches.
+        static func localAddress(of fd: Int32, bind: String) -> String {
+            guard bind == HTTP.anyBind else { return bind }
+            var storage = sockaddr_in()
+            var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+            let read = withUnsafeMutablePointer(to: &storage) { pointer in
+                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &length) }
+            }
+            guard read == 0, storage.sin_family == sa_family_t(AF_INET) else { return HTTP.anyBind }
+            var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+            guard inet_ntop(AF_INET, &storage.sin_addr, &text, socklen_t(INET_ADDRSTRLEN)) != nil else {
+                return HTTP.anyBind
+            }
+            return String(cString: text)
         }
 
         /// Signal the accept loop and any reading connections to stop.
@@ -179,11 +290,17 @@ extension HTTP {
         /// (`128 + signum` when stopped by a signal, else `0`).
         func run() throws -> Int32 {
             Server.rollOverLogFile()
-            let listener = try Server.bindLoopback(port: port)
-            emitLog("http server listening on http://127.0.0.1:\(port)/mcp (pid \(getpid()))")
+            var listeners = try Server.openListeners(bind: bind, port: port)
+            emitLog("http server listening on http://\(bind):\(port)/mcp (pid \(getpid()))")
+            if !HTTP.isLoopback(bind) {
+                emitLog("listening beyond this Mac: whoever can reach \(bind):\(port) and holds the token drives "
+                    + "this Mac, and the token crosses the network unencrypted")
+            }
+            var refused: Set<String> = []
+            var looked = Date()
 
             while !isStopping() {
-                var fds = [pollfd(fd: listener, events: Int16(POLLIN), revents: 0)]
+                var fds = listeners.map { pollfd(fd: $0.fd, events: Int16(POLLIN), revents: 0) }
                 if wakeRead >= 0 {
                     fds.append(pollfd(fd: wakeRead, events: Int16(POLLIN), revents: 0))
                 }
@@ -193,18 +310,24 @@ extension HTTP {
                     break
                 }
                 if isStopping() { break }
-                if ready > 0, (fds[0].revents & Int16(POLLIN)) != 0 {
-                    let client = accept(listener, nil, nil)
-                    if client >= 0 {
-                        acceptConnection(client)
+                if ready > 0 {
+                    for (index, one) in listeners.enumerated() where (fds[index].revents & Int16(POLLIN)) != 0 {
+                        let client = accept(one.fd, nil, nil)
+                        if client >= 0 {
+                            acceptConnection(client)
+                        }
                     }
+                }
+                if bind == HTTP.anyBind, Date().timeIntervalSince(looked) >= Server.addressesEvery {
+                    looked = Date()
+                    holdNewAddresses(&listeners, &refused)
                 }
                 if idle > 0 {
                     releaseIdleEngineIfNeeded()
                 }
             }
 
-            Darwin.close(listener)
+            for one in listeners { Darwin.close(one.fd) }
             throttle.flush(policy: (try? Policy.load()) ?? Policy())
             shutDownEngine()
             emitLog("http server stopped")
@@ -213,6 +336,24 @@ extension HTTP {
             let sig = stopSignal
             engineLock.unlock()
             return sig > 0 ? 128 + sig : 0
+        }
+
+        /// Hold, each with a socket of its own, the addresses this Mac has got since the
+        /// last look. One that somebody else holds already is said once in the log:
+        /// what clients send there does not come here.
+        private func holdNewAddresses(_ listeners: inout [(address: String, fd: Int32)], _ refused: inout Set<String>) {
+            let wanted = Server.listenAddresses(bind: bind, present: Server.presentAddresses())
+            for address in wanted where !listeners.contains(where: { $0.address == address }) {
+                switch Server.listener(bind: address, port: port) {
+                case .success(let fd):
+                    listeners.append((address, fd))
+                    refused.remove(address)
+                case .failure(let failure):
+                    if failure.code == EADDRINUSE, refused.insert(address).inserted {
+                        emitLog("another process holds \(address):\(port): what clients send there reaches it, not this server")
+                    }
+                }
+            }
         }
 
         /// Enforce the 16-connection cap on `client` and serve it on a detached thread.
@@ -252,10 +393,11 @@ extension HTTP {
             var eof = false
             var chunk = [UInt8](repeating: 0, count: 16_384)
             let validHead: ValidHead
+            let address = Server.localAddress(of: fd, bind: bind)
 
             // Phase 1: read and validate the head (rules 1-14) before reading the body.
             while true {
-                switch HTTP.inspectHead(buffer, port: port, token: token, complete: eof) {
+                switch HTTP.inspectHead(buffer, address: address, port: port, token: token, complete: eof) {
                 case .refused(let answer, let why):
                     recordRefusal(why)
                     sendAndDrainError(fd: fd, answer: answer)

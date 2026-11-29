@@ -75,6 +75,12 @@ enum Headless {
         store.draft.approvalsMinutes = 45
         await store.save()
         check("a draft is saved", store.saveError == nil && !store.unsaved, store.saveError ?? "still unsaved")
+        check("for a moment after a save the bar stays up to say so",
+              store.justSaved && store.saveBarShown
+                && SaveBar.saying(error: false, unsaved: false) == .saved
+                && SaveBar.saying(error: false, unsaved: true) == .waiting
+                && SaveBar.saying(error: true, unsaved: true) == .failed
+                && SaveBar.saying(error: true, unsaved: false) == .failed)
         let written = (try? JSONSerialization.jsonObject(
             with: Data(contentsOf: URL(fileURLWithPath: store.policyPath)))) as? [String: Any] ?? [:]
         check("the file holds it", written["mode"] as? String == "ask"
@@ -87,8 +93,11 @@ enum Headless {
         check("a draft the engine refuses is not written", store.saveError != nil
               && ((try? String(contentsOfFile: store.policyPath, encoding: .utf8)) ?? "").contains("\"ask\""),
               store.saveError ?? "no error")
+        check("a save that failed keeps the bar up for as long as it is not put right", store.saveBarShown)
         store.revert()
         check("revert goes back to what the file holds", store.draft.mode == "ask" && !store.unsaved)
+        try? await Task.sleep(for: .seconds(Motion.savedFor + 0.4))
+        check("with nothing waiting and nothing wrong, the bar leaves", !store.justSaved && !store.saveBarShown)
 
         await store.reloadApprovals()
         let before = store.approvals.count
@@ -474,8 +483,10 @@ enum Headless {
         let callsFile = scratch + "/fake-cua-calls.log"
         let modeFile = scratch + "/fake-cua-mode"
         let fakeCua = scratch + "/fake-cua"
+        let stdinFile = scratch + "/fake-cua-stdin"
         let fakeScript = """
             #!/bin/sh
+            cat > \(Engine.quoted(stdinFile))
             printf 'argc=%d' "$#" >> \(Engine.quoted(callsFile))
             for arg in "$@"; do
               printf ' [%s]' "$arg" >> \(Engine.quoted(callsFile))
@@ -486,7 +497,11 @@ enum Headless {
               exit 1
             fi
             printf '[codex-computer-use] installed LaunchAgent\\n' >&2
-            printf '{"url":"http://127.0.0.1:47318/mcp","tokenFile":"/tmp/fake","label":"com.codex-computer-use.http","port":47318}\\n'
+            if [ "$(cat \(Engine.quoted(modeFile)))" = "moved" ]; then
+              printf '{"url":"http://127.0.0.1:48000/mcp","tokenFile":"/tmp/fake","port":48000,"bind":"127.0.0.1","tokenReplaced":true}\\n'
+              exit 0
+            fi
+            printf '{"url":"http://127.0.0.1:47318/mcp","tokenFile":"/tmp/fake","label":"com.codex-computer-use.http","port":47318,"tokenReplaced":false}\\n'
             exit 0
             """
         try? (fakeScript + "\n").write(toFile: fakeCua, atomically: true, encoding: .utf8)
@@ -547,6 +562,76 @@ enum Headless {
         fakeStore.commandRunning = false
         check("setHTTP does nothing while commandRunning is set",
               busyCalls.isEmpty && stayedRunning, "calls=\(busyCalls) stayedRunning=\(stayedRunning)")
+
+        // Where the listener is, and its token: each one command of the engine's.
+        resetCalls("ok")
+        await fakeStore.setHTTP(true, port: 48_000, bind: "192.168.1.20")
+        let movedCalls = readCalls()
+        check("setHTTP with a place runs --install-http with that port and address, once",
+              movedCalls == ["argc=5 [--install-http] [--port] [48000] [--bind] [192.168.1.20]"]
+                && Store.httpArguments(on: true) == ["--install-http"]
+                && Store.httpArguments(on: true, port: 1024) == ["--install-http", "--port", "1024"]
+                && Store.httpArguments(on: false, port: 48_000, bind: "0.0.0.0") == ["--remove-http"],
+              "calls=\(movedCalls)")
+
+        let secret = "My-Own.Token~0123456789+abc/XYZ=="
+        resetCalls("ok")
+        await fakeStore.replaceHTTPToken(secret)
+        let ownCalls = readCalls()
+        let handed = (try? String(contentsOfFile: stdinFile, encoding: .utf8)) ?? ""
+        let ownNote = fakeStore.httpNote
+        check("a token of the user's own goes to the engine on its stdin and is in no argument, note or output",
+              ownCalls == ["argc=1 [--set-http-token]"] && handed == secret
+                && !ownCalls.joined().contains(secret) && !ownNote.isEmpty && !ownNote.contains(secret)
+                && !fakeStore.httpFailed && fakeStore.commandOutput.isEmpty && !fakeStore.commandRunning,
+              "calls=\(ownCalls) note=\(ownNote)")
+
+        resetCalls("ok")
+        await fakeStore.replaceHTTPToken(nil)
+        let randomCalls = readCalls()
+        let nothingHanded = ((try? String(contentsOfFile: stdinFile, encoding: .utf8)) ?? "?").isEmpty
+        check("a new random token is asked for with --new-http-token and nothing on stdin",
+              randomCalls == ["argc=1 [--new-http-token]"] && nothingHanded && !fakeStore.httpFailed,
+              "calls=\(randomCalls)")
+
+        resetCalls("fail")
+        await fakeStore.replaceHTTPToken(secret)
+        check("what the engine says when it refuses is shown in the panel, without the token",
+              fakeStore.httpFailed && fakeStore.httpNote == "simulated http failure" && !fakeStore.httpNote.contains(secret),
+              "note=\(fakeStore.httpNote)")
+        resetCalls("ok")
+        await fakeStore.setHTTP(true)
+        check("the panel's note is cleared by the next thing that works",
+              !fakeStore.httpFailed && fakeStore.httpNote.isEmpty, "note=\(fakeStore.httpNote)")
+        resetCalls("moved")
+        await fakeStore.setHTTP(true, port: 48_000)
+        let movedNote = fakeStore.httpNote
+        resetCalls("ok")
+        await fakeStore.setHTTP(true, port: 48_000)
+        check("when the engine says a move replaced the token, the panel says so; when it kept the token, it says nothing",
+              !movedNote.isEmpty && !fakeStore.httpFailed && fakeStore.httpNote.isEmpty && fakeStore.commandOutput.isEmpty,
+              "moved=\(movedNote) kept=\(fakeStore.httpNote)")
+
+        let long = String(repeating: "a", count: 257)
+        check("a typed token and a typed address are judged by the engine's rules, in words without the token",
+              HTTPStatus.tokenProblem(secret) == nil && HTTPStatus.tokenProblem(String(repeating: "a", count: 16)) == nil
+                && HTTPStatus.tokenProblem("short") != nil && HTTPStatus.tokenProblem(long) != nil
+                && HTTPStatus.tokenProblem("has a space in it 12") != nil
+                && HTTPStatus.tokenProblem("short") != HTTPStatus.tokenProblem("has a space in it 12")
+                && !(HTTPStatus.tokenProblem("has a space in it 12") ?? "").contains("has a space")
+                && HTTPStatus.bindProblem("127.0.0.1") == nil && HTTPStatus.bindProblem("0.0.0.0") == nil
+                && HTTPStatus.bindProblem("localhost") != nil && HTTPStatus.bindProblem("::1") != nil
+                && HTTPStatus.bindProblem("") != nil)
+        let reachHere = HTTPPanel.reach("127.0.0.1"), reachWide = HTTPPanel.reach("0.0.0.0")
+        let reachLan = HTTPPanel.reach("192.168.1.20"), reachBad = HTTPPanel.reach("localhost")
+        let reported = HTTPStatus(["installed": true, "bind": "0.0.0.0", "port": 48_000,
+                                   "url": "http://127.0.0.1:48000/mcp"])
+        check("the panel says who can reach the listener: this Mac alone, other devices too, or that the address is wrong",
+              reachHere.tint == Theme.muted && reachWide.tint == Theme.amber && reachLan.tint == Theme.amber
+                && reachBad.tint == Theme.red && reachWide.text == reachLan.text && reachHere.text != reachWide.text
+                && reported.bind == "0.0.0.0" && reported.exposed && !HTTPStatus().exposed
+                && HTTPStatus(["bind": "nonsense"]).bind == "127.0.0.1",
+              "\(reachHere.text) | \(reachWide.text) | \(reachBad.text)")
 
         resetCalls("ok")
         Engine.locator = { throw ConsoleEngineError.notFound }
@@ -623,7 +708,7 @@ enum Headless {
             return RootView()
         }
         func whole(_ page: Page) -> some View {
-            PageView(page: page).background(Theme.pageShade).background(Theme.ground)
+            PageArea(page: page).background(Theme.pageShade).background(Theme.ground)
         }
         for page in Page.allCases {
             await draw(window(page), store, size, "\(folder)/\(page.rawValue).png")
@@ -635,7 +720,7 @@ enum Headless {
         // Pages that are longer than the window, drawn whole.
         Preferences.store.set(true, forKey: PiP.enabled)
         for (page, height) in [(Page.overview, 820.0), (.permissions, 1380), (.sites, 1180),
-                               (.guide, 1700), (.status, 1300), (.settings, 1040)] {
+                               (.guide, 1700), (.status, 1400), (.settings, 1040)] {
             await draw(whole(page), store, NSSize(width: 896, height: height),
                        "\(folder)/\(page.rawValue)-full.png")
         }
@@ -657,6 +742,8 @@ enum Headless {
         model.aspect = stage.width / stage.height
         model.video.contents = picture(page, stage, scale: 1)?.cgImage
         behind.orderOut(nil)
+        // Without its shadow: that is another window, and a masked layer does not come
+        // out in a picture drawn off screen. `--pip-look` shows it on the real panel.
         await draw(PiPView(model: model).padding(16), store,
                    PiP.panelSize(width: PiP.defaultWidth, aspect: model.aspect).padded(16), "\(folder)/pip.png")
         // The runtime page with a list from the feed and a download under way. The
@@ -805,6 +892,34 @@ enum Headless {
             print("\(name): \(frames.count) frames at \(frames.map { $0.0 }) ms")
             try? await Task.sleep(for: .milliseconds(400))
         }
+        // The same for what else moves: one page for another, a choice gliding to the
+        // next segment while the save bar comes up, and the bar saying "saved" and
+        // leaving. The save is a real one, into the state folder this was started with.
+        func record(_ name: String, for time: TimeInterval, every pause: Int = 16, _ change: () async -> Void) async {
+            var frames: [(Int, NSBitmapImageRep)] = []
+            let began = Date()
+            await change()
+            while Date().timeIntervalSince(began) < time {
+                try? await Task.sleep(for: .milliseconds(pause))
+                if let frame = picture(hosting, size, scale: 0.5) {
+                    frames.append((Int(Date().timeIntervalSince(began) * 1000), frame))
+                }
+            }
+            for (at, frame) in frames {
+                try? frame.representation(using: .png, properties: [:])?
+                    .write(to: URL(fileURLWithPath: String(format: "%@/%@-%04d.png", folder, name, at)))
+            }
+            print("\(name): \(frames.count) frames at \(frames.map { $0.0 }) ms")
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        await record("turn", for: 0.45) { store.page = .sites }
+        await record("back", for: 0.45) { store.page = .permissions }
+        let other = store.draft.mode == "ask" ? "allowlist" : "ask"
+        await record("edit", for: 0.7) { store.draft.mode = other }
+        await record("save", for: Motion.savedFor + 0.9, every: 60) { await store.save() }
+        store.draft.mode = store.draft.mode == "ask" ? "allowlist" : "ask"
+        try? await Task.sleep(for: .milliseconds(Int((Motion.savedFor + 0.6) * 1000)))
+        await record("revert", for: 0.7) { store.revert() }
         window.orderOut(nil)
     }
 }

@@ -103,7 +103,7 @@ struct SettingsPage<Content: View>: View {
 
     var body: some View {
         // Room for the save bar, so the last row can be scrolled clear of it.
-        PageScroll(bottom: store.unsaved || store.saveError != nil ? 84 : 30) {
+        PageScroll(bottom: store.saveBarShown ? 84 : 30) {
             VStack(alignment: .leading, spacing: 26) {
                 PageHeader(page: page)
                 content()
@@ -179,16 +179,19 @@ struct AppListEditor: View {
                 if index > 0 { RowDivider() }
                 HStack {
                     AppRow(entry: entry, app: store.app(for: entry))
-                    RemoveButton { entries.removeAll { $0 == entry } }
+                    RemoveButton { withAnimation(Motion.list) { entries.removeAll { $0 == entry } } }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
+                .transition(.opacity)
             }
         }
         .sheet(isPresented: $picking) {
             AppPicker(title: title, listed: entries) { chosen in
-                entries += chosen.filter { new in
-                    !entries.contains { $0.lowercased() == new.lowercased() }
+                withAnimation(Motion.list) {
+                    entries += chosen.filter { new in
+                        !entries.contains { $0.lowercased() == new.lowercased() }
+                    }
                 }
             }
         }
@@ -289,10 +292,11 @@ struct HostListEditor: View {
                     Text(host == "*" ? L("所有网站（*）", "Every site (*)") : host)
                         .font(host == "*" ? Theme.body : Theme.mono).foregroundStyle(Theme.text)
                     Spacer()
-                    RemoveButton { entries.removeAll { $0 == host } }
+                    RemoveButton { withAnimation(Motion.list) { entries.removeAll { $0 == host } } }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
+                .transition(.opacity)
             }
             RowDivider()
             HStack(spacing: 8) {
@@ -313,7 +317,7 @@ struct HostListEditor: View {
     private func addTyped() {
         let host = hostPattern(typed)
         guard !host.isEmpty else { return }
-        if !entries.contains(host) { entries.append(host) }
+        if !entries.contains(host) { withAnimation(Motion.list) { entries.append(host) } }
         typed = ""
     }
 }

@@ -1,13 +1,22 @@
 import Foundation
 import Security
 
-/// MCP over Streamable HTTP (protocol 2025-06-18) on `127.0.0.1`: the bearer token,
-/// the LaunchAgent, the status report, the refusal throttle, and the pure request
-/// validator shared by the listener and `--debug-dump http-decide`.
+/// MCP over Streamable HTTP (protocol 2025-06-18), on `127.0.0.1` unless the user
+/// names another address of this Mac: the bearer token, the LaunchAgent, the status
+/// report, the refusal throttle, and the pure request validator shared by the
+/// listener and `--debug-dump http-decide`.
 public enum HTTP {
     public static let defaultPort = 47318
     public static let portRange = 1024...65535
     public static let agentLabel = "com.codex-computer-use.http"
+    /// Where the listener is unless told otherwise: this Mac only.
+    public static let defaultBind = "127.0.0.1"
+    /// Every IPv4 address this Mac has.
+    public static let anyBind = "0.0.0.0"
+    /// A token being written, until it is renamed over the token file.
+    static let newSuffix = ".new"
+    /// A token the user chose is this long at least and at most; the one made here is 64.
+    public static let tokenLengths = 16...256
 
     static let tokenName = "http-token"
     static let logName = "http.log"
@@ -52,9 +61,10 @@ public enum HTTP {
         return port
     }
 
-    /// Resolve `--port`, else `CUA_HTTP_PORT`, else 47318. Returns `(nil, problem)`
-    /// for a usage error (exit 2).
-    static func resolvePort(_ explicit: String?,
+    /// Resolve `--port`, else `CUA_HTTP_PORT`, else what `installed` holds (the port
+    /// the LaunchAgent was last given), else 47318. Returns `(nil, problem)` for a
+    /// usage error (exit 2).
+    static func resolvePort(_ explicit: String?, installed: Int? = nil,
                             environment: [String: String] = Config.environment) -> (Int?, String?) {
         if let explicit {
             guard let port = parsePort(explicit) else {
@@ -68,7 +78,7 @@ public enum HTTP {
             }
             return (port, nil)
         }
-        return (defaultPort, nil)
+        return (installed.flatMap { portRange.contains($0) ? $0 : nil } ?? defaultPort, nil)
     }
 
     /// Seconds of engine inactivity before releasing the bridge and browser client;
@@ -92,7 +102,45 @@ public enum HTTP {
         return candidates.first(where: Config.isDirectory) ?? homeDir
     }
 
-    static func url(port: Int) -> String { "http://127.0.0.1:\(port)/mcp" }
+    /// An IPv4 address as four plain decimal numbers, or nil: no name, no IPv6, no
+    /// leading zero, nothing a resolver would have to be asked about.
+    public static func parseBind(_ raw: String) -> String? {
+        let parts = raw.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return nil }
+        for part in parts {
+            guard (1...3).contains(part.utf8.count), part.utf8.allSatisfy({ (0x30...0x39).contains($0) }),
+                  part == "0" || part.utf8.first != 0x30, let number = Int(part), number <= 255 else { return nil }
+        }
+        return raw
+    }
+
+    /// `--bind`, else `CUA_HTTP_BIND`, else what `installed` holds (the address the
+    /// LaunchAgent was last given), else 127.0.0.1. `(nil, problem)` is a usage error.
+    static func resolveBind(_ explicit: String?, installed: String? = nil,
+                            environment: [String: String] = Config.environment) -> (String?, String?) {
+        if let explicit {
+            guard let bind = parseBind(explicit) else {
+                return (nil, "--bind must be an IPv4 address of this Mac, such as 127.0.0.1, or 0.0.0.0 for all of them")
+            }
+            return (bind, nil)
+        }
+        if let raw = Config.given(environment["CUA_HTTP_BIND"]) {
+            guard let bind = parseBind(raw) else {
+                return (nil, "CUA_HTTP_BIND must be an IPv4 address of this Mac, such as 127.0.0.1, or 0.0.0.0 for all of them")
+            }
+            return (bind, nil)
+        }
+        return (installed.flatMap(parseBind) ?? defaultBind, nil)
+    }
+
+    /// True for an address only this Mac can reach.
+    public static func isLoopback(_ bind: String) -> Bool { bind.hasPrefix("127.") }
+
+    /// The address a client on this Mac is given. A listener on every address has no
+    /// one address of its own; from here it is reached at 127.0.0.1.
+    static func url(bind: String = defaultBind, port: Int) -> String {
+        "http://\(bind == anyBind ? defaultBind : bind):\(port)/mcp"
+    }
     static func tokenPath(in stateDir: String? = nil) -> String {
         Config.join(stateDir ?? Config.stateDir(), tokenName)
     }
@@ -108,15 +156,49 @@ public enum HTTP {
         (0x30...0x39).contains(byte) || (0x61...0x66).contains(byte)
     }
 
-    /// Constant-time comparison over all 64 bytes of the server's hex token.
+    /// What a token is made of: the characters RFC 6750 gives a bearer token.
+    static func isTokenByte(_ byte: UInt8) -> Bool {
+        switch byte {
+        case 0x30...0x39, 0x41...0x5A, 0x61...0x7A: return true
+        case 0x2D, 0x2E, 0x5F, 0x7E, 0x2B, 0x2F: return true    // - . _ ~ + /
+        default: return false
+        }
+    }
+
+    /// nil when `bytes` can be the token, else what is wrong with them, in words that
+    /// never repeat them. The one made here (64 hex digits) passes; so does anything
+    /// of the user's own that is long enough and can travel in an `Authorization` header.
+    public static func tokenProblem(_ bytes: [UInt8]) -> String? {
+        guard tokenLengths.contains(bytes.count) else {
+            return "the token must be \(tokenLengths.lowerBound) to \(tokenLengths.upperBound) characters long"
+        }
+        let padding = bytes.reversed().prefix { $0 == 0x3D }.count
+        guard padding < bytes.count, bytes.dropLast(padding).allSatisfy(isTokenByte) else {
+            return "the token may hold letters, digits and - . _ ~ + / only (and = at its end)"
+        }
+        return nil
+    }
+
+    /// Comparison over every byte of the server's token, in a time that depends on
+    /// that token's length alone.
     static func tokenMatches(_ candidate: ArraySlice<UInt8>, _ expected: [UInt8]) -> Bool {
-        guard expected.count == 64 else { return false }
-        var diff: UInt8 = candidate.count == 64 ? 0 : 1
-        for index in 0..<64 {
+        guard tokenLengths.contains(expected.count) else { return false }
+        var diff: UInt8 = candidate.count == expected.count ? 0 : 1
+        for index in 0..<expected.count {
             let got = index < candidate.count ? candidate[candidate.startIndex + index] : 0
             diff |= got ^ expected[index]
         }
         return diff == 0
+    }
+
+    /// 32 bytes from `SecRandomCopyBytes`, as 64 lowercase hex digits.
+    static func randomToken() -> [UInt8]? {
+        var random = [UInt8](repeating: 0, count: 32)
+        let generated = random.withUnsafeMutableBytes { buffer in
+            SecRandomCopyBytes(kSecRandomDefault, 32, buffer.baseAddress!)
+        }
+        guard generated == errSecSuccess else { return nil }
+        return Array(random.map { String(format: "%02x", $0) }.joined().utf8)
     }
 
     /// Read `<state>/http-token` when present, or create it with `0600` and 32 random
@@ -132,15 +214,10 @@ public enum HTTP {
                     + String(cString: strerror(errno)))
             }
             try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
-            var random = [UInt8](repeating: 0, count: 32)
-            let generated = random.withUnsafeMutableBytes { buffer in
-                SecRandomCopyBytes(kSecRandomDefault, 32, buffer.baseAddress!)
-            }
-            guard generated == errSecSuccess else {
+            guard let random = randomToken() else {
                 throw EngineError.fatal("codex-computer-use: cannot generate random token for \(path)")
             }
-            let text = random.map { String(format: "%02x", $0) }.joined() + "\n"
-            let bytes = Array(text.utf8)
+            let bytes = random + [0x0A]
             let previousMask = umask(0o177)
             let fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
             umask(previousMask)
@@ -206,7 +283,7 @@ public enum HTTP {
         guard (fileInfo.st_mode & 0o077) == 0 else {
             throw EngineError.fatal("codex-computer-use: token file \(path) must not grant permissions to group or others")
         }
-        var buffer = [UInt8](repeating: 0, count: 66)
+        var buffer = [UInt8](repeating: 0, count: tokenLengths.upperBound + 2)
         var total = 0
         while total < buffer.count {
             let got = buffer.withUnsafeMutableBytes { read(fd, $0.baseAddress! + total, $0.count - total) }
@@ -218,16 +295,59 @@ public enum HTTP {
             if got == 0 { break }
             total += got
         }
-        let validLength = total == 64 || (total == 65 && buffer[64] == 0x0A)
-        guard validLength, buffer[0..<64].allSatisfy(isLowerHex) else {
-            throw EngineError.fatal("codex-computer-use: token file \(path) must hold 64 lowercase hex digits")
+        // One line, with or without its newline.
+        let held = Array(buffer[0..<(total > 0 && buffer[total - 1] == 0x0A ? total - 1 : total)])
+        guard tokenProblem(held) == nil else {
+            throw EngineError.fatal("codex-computer-use: token file \(path) must hold one line of "
+                + "\(tokenLengths.lowerBound) to \(tokenLengths.upperBound) letters, digits and - . _ ~ + / (= at its end)")
         }
-        return Array(buffer[0..<64])
+        return held
+    }
+
+    /// Put `token` where `folder` keeps it, in one step: a new `0600` file, renamed
+    /// over whatever was there. Nothing of the token is in what this throws.
+    @discardableResult
+    static func storeToken(_ token: [UInt8], in folder: String) throws -> String {
+        let path = Config.join(folder, tokenName)
+        if let problem = tokenProblem(token) { throw EngineError.fatal("codex-computer-use: \(problem)") }
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        let fresh = path + newSuffix
+        unlink(fresh)
+        let previousMask = umask(0o177)
+        let fd = open(fresh, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+        umask(previousMask)
+        guard fd >= 0 else {
+            throw EngineError.fatal("codex-computer-use: cannot create token file \(fresh): "
+                + String(cString: strerror(errno)))
+        }
+        _ = fchmod(fd, 0o600)
+        let bytes = token + [0x0A]
+        var written = 0
+        while written < bytes.count {
+            let count = bytes.withUnsafeBytes { write(fd, $0.baseAddress! + written, bytes.count - written) }
+            if count < 0 {
+                if errno == EINTR { continue }
+                let reason = String(cString: strerror(errno))
+                Darwin.close(fd)
+                unlink(fresh)
+                throw EngineError.fatal("codex-computer-use: cannot write token file \(fresh): \(reason)")
+            }
+            written += count
+        }
+        _ = fsync(fd)
+        Darwin.close(fd)
+        guard rename(fresh, path) == 0 else {
+            let reason = String(cString: strerror(errno))
+            unlink(fresh)
+            throw EngineError.fatal("codex-computer-use: cannot replace token file \(path): \(reason)")
+        }
+        return path
     }
 
     // MARK: the LaunchAgent and status
 
-    static func agentPlist(port: Int, environment: [String: String] = Config.environment) -> [String: Any] {
+    static func agentPlist(port: Int, bind: String = defaultBind,
+                           environment: [String: String] = Config.environment) -> [String: Any] {
         var forwarded: [String: String] = [:]
         for key in forwardedEnvironment {
             if let value = environment[key], !value.isEmpty { forwarded[key] = value }
@@ -235,7 +355,10 @@ public enum HTTP {
         let state = stateDirForRead(environment)
         return [
             "Label": agentLabel,
-            "ProgramArguments": [Config.entry, "--http", "--port", String(port)],
+            // Port and address are both spelled out: what the agent finds in launchd's
+            // environment (`launchctl setenv CUA_HTTP_BIND …`) must not move it to a
+            // place that neither this file nor `--http-status` shows.
+            "ProgramArguments": [Config.entry, "--http", "--port", String(port), "--bind", bind],
             "EnvironmentVariables": forwarded,
             "RunAtLoad": true,
             "KeepAlive": true,
@@ -245,8 +368,9 @@ public enum HTTP {
         ]
     }
 
-    static func agentPlistText(port: Int, environment: [String: String] = Config.environment) -> String {
-        Guard.plistText(agentPlist(port: port, environment: environment))
+    static func agentPlistText(port: Int, bind: String = defaultBind,
+                               environment: [String: String] = Config.environment) -> String {
+        Guard.plistText(agentPlist(port: port, bind: bind, environment: environment))
     }
 
     static func pid(in printed: String) -> Int? {
@@ -275,28 +399,59 @@ public enum HTTP {
         return stateDirForRead(plain)
     }
 
-    private static func portInPlist(_ held: [String: Any]?) -> Int? {
+    private static func argument(_ flag: String, in held: [String: Any]?) -> String? {
         guard let arguments = held?["ProgramArguments"] as? [String] else { return nil }
         for (index, argument) in arguments.enumerated() {
-            if argument == "--port", index + 1 < arguments.count, let port = parsePort(arguments[index + 1]) {
-                return port
-            }
-            if argument.hasPrefix("--port="), let port = parsePort(String(argument.dropFirst("--port=".count))) {
-                return port
-            }
+            if argument == flag, index + 1 < arguments.count { return arguments[index + 1] }
+            if argument.hasPrefix(flag + "=") { return String(argument.dropFirst(flag.count + 1)) }
         }
         return nil
     }
 
+    private static func portInPlist(_ held: [String: Any]?) -> Int? {
+        argument("--port", in: held).flatMap(parsePort)
+    }
+
+    /// The address the installed agent listens on: 127.0.0.1 when its plist names none
+    /// (one written before the address could be chosen).
+    private static func bindInPlist(_ held: [String: Any]?) -> String? {
+        guard held != nil else { return nil }
+        guard let named = argument("--bind", in: held) else { return defaultBind }
+        return parseBind(named)
+    }
+
+    /// The port and the address of the agent as installed, for a command that names
+    /// neither: installing again is how the listener is restarted, and that must not
+    /// move it.
+    static func installedPlace() -> (port: Int?, bind: String?) {
+        let held = storedPlist()
+        return (portInPlist(held), bindInPlist(held))
+    }
+
     /// Write `com.codex-computer-use.http` and (re)load it, creating the token file
     /// when missing. Refuses without a stand-in before touching files or `launchctl`.
-    static func installAgent(port: Int, _ log: Guard.Log? = nil) -> (ok: Bool, answer: [String: Any]?, detail: String) {
+    static func installAgent(port: Int, bind: String = defaultBind,
+                             _ log: Guard.Log? = nil) -> (ok: Bool, answer: [String: Any]?, detail: String) {
         guard Guard.shimEntry() != nil else { return (false, nil, Guard.noStandIn) }
         let state = Config.stateDir()
         let tokenFile: String
+        // A listener that moves leaves its old place empty, and a client still
+        // registered there goes on sending the token to whoever binds it next. So the
+        // token that was good at the old place stops being good.
+        let held = storedPlist()
+        let moved = held != nil && (portInPlist(held) != port || bindInPlist(held) != bind)
         do {
-            _ = try loadOrCreateToken(in: state)
-            tokenFile = Config.join(state, tokenName)
+            if moved {
+                guard let fresh = randomToken() else {
+                    return (false, nil, "codex-computer-use: cannot generate a random token")
+                }
+                tokenFile = try storeToken(fresh, in: state)
+                log?("the listener moves: replaced \(tokenFile), the token that was good at the old place is not any more")
+                Audit.write((try? Policy.load()) ?? Policy(), ["event": "http_token", "source": "random", "moved": true])
+            } else {
+                _ = try loadOrCreateToken(in: state)
+                tokenFile = Config.join(state, tokenName)
+            }
         } catch {
             return (false, nil, (error as? EngineError)?.message ?? error.localizedDescription)
         }
@@ -304,11 +459,29 @@ public enum HTTP {
         do {
             try FileManager.default.createDirectory(
                 atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
-            try agentPlistText(port: port).write(toFile: path, atomically: false, encoding: .utf8)
+            try agentPlistText(port: port, bind: bind).write(toFile: path, atomically: false, encoding: .utf8)
             log?("installed LaunchAgent \(path)")
         } catch {
             return (false, nil, "cannot write \(path): \(error.localizedDescription)")
         }
+        if let problem = reload(path) { return (false, nil, problem) }
+        if !isLoopback(bind) {
+            log?("listening beyond this Mac (\(bind)): whoever can reach that address and holds the token "
+                + "drives this Mac, and the token crosses the network unencrypted")
+        }
+        let report: [String: Any] = [
+            "url": url(bind: bind, port: port),
+            "tokenFile": tokenFile,
+            "label": agentLabel,
+            "port": port,
+            "bind": bind,
+            "tokenReplaced": moved,
+        ]
+        return (true, report, path)
+    }
+
+    /// Unload the job and load the plist at `path`: nil, or why launchd would not.
+    private static func reload(_ path: String) -> String? {
         unload()
         var loaded = runLaunchctl(["bootstrap", Guard.domain(), path])
         var asked = 0
@@ -321,15 +494,40 @@ public enum HTTP {
         }
         if loaded?.status != 0 {
             let reason = loaded?.err.trimmingCharacters(in: .whitespacesAndNewlines) ?? "launchctl failed"
-            return (false, nil, "launchctl bootstrap failed: \(reason.isEmpty ? "launchctl failed" : reason)")
+            return "launchctl bootstrap failed: \(reason.isEmpty ? "launchctl failed" : reason)"
         }
-        let report: [String: Any] = [
-            "url": url(port: port),
-            "tokenFile": tokenFile,
-            "label": agentLabel,
-            "port": port,
-        ]
-        return (true, report, path)
+        return nil
+    }
+
+    /// Replace the token, with `custom` or (nil) a new random one, where the installed
+    /// agent keeps it, else where this caller would; a loaded listener is started
+    /// again, since it reads the token once. The plist is not rewritten: the agent
+    /// keeps the place and the state folder it was installed with. Nothing here says
+    /// what the token is.
+    static func replaceToken(_ custom: [UInt8]?, _ log: Guard.Log? = nil) -> (ok: Bool, answer: [String: Any]?, detail: String) {
+        guard Guard.shimEntry() != nil else { return (false, nil, Guard.noStandIn) }
+        if let custom, let problem = tokenProblem(custom) { return (false, nil, "codex-computer-use: \(problem)") }
+        guard let token = custom ?? randomToken() else {
+            return (false, nil, "codex-computer-use: cannot generate a random token")
+        }
+        let held = storedPlist()
+        let tokenFile: String
+        do {
+            tokenFile = try storeToken(token, in: agentStateDir(held) ?? Config.stateDir())
+        } catch {
+            return (false, nil, (error as? EngineError)?.message ?? error.localizedDescription)
+        }
+        log?("replaced \(tokenFile)")
+        Audit.write((try? Policy.load()) ?? Policy(), ["event": "http_token", "source": custom == nil ? "random" : "custom"])
+        var restarted = false
+        if held != nil, runLaunchctl(["print", agentTarget()])?.status == 0 {
+            if let problem = reload(agentPlistPath()) {
+                return (false, nil, "the token was replaced, but the listener did not start again: \(problem)")
+            }
+            restarted = true
+        }
+        return (true, ["tokenFile": tokenFile, "source": custom == nil ? "random" : "custom", "restarted": restarted],
+                tokenFile)
     }
 
     /// How often a job told to go is looked at, and how many times: five seconds in all.
@@ -363,6 +561,8 @@ public enum HTTP {
         if let installed = agentStateDir(storedPlist()).map({ Config.join($0, tokenName) }), !tokens.contains(installed) {
             tokens.insert(installed, at: 0)
         }
+        // And what a replacement that was cut short left beside each: it holds a token.
+        tokens += tokens.map { $0 + newSuffix }
         unload()
         for target in [agentPlistPath()] + tokens {
             if unlink(target) == 0 {
@@ -381,6 +581,8 @@ public enum HTTP {
         let installed = held != nil
         let envPort = Config.given(Config.environment["CUA_HTTP_PORT"]).flatMap(parsePort)
         let port = portInPlist(held) ?? envPort ?? defaultPort
+        let envBind = Config.given(Config.environment["CUA_HTTP_BIND"]).flatMap(parseBind)
+        let bind = bindInPlist(held) ?? envBind ?? defaultBind
         let tokenFile = Config.join(agentStateDir(held) ?? stateDirForRead(), tokenName)
         var linkInfo = stat()
         let tokenPresent = lstat(tokenFile, &linkInfo) == 0 && (linkInfo.st_mode & S_IFMT) == S_IFREG
@@ -394,7 +596,8 @@ public enum HTTP {
             "state": jobState ?? NSNull(),
             "pid": jobPid ?? NSNull(),
             "port": port,
-            "url": url(port: port),
+            "bind": bind,
+            "url": url(bind: bind, port: port),
             "tokenFile": tokenFile,
             "tokenPresent": tokenPresent,
         ]
@@ -559,10 +762,11 @@ public enum HTTP {
         case dispatch(message: [String: Any], id: Any, method: String, params: [String: Any])
     }
 
-    /// Pure decision from raw request bytes, listening port, and 64-byte lowercase
-    /// hex token to either an immediate HTTP answer or a parsed JSON-RPC request.
-    static func decide(_ raw: Data, port: Int, token: [UInt8]) -> Decision {
-        switch inspectHead(raw, port: port, token: token, complete: true) {
+    /// Pure decision from raw request bytes, the address and port the connection
+    /// came in on, and the token to either an immediate HTTP answer or a parsed
+    /// JSON-RPC request.
+    static func decide(_ raw: Data, address: String = defaultBind, port: Int, token: [UInt8]) -> Decision {
+        switch inspectHead(raw, address: address, port: port, token: token, complete: true) {
         case .needMore:
             return .refused(Answer.error(400), why: "request_line")
         case .refused(let answer, let why):
@@ -575,7 +779,12 @@ public enum HTTP {
     /// Evaluate rules 1-14 on the bytes received so far. When `complete` is false and
     /// the empty line has not arrived yet (still within 16,384 bytes and 64 headers),
     /// `.needMore` tells the socket reader to keep reading.
-    static func inspectHead(_ data: Data, port: Int, token: [UInt8], complete: Bool) -> HeadOutcome {
+    ///
+    /// `address` is this end of the connection: 127.0.0.1 unless the listener was
+    /// given another address, and with a listener on every address the one this
+    /// client reached it at.
+    static func inspectHead(_ data: Data, address: String = defaultBind, port: Int, token: [UInt8],
+                            complete: Bool) -> HeadOutcome {
         let scanLimit = min(data.count, maxHeadBytes + 2)
         let prefix = [UInt8](data.prefix(scanLimit))
         var lines: [ArraySlice<UInt8>] = []
@@ -673,10 +882,12 @@ public enum HTTP {
             return .refused(Answer.error(400), why: "host_header")
         }
 
-        // Rule 5: Host is 127.0.0.1:<port>. Not `localhost`: a client given that name
-        // may try ::1 first, where this server does not listen and anyone may, and
-        // the token is in the request it sends there. A URL that never works is not kept.
-        guard isAllowedHost(hosts[0].valueBytes, port: port) else {
+        // Rule 5: Host is <address>:<port>, the numbers the connection came in on. A
+        // name never passes, so a page that points its own name at this Mac gets
+        // nowhere. Nor does `localhost`: a client given that name may try ::1 first,
+        // where this server does not listen and anyone may, and the token is in the
+        // request it sends there. A URL that never works is not kept.
+        guard isAllowedHost(hosts[0].valueBytes, address: address, port: port) else {
             return .refused(Answer.error(403), why: "host")
         }
 
@@ -814,8 +1025,10 @@ public enum HTTP {
         bytes.map { (0x41...0x5A).contains($0) ? $0 + 32 : $0 }
     }
 
-    private static func isAllowedHost(_ bytes: [UInt8], port: Int) -> Bool {
-        bytes.elementsEqual("127.0.0.1:\(port)".utf8)
+    private static func isAllowedHost(_ bytes: [UInt8], address: String, port: Int) -> Bool {
+        // What is not a plain IPv4 address (a connection whose end could not be read)
+        // matches nothing.
+        parseBind(address) != nil && address != anyBind && bytes.elementsEqual("\(address):\(port)".utf8)
     }
 
     private static func isValidBearer(_ bytes: [UInt8], token: [UInt8]) -> Bool {

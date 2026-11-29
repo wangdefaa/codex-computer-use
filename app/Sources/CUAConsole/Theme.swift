@@ -94,6 +94,44 @@ enum Theme {
     static let caption = Font.system(size: 11.5)
 }
 
+/// How things move: briefly, and all of it decided here. With Reduce Motion on,
+/// what would slide fades in place and what would glide jumps.
+enum Motion {
+    /// A page taking the place of another: it waits a moment for the one that
+    /// leaves, so the two are never both there to be read through each other.
+    static let page = Animation.easeOut(duration: 0.2).delay(0.05)
+    /// How long the page that leaves takes to go.
+    static let pageLeaving = Animation.easeOut(duration: 0.09)
+    /// The mark of what is chosen, gliding to the next choice: a sidebar row, a segment.
+    static let choice = Animation.spring(response: 0.3, dampingFraction: 0.86)
+    /// The save bar coming up from the bottom of the page and going back.
+    static let bar = Animation.spring(response: 0.38, dampingFraction: 0.84)
+    /// A row joining or leaving a list.
+    static let list = Animation.easeInOut(duration: 0.2)
+    /// A state changing where it stands: a word, a tint, a dimmed block.
+    static let state = Animation.easeInOut(duration: 0.18)
+    /// How long the save bar says "saved" before it leaves.
+    static let savedFor: TimeInterval = 1.5
+
+    /// How far below its place a page starts.
+    static let pageRise: CGFloat = 8
+}
+
+extension AnyTransition {
+    /// One page for another: the old one is gone almost at once, the new one fades
+    /// in while it comes up the last few points.
+    static func pageTurn(still: Bool) -> AnyTransition {
+        .asymmetric(
+            insertion: still ? .opacity : .opacity.combined(with: .offset(y: Motion.pageRise)),
+            removal: .opacity.animation(Motion.pageLeaving))
+    }
+
+    /// The save bar: up from under the edge, or with Reduce Motion just there.
+    static func bar(still: Bool) -> AnyTransition {
+        still ? .opacity : .move(edge: .bottom).combined(with: .opacity)
+    }
+}
+
 /// The desktop, blurred, behind the whole window.
 struct VisualEffect: NSViewRepresentable {
     var material: NSVisualEffectView.Material = .sidebar
@@ -290,6 +328,9 @@ extension ButtonStyle where Self == QuietButtonStyle {
 /// A choice among a few, all in sight.
 struct Segmented<Value: Hashable>: View {
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var still
+    /// One thumb, which glides from the segment that was chosen to the one that is.
+    @Namespace private var thumb
     @Binding var selection: Value
     let options: [(Value, String)]
 
@@ -309,8 +350,12 @@ struct Segmented<Value: Hashable>: View {
                         .lineLimit(1)
                         .padding(.horizontal, 11)
                         .frame(height: 22)
-                        .background(chosen ? Theme.thumb : Color.clear,
-                                    in: RoundedRectangle(cornerRadius: 5.5, style: .continuous))
+                        .background {
+                            if chosen {
+                                RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Theme.thumb)
+                                    .matchedGeometryEffect(id: "thumb", in: thumb)
+                            }
+                        }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -320,6 +365,7 @@ struct Segmented<Value: Hashable>: View {
         .background(Theme.track, in: RoundedRectangle(cornerRadius: 7.5, style: .continuous))
         .opacity(enabled ? 1 : 0.45)
         .fixedSize()
+        .animation(still ? nil : Motion.choice, value: selection)
     }
 }
 
@@ -356,6 +402,18 @@ struct IconTile: View {
     let symbol: String
     var size: CGFloat = 26
     var tint: Color = Theme.text2
+    /// The box the tile sits in the middle of, when it stands beside app icons: an
+    /// app's icon is drawn with a margin inside its own box, so a tile that filled
+    /// the same box would look a size larger than the icon next to it.
+    var box: CGFloat?
+
+    /// The part of an app icon's box its plate takes (824 of 1024).
+    static let plate: CGFloat = 0.82
+
+    /// A tile that reads as the same size as an app icon drawn `box` points wide.
+    static func matching(_ symbol: String, box: CGFloat, tint: Color = Theme.text2) -> IconTile {
+        IconTile(symbol: symbol, size: (box * plate).rounded(), tint: tint, box: box)
+    }
 
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
@@ -365,6 +423,7 @@ struct IconTile: View {
                 Image(systemName: symbol).font(.system(size: size * 0.46, weight: .regular))
                     .foregroundStyle(tint)
             }
+            .frame(width: box ?? size, height: box ?? size)
     }
 }
 

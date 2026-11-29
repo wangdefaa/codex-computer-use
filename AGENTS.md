@@ -29,7 +29,7 @@ SkyComputerUseService → 从自身 PATH 解析 codex app-server → 命中 `cua
 | 12 | CUA Console（`app/Sources/CUAConsole`）是界面不是引擎：不连服务、不讲 MCP，不自己写策略、审批或运行时——这些在进程内走 `CUAEngine` 的 `Manage.run`、`Vendor.fetch` / `install` / `restore`、`HTTP.status`；要装 LaunchAgent、起服务的（状态页的服务按钮、HTTP 开关）交给包里的 `cua`。`Guard.standIn` 只有 `cua` 设，没设的进程不写 `<state>/bin/codex`、不装 agent。「说明」页只显示接入命令，不替用户登记。显示偏好存 `UserDefaults`，不进策略文件。画中画只读审计日志和屏幕：不向服务或引擎要事件，画面不落盘 | 两套校验漂移 |
 | 13 | 对 `Config.consoleBundleID` 的拒绝写死在授权里、排在本地 deny 之前，不可配置、不可审批 | agent 点管理界面给自己放行 |
 | 14 | 授权弹窗谁来画都不动规则：`CUAConsole --approve` 只回一个答案；锁文件、超时、默认拒绝、审计、写名单、写 `approvals.json` 全在发问的那个 `cua` 进程里。没给出四种回答之一就回落到 `osascript`，不得当成允许 | 界面的毛病变成放行 |
-| 15 | HTTP 传输（`cua --http`）默认关，只绑 IPv4 的 `127.0.0.1`。每个请求：`Host` 恰好是 `127.0.0.1:<端口>`（不认 `localhost`）、没有 `Origin`、带对的令牌，按 `HTTP.inspectHead` 的顺序判，不回 `Access-Control-*`。令牌只在 `<state>/http-token`（0600），不进 plist、参数、环境、日志、审计、任何输出。和 stdio 同一份分发，策略、弹窗、审计都在这个进程里；请求里的东西不进日志，被拒的只记计数 | 网页或别的进程能驱动这台 Mac；令牌泄露 |
+| 15 | HTTP 传输（`cua --http`）默认关，默认只绑 IPv4 的 `127.0.0.1`。别的地址只在用户自己给出时才绑（`--bind` / `CUA_HTTP_BIND` / 管理界面；IPv4 字面量，`0.0.0.0` 是全部），从不绑 IPv6，agent 和测试不替用户改。每个请求：`Host` 恰好是「这条连接落在的地址:<端口>」（数字对数字，不认 `localhost` 和任何域名）、没有 `Origin`、带对的令牌，按 `HTTP.inspectHead` 的顺序判，不回 `Access-Control-*`。令牌只在 `<state>/http-token`（0600），不进 plist、参数、环境、日志、审计、任何输出；用户自定的从标准输入进来（`--set-http-token`），16–256 个字符。和 stdio 同一份分发，策略、弹窗、审计都在这个进程里；请求里的东西不进日志，被拒的只记计数 | 网页或别的进程能驱动这台 Mac；令牌泄露 |
 
 ## 2. 布局
 
@@ -66,7 +66,7 @@ CUA="$(swift build --package-path app -c release --show-bin-path)/cua"
 S="$(mktemp -d)"                                                       # 测试一律用临时状态目录
 CUA_MCP_STATE_DIR="$S" CUA_MCP_POLICY="$S/policy.json" "$CUA" --selftest   # 引擎自己的逻辑，不碰服务
 python3 tests/smoke.py --offline --cua "$CUA"                          # 回放 + 启动脚本 + HTTP（CI 跑的就是这些）
-python3 tests/http_transport.py "$CUA"                                 # 只跑 HTTP 那部分
+python3 tests/http_transport.py "$CUA"                                 # 只跑 HTTP 那部分；加 --wide 才在 0.0.0.0 和本机网卡地址上各听几秒
 python3 tests/smoke.py --state com.apple.TextEdit --screenshots image --cua "$CUA"   # 端到端
 python3 tests/smoke.py --type com.apple.TextEdit --cua "$CUA"          # 加测 type_text（会往焦点元素里打字）
 python3 tests/smoke.py --browser --cua "$CUA"                          # 加测浏览器（只读：状态和标签页）
@@ -95,11 +95,16 @@ APP="$HOME/Applications/CUA Console.app/Contents/MacOS/cua"            # 装好�
   并入名单，会写文件；HTTP 开关只对着一个假引擎脚本测）、`--snapshot DIR [--light|--dark]`（每个页面和授权弹窗画成 PNG，
   HTTP 面板用的是编出来的「已开、在运行」）、`--motion DIR`（侧边栏收起展开的抓帧）、`--icon DIR`（app 图标的 iconset）。
   `--http-command URL TOKEN-FILE` 只打印「说明」页那条登记命令，什么都不读，用来黑盒测引号。
+  `--motion DIR` 现在还抓翻页、保存条升起、保存后收起（会真存一次策略，所以同样指到临时目录）。
+- 画中画的面板和阴影不用权限就能看：`CUAConsole --pip-look DIR` 把真面板显示约两秒（画面是自己画的），把自己这两个
+  窗口读回来写成 `look.png`，`look.json` 里是两个窗口的位置、层次和阴影几处的深浅。
 - 画中画的采集离屏验不了：`open -n -W -a "$PWD/app/build/CUA Console.app" --args --pip-probe DIR [BUNDLE-ID]` 报权限、
   帧数和小药丸数（FINDINGS「管理界面」）。每次构建后屏幕录制权限都要重新给，除非用 `CUA_SIGN_IDENTITY` 签——所以**先测再改**：
   有权限的那份构建还在时把要测的测完，并且别顺手 `--install`，那会把用户授过权的那份换掉。
 - 授权弹窗的回归不弹真窗口：`cua --selftest` 用一个假的 console 脚本测四种回答、乱答、崩溃、超时、锁、回落，系统弹窗
   换成一个闭包。
+- **HTTP 测试只听 `127.0.0.1`**：听到外面的那几项要 `--wide` 才跑（随机令牌、空策略、几秒），系统防火墙开着时自动跳过，
+  不然会弹系统的对话框。`--set-http-token` / `--new-http-token` 在换过的 `HOME` 里可以真跑：那里没有 plist，就不会去问 launchd。
 - **HTTP 的 agent 不在测试里真装**：`--install-http` / `--remove-http` 的 label 是全局的。逻辑走接缝（`HTTP.runLaunchctl`）
   和 `--debug-dump http-agent-plist`；请求怎么判用 `--debug-dump http-decide`（纯函数，不开套接字）。真装真卸只在本机手动做。
 - 换运行时版本：`"$APP" --fetch-vendor latest --force` → 冒烟 → 通过后把版本号加进 `Vendor.verifiedVersions`
@@ -161,9 +166,17 @@ APP="$HOME/Applications/CUA Console.app/Contents/MacOS/cua"            # 装好�
   发给它（实测，FINDINGS「HTTP 传输」）。
 - **HTTP：客户端发来的东西别进 `http.log`**：它是个文件，不是宿主自己的 stderr。记过一次方法名，拿着令牌的客户端就能往里写
   任意行。引擎的行经 `HTTP.Server.logLine` 压成一行、限长；处理出错不记方法名。
+- **HTTP：听全部地址不能只开 `0.0.0.0` 一个套接字**：别的进程带 `SO_REUSEADDR` 绑得上 `127.0.0.1:同一端口`，本机客户端的
+  令牌就送到它那里（实测，FINDINGS「HTTP 传输」）。每个地址各占一个，见 `HTTP.Server.listenAddresses`。
+- **HTTP：监听搬了位置，令牌要跟着换**：旧位置空出来谁都能听，没改登记的客户端还在往那里送令牌。`installAgent` 里
+  已经这样做，别为了「自定的令牌不要被换掉」改回去。plist 里的 `--bind` 也一律写明，不留给环境变量决定。
 - **HTTP：排过队的请求，轮到时先看对方还在不在**：前一个调用卡在授权弹窗上，宿主等不及会重发，两个都执行就是点两次。
 - **`launchctl bootout` 回来不等于 job 没了**：紧接着 `bootstrap` 同一个 label 会报 `5: Input/output error`。HTTP 的 agent 常驻着，
   每次都撞得上，所以卸载走 `HTTP.unload()`（等到 `print` 查不到），别换回裸的 `bootout`。
+- **视图自己的 backing layer 上别挂 `mask`**：`makeBackingLayer()` 返回的那一层，`mask` 会被拿掉（画中画的阴影第一版
+  就是整块没挖空，实测）。要挖空的层放在它下面当子层。
+- **画中画的阴影是另一个窗口**（`PiPShade`，面板的子窗口，不收点击）：别改成把面板放大再画阴影，那样面板的边、拖动和
+  缩放的位置都跟着变，阴影上的点击也会被面板吃掉。
 - **画中画的采集别写回「显示器 + 只包含目标应用」**：系统会给那个应用的每个窗口加共享小药丸，盖住关闭 / 最小化 / 全屏，
   这三个按钮也从服务读到的树里消失，agent 就点不到了。现在是「显示器，排除其余应用」（`CapturePlan.Style.display`），
   旧的留在 `--pip-probe … --style=apps` 里做对照。
@@ -207,6 +220,9 @@ APP="$HOME/Applications/CUA Console.app/Contents/MacOS/cua"            # 装好�
 - **加 `--manage` 操作**：`Manage.operations` 和 `Manage.handlers` 各加一项；写操作必须先校验、原子写入、记审计。
 - **改 HTTP 的进门规则**：规则在 `HTTP.inspectHead` / `inspectBody`，顺序就是代码的顺序。`SelfTestHTTP` 里每条规则两侧各
   一例、相邻两条的先后各一例，`tests/http_transport.py` 经真实套接字再过一遍。放宽任何一条之前先读 SECURITY.md。
+  监听在哪、令牌能是什么在 `SelfTestHTTPPlace`。
+- **加动画**：时长和曲线只写在 `Theme.swift` 的 `Motion` 里；会移动的东西读 `accessibilityReduceMotion`，开着时原地淡入。
+  加完用 `--motion` 抓帧看一眼，离屏出图里每张图都是新挂的视图，不受动画影响。
 - **加管理界面的页面**：`Page` 枚举加一项（标题、线条图标）并放进 `Page.groups`，`PageView` 的 `switch` 加一支，
   页面用 `SettingsPage(.xxx) { … }` 包起来（不整页滚动的用 `.pageColumn(fillsHeight: true)`，别自己写边距和宽度）；
   `Headless.runSnapshot()` 会自动画它，比窗口长的页面再加进 `-full` 那一组。

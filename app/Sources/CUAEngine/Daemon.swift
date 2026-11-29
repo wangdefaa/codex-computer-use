@@ -124,7 +124,7 @@ enum Daemon {
     /// CUA_HTTP_PORT only govern the resident listeners, so a caller with another
     /// value is still served.
     static let settingsPrefixes = ["CUA_", "CODEX_", "SKY_CUA_", "NODE_REPL_"]
-    static let settingsExcluded: Set<String> = ["CUA_DAEMON_IDLE", "CUA_HTTP_IDLE", "CUA_HTTP_PORT"]
+    static let settingsExcluded: Set<String> = ["CUA_DAEMON_IDLE", "CUA_HTTP_IDLE", "CUA_HTTP_PORT", "CUA_HTTP_BIND"]
 
     /// The daemon accepted a request and went away before answering it.
     struct Lost: Error {

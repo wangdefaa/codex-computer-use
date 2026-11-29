@@ -21,7 +21,7 @@ Codex 桌面应用里的 Computer Use，真正干活的是 `SkyComputerUseServic
 
 ```
 MCP 宿主（Claude Code / Cursor / Codex…）或 shell
-   │  stdio MCP · --call 命令行 · 127.0.0.1 上的 HTTP MCP（要自己打开，见第 3 节末）
+   │  stdio MCP · --call 命令行 · 本机上的 HTTP MCP（要自己打开，见第 3 节末）
    ▼
 cua           工具与参数校验 · 本地授权与审计 · 服务守卫
    │  驱动 node_repl 的 js 工具，注入 bridge.js
@@ -77,18 +77,20 @@ computeruse.sock → SkyComputerUseService（LaunchAgent）→ 无障碍 / 截�
   审批锁文件；
 - 空闲 10 分钟（`CUA_DAEMON_IDLE`）或程序文件变了就退出，`0` 表示不用它。
 
-**HTTP 传输**（`cua --http`，默认关）。给只会按网址登记 MCP server 的客户端：一个常驻的 `cua` 在 `127.0.0.1:47318` 上应答
+**HTTP 传输**（`cua --http`，默认关）。给只会按网址登记 MCP server 的客户端：一个常驻的 `cua` 默认在 `127.0.0.1:47318` 上应答
 `POST /mcp`，和 stdio 走同一份分发，授权、弹窗、审计都在这个进程里。`cua --install-http` 把它装成 LaunchAgent
 （`com.codex-computer-use.http`），`--remove-http` 卸掉并删令牌。它是通到「能点能打字」的一扇新门，所以开得很窄：
 
-- 只绑 IPv4 的 `127.0.0.1`；`Host` 必须恰好是 `127.0.0.1:<端口>`，带 `Origin` 的请求一律拒绝（浏览器发的都带），
+- 默认只绑 IPv4 的 `127.0.0.1`，用户可以用 `--bind` 换成本机的另一个 IPv4 地址（`0.0.0.0` 是全部），从不绑 IPv6；
+  `Host` 必须恰好是「连接落在的地址:<端口>」，域名一律不认，带 `Origin` 的请求一律拒绝（浏览器发的都带），
   从不回 `Access-Control-*`；
-- 每个请求都要 `Authorization: Bearer <令牌>`。令牌是 `<state>/http-token` 里的 32 字节随机数，文件 0600，不进
-  plist、参数、环境变量和日志；
+- 每个请求都要 `Authorization: Bearer <令牌>`。令牌在 `<state>/http-token` 里：默认是 32 字节随机数，也可以由用户
+  自己定（`--set-http-token`，从标准输入读）。文件 0600，不进 plist、参数、环境变量和日志；
 - 一个连接一个请求，10 秒内交不完就关；最多 16 个连接、8 个排队；到引擎的请求一次一个；
 - 被拒的请求只在审计里留计数，不留内容。
 
-它挡不住的写在 [SECURITY.md](SECURITY.md)：服务端不向客户端证明自己，没在跑的时候端口可以被别人占。
+它挡不住的写在 [SECURITY.md](SECURITY.md)：服务端不向客户端证明自己，没在跑的时候端口可以被别人占；绑到
+`127.0.0.1` 以外就是网络上的明文 HTTP。
 
 ## 4. app-server shim
 
@@ -172,6 +174,7 @@ CUA Console ──▶ Vendor.fetch / install / restore（进程内）
               ~/.codex-computer-use/vendor/macos      （被替换的一份留作 macos.previous）
 
 CUA Console ──▶ 包里的 cua  --preflight | --stop-daemon | --install-agent | --install-http | --remove-http
+                            | --set-http-token | --new-http-token
 
 cua ──▶ CUAConsole --approve        （ask 模式的弹窗；问题走 stdin，回答走 stdout）
 

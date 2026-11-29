@@ -4,10 +4,18 @@
 Starts `cua --http --port <free>` in an isolated scratch folder and exercises
 the listener, token rules, all 17 HTTP validation rules, slow-client timeout,
 17-connection cap, stdio response parity, 202 notifications, pre-service tool
-errors, audit throttling, token secrecy and SIGTERM shutdown over raw sockets.
-Never touches the Computer Use service, a browser, launchctl or the real HOME.
+errors, audit throttling, token secrecy and SIGTERM shutdown over raw sockets,
+then a token of the user's own and `--bind`.
+Never touches the Computer Use service, a browser, launchctl or the real HOME,
+and listens on 127.0.0.1 only.
 
     /usr/bin/python3 -B tests/http_transport.py "$NAT"
+    /usr/bin/python3 -B tests/http_transport.py "$NAT" --wide
+
+`--wide` also listens on 0.0.0.0 and on this Mac's own address for a few seconds
+each (a random token, an empty policy): other machines can reach that, so it is
+asked for, and it is skipped while the system firewall is on, which would put a
+dialog on the screen.
 """
 
 import argparse
@@ -15,6 +23,7 @@ import base64
 import errno
 import json
 import os
+import secrets
 import shutil
 import signal
 import socket
@@ -77,8 +86,8 @@ def parse_http_response(raw):
     return code, reason, headers_list, headers_map, body
 
 
-def send_raw(port, payload, half_close=False, timeout=5.0):
-    sock = socket.create_connection(("127.0.0.1", port), timeout=timeout)
+def send_raw(port, payload, half_close=False, timeout=5.0, host="127.0.0.1"):
+    sock = socket.create_connection((host, port), timeout=timeout)
     try:
         sock.settimeout(timeout)
         if payload:
@@ -197,7 +206,7 @@ def run_cli_and_token_fault_checks(cua, base_env, work):
     token_path = os.path.join(fault_dir, "http-token")
     fault_env = dict(base_env, CUA_MCP_STATE_DIR=fault_dir,
                      CUA_MCP_POLICY=os.path.join(fault_dir, "policy.json"))
-    secret_marker = "0123456789abcdef" * 3 + "0123456789abcdeg"  # invalid hex 'g' at end
+    secret_marker = "0123456789abcdef" * 3 + "0123 56789abcdeg"  # a space: no token has one
     valid_hex = "fedcba9876543210" * 4
 
     # 4a: group/other permission bit (0644)
@@ -226,12 +235,272 @@ def run_cli_and_token_fault_checks(cua, base_env, work):
                            capture_output=True, timeout=15, env=fault_env)
     os.remove(token_path)
 
-    check("faulty http-token (mode 0644, symlink, invalid hex) exits 1 naming the file and never its content",
+    check("faulty http-token (mode 0644, symlink, a line that is no token) exits 1 naming the file and never its content",
           [r_perm.returncode, r_link.returncode, r_bad.returncode] == [1, 1, 1]
           and all(token_path.encode("utf-8") in r.stderr for r in (r_perm, r_link, r_bad))
           and all(valid_hex.encode("utf-8") not in r.stderr and secret_marker.encode("utf-8") not in r.stderr
                   for r in (r_perm, r_link, r_bad)),
           [r.stderr.decode("utf-8", "replace") for r in (r_perm, r_link, r_bad)])
+
+
+def own_address():
+    """This Mac's address on the network it reaches others by, or None. Sends nothing."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.connect(("192.0.2.1", 9))
+        found = probe.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        probe.close()
+    return None if found.startswith("127.") or found == "0.0.0.0" else found
+
+
+def firewall_on():
+    try:
+        said = subprocess.run(["/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate"],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15).stdout
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return "disabled" not in said.lower()
+
+
+class Listener:
+    """`cua --http` with `arguments`, up once `host:port` takes a connection."""
+
+    def __init__(self, cua, env, port, arguments=(), host="127.0.0.1"):
+        self.port, self.host, self.said = port, host, []
+        self.proc = subprocess.Popen([cua, "--http", "--port", str(port)] + list(arguments),
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.PIPE, env=env)
+        self.reader = threading.Thread(target=lambda: self.said.extend(iter(self.proc.stderr.readline, b"")),
+                                       daemon=True)
+        self.reader.start()
+        self.ready = False
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline and self.proc.poll() is None:
+            try:
+                socket.create_connection((host, port), timeout=0.5).close()
+                self.ready = True
+                break
+            except OSError:
+                time.sleep(0.05)
+
+    def status(self, token, host_header=None, to=None):
+        """The status of one ping sent to `to` (default: where it listens), or the error."""
+        named = host_header or "%s:%d" % (self.host, self.port)
+        body = b'{"jsonrpc":"2.0","id":1,"method":"ping"}'
+        raw = build_request(self.port, token, headers=[
+            ("Host", named), ("Authorization", "Bearer %s" % token),
+            ("Content-Length", str(len(body))), ("Content-Type", "application/json")], body=body)
+        try:
+            parsed = parse_http_response(send_raw(self.port, raw, host=to or self.host))
+        except OSError as exc:
+            return exc.errno
+        return parsed[0] if parsed else None
+
+    def listening(self):
+        """What lsof says this process listens on, e.g. ['127.0.0.1:47318'] or ['*:47318']."""
+        lsof = subprocess.run(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN"], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=15)
+        rows = [line.split() for line in lsof.stdout.splitlines()[1:]]
+        return [row[8] for row in rows if len(row) >= 9 and row[1] == str(self.proc.pid) and row[4] == "IPv4"]
+
+    def stop(self):
+        if self.proc.poll() is None:
+            self.proc.send_signal(signal.SIGTERM)
+            try:
+                self.proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait(timeout=3)
+        self.reader.join(timeout=2)
+        return b"".join(self.said).decode("utf-8", "replace")
+
+
+def taken(address, port):
+    """What stops another process from listening on address:port right now: an errno,
+    or None when nothing does. SO_REUSEADDR is set, which is all it takes to bind
+    127.0.0.1:port beside a socket that is on 0.0.0.0:port alone."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        probe.bind((address, port))
+        probe.listen(1)
+        return None
+    except OSError as error:
+        return error.errno
+    finally:
+        probe.close()
+
+
+def run_place_checks(cua, env, work, state_dir, old_token, wide):
+    """A token of the user's own, and a listener told where to be."""
+    print("== a token of the user's own, and --bind")
+    token_file = os.path.join(state_dir, "http-token")
+
+    def run(arguments, given=None, extra=None):
+        return subprocess.run([cua] + arguments, input=given, stdin=None if given is not None else subprocess.DEVNULL,
+                              capture_output=True, timeout=20, env=dict(env, **(extra or {})))
+
+    # No address but an IPv4 one, whichever way it is named. Nothing is started.
+    wrong = [run(["--http", "--bind", "localhost"]), run(["--http", "--bind", "::1"]),
+             run(["--http", "--bind=1.2.3"]), run(["--http", "--bind"]),
+             run(["--http"], extra={"CUA_HTTP_BIND": "everywhere"}),
+             run(["--http-status", "--bind", "127.0.0.1"])]
+    check("an address that is not IPv4, or --bind without --http, exits with usage status 2",
+          [r.returncode for r in wrong] == [2] * len(wrong), [r.returncode for r in wrong])
+
+    plist = run(["--debug-dump", "http-agent-plist"], given=b'{"port": 48999, "bind": "192.168.1.20"}')
+    plain = run(["--debug-dump", "http-agent-plist"], given=b'{"port": 48999, "bind": "127.0.0.1"}')
+    named = run(["--debug-dump", "http-agent-plist"], given=b'{"port": 48999, "bind": "localhost"}')
+    plist_text = json.loads(plist.stdout.decode("utf-8")).get("plist", "") if plist.returncode == 0 else ""
+    plain_text = json.loads(plain.stdout.decode("utf-8")).get("plist", "") if plain.returncode == 0 else ""
+
+    def decided(address, host):
+        asked = json.dumps({"request": base64.b64encode(build_request(47318, "a" * 64, headers=[
+            ("Host", host), ("Authorization", "Bearer " + "a" * 64),
+            ("Content-Length", "40"), ("Content-Type", "application/json")])).decode("ascii"),
+            "port": 47318, "token": "a" * 64, "address": address}).encode("utf-8")
+        said = json.loads(run(["--debug-dump", "http-decide"], given=asked).stdout.decode("utf-8"))
+        return "dispatch" if "dispatch" in said else said.get("status")
+
+    check("the agent's plist always carries --bind, and Host is judged by the address of the connection",
+          "<string>--bind</string>\n\t\t<string>192.168.1.20</string>" in plist_text
+          and "<string>48999</string>\n\t\t<string>--bind</string>\n\t\t<string>127.0.0.1</string>" in plain_text
+          and named.returncode == 2
+          and decided("192.168.1.20", "192.168.1.20:47318") == "dispatch"
+          and decided("192.168.1.20", "127.0.0.1:47318") == 403
+          and decided("0.0.0.0", "0.0.0.0:47318") == 403
+          and decided("127.0.0.1", "127.0.0.1:47318") == "dispatch",
+          (plist_text[-300:], named.returncode))
+
+    # The token commands. This HOME has no agent, so launchd is never asked anything.
+    own = "My-Own.Token~0123456789+abc/XYZ=="
+    set_own = run(["--set-http-token"], given=(own + "\n").encode("ascii"))
+    set_said = json.loads(set_own.stdout.decode("utf-8")) if set_own.returncode == 0 else {}
+    with open(token_file, "rb") as fh:
+        stored = fh.read()
+    mode = stat.S_IMODE(os.lstat(token_file).st_mode)
+    too_short = "only15chars-abc"
+    refusals = [run(["--set-http-token"], given=(too_short + "\n").encode("ascii")),
+                run(["--set-http-token"], given=b"with a space in the middle of it\n"),
+                run(["--set-http-token"], given=b""),
+                run(["--set-http-token=" + own]),
+                run(["--set-http-token", own])]
+    with open(token_file, "rb") as fh:
+        after_refusals = fh.read()
+    check("--set-http-token takes the token from stdin, stores it 0600 and says where, never what",
+          set_own.returncode == 0 and set_said.get("tokenFile") == token_file and set_said.get("source") == "custom"
+          and set_said.get("restarted") is False and stored == (own + "\n").encode("ascii") and mode == 0o600
+          and own.encode("ascii") not in set_own.stdout + set_own.stderr
+          and sorted(os.listdir(state_dir)).count("http-token.new") == 0,
+          (set_own.returncode, set_said, oct(mode), set_own.stderr.decode("utf-8", "replace")))
+    check("a token too short, with a space, empty, or given as an argument exits 2 and changes nothing",
+          [r.returncode for r in refusals] == [2] * 5 and after_refusals == stored
+          and all(too_short.encode("ascii") not in r.stdout + r.stderr for r in refusals),
+          [(r.returncode, r.stderr.decode("utf-8", "replace")) for r in refusals])
+
+    fresh = run(["--new-http-token"])
+    with open(token_file, "rb") as fh:
+        random_token = fh.read().decode("ascii").rstrip("\n")
+    check("--new-http-token puts 64 fresh hex digits in its place",
+          fresh.returncode == 0 and json.loads(fresh.stdout.decode("utf-8")).get("source") == "random"
+          and len(random_token) == 64 and all(c in "0123456789abcdef" for c in random_token)
+          and random_token != old_token and random_token.encode("ascii") not in fresh.stdout + fresh.stderr,
+          (fresh.returncode, fresh.stderr.decode("utf-8", "replace")))
+
+    again = run(["--set-http-token"], given=own.encode("ascii"))    # no newline at the end
+    port = pick_free_port()
+    server = Listener(cua, env, port, ["--bind", "127.0.0.1"])
+    try:
+        check("with a token of the user's own, that token is let in and the ones before it are not",
+              again.returncode == 0 and server.ready and server.status(own) == 200
+              and server.status(old_token) == 401 and server.status(random_token) == 401
+              and server.status(own[:-1]) == 401 and server.status(own + "=") == 401
+              and server.listening() == ["127.0.0.1:%d" % port]
+              and taken("127.0.0.1", port) == errno.EADDRINUSE,
+              (again.returncode, server.ready, server.listening(), taken("127.0.0.1", port)))
+    finally:
+        output = server.stop()
+
+    records = []
+    with open(os.path.join(state_dir, "audit.jsonl"), "r", encoding="utf-8") as fh:
+        records = [json.loads(line) for line in fh if line.strip()]
+    replaced = [r for r in records if r.get("event") == "http_token"]
+    leaked = []
+    for dirpath, _, filenames in os.walk(work):
+        for fname in filenames:
+            full = os.path.join(dirpath, fname)
+            if os.path.abspath(full) == os.path.abspath(token_file) or os.path.islink(full):
+                continue
+            with open(full, "rb") as fh:
+                content = fh.read()
+            if own.encode("ascii") in content or random_token.encode("ascii") in content:
+                leaked.append(full)
+    check("each replacement is an audit line with its source alone, and neither token is in any other file or output",
+          [r.get("source") for r in replaced] == ["custom", "random", "custom"]
+          and all(set(r) == {"event", "source", "ts"} for r in replaced)
+          and not leaked and own not in output and random_token not in output,
+          (replaced, leaked))
+
+    if not wide:
+        return
+    print("== --wide: listening where other machines can reach")
+    if firewall_on():
+        print("  skipped: the system firewall is on, and a listener beyond 127.0.0.1 would raise its dialog")
+        return
+    # Not the token written above, which anyone can read in this file.
+    own = secrets.token_urlsafe(32)
+    if run(["--set-http-token"], given=own.encode("ascii")).returncode != 0:
+        check("a random token is set for the listeners beyond 127.0.0.1", False)
+        return
+    lan = own_address()
+    port = pick_free_port()
+    everywhere = Listener(cua, env, port, ["--bind", "0.0.0.0"])
+    try:
+        elsewhere = lan or "192.168.250.250"
+        held = everywhere.listening()
+        check("on 0.0.0.0 each address this Mac has is held by a socket of its own, so nobody else can take one",
+              everywhere.ready and "*:%d" % port in held and "127.0.0.1:%d" % port in held
+              and (lan is None or "%s:%d" % (lan, port) in held)
+              and taken("127.0.0.1", port) == errno.EADDRINUSE
+              and (lan is None or taken(lan, port) == errno.EADDRINUSE),
+              (everywhere.ready, held, taken("127.0.0.1", port), lan is not None))
+        check("on 0.0.0.0 a request is held to the address its connection reached, whichever that is",
+              everywhere.ready
+              and everywhere.status(own) == 200
+              and everywhere.status(own, host_header="%s:%d" % (elsewhere, port)) == 403
+              and everywhere.status(own, host_header="localhost:%d" % port) == 403
+              and everywhere.status(own, host_header="0.0.0.0:%d" % port) == 403
+              and (lan is None or (
+                  everywhere.status(own, host_header="%s:%d" % (lan, port), to=lan) == 200
+                  and everywhere.status(own, host_header="127.0.0.1:%d" % port, to=lan) == 403
+                  and everywhere.status(old_token, host_header="%s:%d" % (lan, port), to=lan) == 401)),
+              (everywhere.ready, everywhere.listening(), lan is not None))
+    finally:
+        said = everywhere.stop()
+    check("a listener beyond this Mac says so in its log, once, without the token",
+          said.count("listening beyond this Mac") == 1 and own not in said, said[-300:])
+    if lan is None:
+        print("  skipped: this Mac has no address on a network just now, so none was listened on by itself")
+        return
+    port = pick_free_port()
+    there = Listener(cua, env, port, ["--bind", lan], host=lan)
+    try:
+        check("on one address of this Mac, only that address answers, and only to its own name",
+              there.ready and there.listening() == ["%s:%d" % (lan, port)]
+              and there.status(own) == 200
+              and there.status(own, host_header="127.0.0.1:%d" % port) == 403
+              and there.status(own, to="127.0.0.1") == errno.ECONNREFUSED,
+              (there.ready, there.listening()))
+    finally:
+        there.stop()
+    absent = run(["--http", "--port", str(pick_free_port()), "--bind", "192.0.2.77"])
+    check("an address this Mac does not have exits 1 with one sentence",
+          absent.returncode == 1 and absent.stderr.decode("utf-8", "replace").strip().count("\n") == 0
+          and b"192.0.2.77" in absent.stderr,
+          (absent.returncode, absent.stderr.decode("utf-8", "replace")))
 
 
 def stdio_answers(cua, env, messages):
@@ -248,6 +517,8 @@ def stdio_answers(cua, env, messages):
 def main():
     parser = argparse.ArgumentParser(description="End-to-end HTTP transport tests for cua.")
     parser.add_argument("cua", metavar="CUA", help="path to the built cua executable")
+    parser.add_argument("--wide", action="store_true",
+                        help="also listen on 0.0.0.0 and on this Mac's own address, briefly")
     args = parser.parse_args()
 
     cua = os.path.abspath(args.cua)
@@ -802,6 +1073,8 @@ def main():
         check("the token appears in no file under the scratch folder except http-token, and in no server output",
               not leaked_files and output_clean,
               (leaked_files, combined_out.decode("utf-8", "replace")[-200:]))
+
+        run_place_checks(cua, env, work, state_dir, token, args.wide)
 
     finally:
         if proc is not None and proc.poll() is None:

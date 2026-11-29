@@ -27,6 +27,9 @@ enum Main {
             PictureInPicture.probe(into: arguments[flag + 1], app: app,
                                    keepFrame: arguments.contains("--frame"), style: style ?? CapturePlan.style)
         }
+        if let flag = arguments.firstIndex(of: "--pip-look"), flag + 1 < arguments.count {
+            PictureInPicture.look(into: arguments[flag + 1])
+        }
         if arguments.contains("--http-command") { Headless.httpCommand([]) }
         ConsoleApp.main()
     }
@@ -198,6 +201,9 @@ enum Page: String, CaseIterable, Identifiable {
 /// `RootView`, which also moves the page and holds the button that folds it).
 struct Sidebar: View {
     @Environment(Store.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var still
+    /// The one mark behind the page in view; it glides to the next page's row.
+    @Namespace private var marks
     @Binding var collapsed: Bool
 
     static let width: CGFloat = 204
@@ -217,7 +223,7 @@ struct Sidebar: View {
             ForEach(Page.groups) { group in
                 if !group.title.isEmpty { SidebarHeading(title: group.title, compact: collapsed) }
                 ForEach(group.pages) { page in
-                    SidebarItem(page: page, selected: store.page == page, compact: collapsed) {
+                    SidebarItem(page: page, selected: store.page == page, compact: collapsed, marks: marks) {
                         store.page = page
                     }
                 }
@@ -229,6 +235,7 @@ struct Sidebar: View {
         .padding(.bottom, 10)
         .frame(width: collapsed ? Self.railWidth : Self.width, alignment: .leading)
         .clipped()
+        .animation(still ? nil : Motion.choice, value: store.page)
     }
 }
 
@@ -284,6 +291,7 @@ struct SidebarItem: View {
     let page: Page
     let selected: Bool
     var compact = false
+    let marks: Namespace.ID
     let choose: () -> Void
     @State private var hovering = false
 
@@ -305,8 +313,14 @@ struct SidebarItem: View {
             .padding(.leading, Sidebar.iconInset)
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             .frame(height: 31)
-            .background(selected ? Theme.selection : hovering ? Theme.hover : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background {
+                let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+                if selected {
+                    shape.fill(Theme.selection).matchedGeometryEffect(id: "selection", in: marks)
+                } else if hovering {
+                    shape.fill(Theme.hover)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -367,7 +381,7 @@ struct RootView: View {
         @Bindable var store = store
         HStack(spacing: 0) {
             Sidebar(collapsed: $collapsed)
-            PageView(page: store.page)
+            PageArea(page: store.page)
                 .background(Theme.pageShade)
         }
         // Whoever changes the setting (the toggle, the menu, the settings page), the
@@ -397,7 +411,34 @@ struct RootView: View {
     }
 }
 
-/// One page with what every page shares: the engine notice and the save bar.
+/// The page in view, and what stays where it is while pages change under it: the
+/// save bar.
+struct PageArea: View {
+    @Environment(Store.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var still
+    let page: Page
+
+    var body: some View {
+        // One page over the other while they change, not side by side.
+        ZStack {
+            PageView(page: page)
+                .id(page)
+                .transition(.pageTurn(still: still))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(Motion.page, value: page)
+        .overlay(alignment: .bottom) {
+            if store.saveBarShown {
+                SaveBar().padding(.bottom, 16).transition(.bar(still: still))
+            }
+        }
+        // The bar, and the room the page under it makes for it.
+        .animation(Motion.bar, value: store.saveBarShown)
+        .clipped()
+    }
+}
+
+/// One page with what every page shares: the engine notice.
 struct PageView: View {
     @Environment(Store.self) private var store
     let page: Page
@@ -421,37 +462,72 @@ struct PageView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .overlay(alignment: .bottom) {
-            if store.unsaved || store.saveError != nil { SaveBar().padding(.bottom, 16) }
-        }
     }
 }
 
-/// Floats over the bottom of a page while an edit waits to be saved.
+/// Floats over the bottom of a page while an edit waits to be saved, and for a
+/// moment after it was, to say so.
 struct SaveBar: View {
     @Environment(Store.self) private var store
 
+    /// What the bar is saying. An edit made while it still says "saved" is an edit
+    /// waiting again.
+    enum Saying: Equatable { case failed, waiting, saved }
+
+    static func saying(error: Bool, unsaved: Bool) -> Saying {
+        error ? .failed : unsaved ? .waiting : .saved
+    }
+
     var body: some View {
-        HStack(spacing: 12) {
-            if let error = store.saveError {
-                Image(systemName: "xmark.octagon").foregroundStyle(Theme.red)
-                Text(error).font(.system(size: 12)).foregroundStyle(Theme.text)
-                    .lineLimit(2).help(error)
-            } else {
-                Circle().fill(Theme.amber).frame(width: 6, height: 6)
-                Text(L("有未保存的更改，保存后对下一次调用生效",
-                       "Unsaved changes. Once saved they apply to the next call"))
-                    .font(.system(size: 12)).foregroundStyle(Theme.text2)
+        let saying = Self.saying(error: store.saveError != nil, unsaved: store.unsaved)
+        HStack(spacing: 10) {
+            // The mark and the line each change in their own place: one fades as the
+            // next comes, and the tick of a save arrives with a little spring.
+            ZStack {
+                switch saying {
+                case .failed:
+                    Image(systemName: "xmark.octagon").foregroundStyle(Theme.red).transition(.opacity)
+                case .waiting:
+                    Circle().fill(Theme.amber).frame(width: 6, height: 6).transition(.opacity)
+                case .saved:
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.green)
+                        .transition(.scale(scale: 0.4).combined(with: .opacity).animation(Motion.choice))
+                }
+            }
+            .frame(width: 16)
+            ZStack(alignment: .leading) {
+                switch saying {
+                case .failed:
+                    Text(store.saveError ?? "").font(.system(size: 12)).foregroundStyle(Theme.text)
+                        .lineLimit(2).help(store.saveError ?? "")
+                        .transition(.opacity)
+                case .waiting:
+                    Text(L("有未保存的更改，保存后对下一次调用生效",
+                           "Unsaved changes. Once saved they apply to the next call"))
+                        .font(.system(size: 12)).foregroundStyle(Theme.text2)
+                        .transition(.opacity)
+                case .saved:
+                    Text(L("已保存，对下一次调用生效", "Saved. It applies to the next call"))
+                        .font(.system(size: 12)).foregroundStyle(Theme.text2)
+                        .transition(.opacity)
+                }
             }
             Spacer(minLength: 16)
-            Button(L("还原", "Revert")) { store.revert() }
-                .buttonStyle(.pill)
-                .disabled(!store.unsaved)
-            Button(L("保存", "Save")) { store.requestSave() }
-                .buttonStyle(.pillProminent)
-                .disabled(!store.unsaved || store.saving)
+            if saying != .saved {
+                HStack(spacing: 12) {
+                    Button(L("还原", "Revert")) { store.revert() }
+                        .buttonStyle(.pill)
+                        .disabled(!store.unsaved)
+                    Button(store.saving ? L("保存中…", "Saving…") : L("保存", "Save")) { store.requestSave() }
+                        .buttonStyle(.pillProminent)
+                        .disabled(!store.unsaved || store.saving)
+                }
+                .transition(.opacity)
+            }
         }
-        .padding(.leading, 16)
+        .animation(Motion.state, value: saying)
+        .padding(.leading, 12)
         .padding(.trailing, 10)
         .frame(height: 44)
         .frame(maxWidth: 560)

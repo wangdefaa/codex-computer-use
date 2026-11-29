@@ -43,6 +43,9 @@ final class Store {
     var policyError: String?
     var saveError: String?
     var saving = false
+    /// True for a moment after a save went through: the bar says so before it leaves.
+    private(set) var justSaved = false
+    @ObservationIgnored private var saves = 0
     /// Set while the user is asked whether "open" is really what they want.
     var confirmingOpenMode = false
 
@@ -72,6 +75,9 @@ final class Store {
     private var timer: Timer?
 
     var unsaved: Bool { draft != saved }
+    /// Whether the bar at the bottom of a page is up: an edit waits, a save failed,
+    /// or one has just gone through.
+    var saveBarShown: Bool { unsaved || saveError != nil || justSaved }
     var policyPath: String { paths["policy"] as? String ?? "" }
     var auditPath: String { paths["audit"] as? String ?? "" }
     var screenshotsPath: String { paths["screenshots"] as? String ?? "" }
@@ -191,8 +197,20 @@ final class Store {
             saveError = nil
             policyError = nil
             stamps["policy"] = nil
+            saidSaved()
         } catch {
             saveError = error.localizedDescription
+        }
+    }
+
+    /// Say "saved" for `Motion.savedFor` seconds; a later save starts the time again.
+    private func saidSaved() {
+        saves += 1
+        let mine = saves
+        justSaved = true
+        Task {
+            try? await Task.sleep(for: .seconds(Motion.savedFor))
+            if mine == saves { justSaved = false }
         }
     }
 
@@ -327,34 +345,80 @@ final class Store {
         await reloadStatus()
     }
 
+    /// What `cua` is asked for to turn the listener on (at `port` and `bind` when
+    /// they are given, else where it was, else the usual place) or off.
+    static func httpArguments(on: Bool, port: Int? = nil, bind: String? = nil) -> [String] {
+        guard on else { return ["--remove-http"] }
+        return ["--install-http"] + (port.map { ["--port", String($0)] } ?? []) + (bind.map { ["--bind", $0] } ?? [])
+    }
+
     /// Turn the HTTP LaunchAgent on (`--install-http`) or off (`--remove-http`) via
-    /// the located `cua` binary, then re-read the HTTP status report.
-    func setHTTP(_ on: Bool) async {
+    /// the located `cua` binary, then re-read the HTTP status report. On again with a
+    /// port or an address is how the listener is moved.
+    func setHTTP(_ on: Bool, port: Int? = nil, bind: String? = nil) async {
         guard let engine, !commandRunning else { return }
         commandRunning = true
-        await runHTTP(on, using: engine)
+        await runHTTP(Self.httpArguments(on: on, port: port, bind: bind), using: engine)
     }
 
     /// Synchronous entry for the switch so `commandRunning` blocks a second flip
     /// before the async task begins.
-    func toggleHTTP(_ on: Bool) {
+    func toggleHTTP(_ on: Bool, port: Int? = nil, bind: String? = nil) {
         guard let engine, !commandRunning else { return }
         commandRunning = true
-        Task { await runHTTP(on, using: engine) }
+        Task { await runHTTP(Self.httpArguments(on: on, port: port, bind: bind), using: engine) }
     }
 
-    private func runHTTP(_ on: Bool, using engine: Engine) async {
+    /// Replace the token: with `custom`, or with a new random one when it is nil.
+    /// The token goes to `cua` on its stdin, never as an argument, and is kept
+    /// nowhere here.
+    func replaceHTTPToken(_ custom: String?) async {
+        guard let engine, !commandRunning else { return }
+        commandRunning = true
+        await runHTTP([custom == nil ? "--new-http-token" : "--set-http-token"],
+                      input: custom.map { Data($0.utf8) }, using: engine,
+                      done: L("令牌已更换，客户端要用新令牌重新登记。",
+                              "The token was replaced; clients must be registered again with the new one."))
+    }
+
+    /// What the HTTP panel says about the last thing it was asked to do: nothing, a
+    /// line of news, or why it failed.
+    private(set) var httpNote = ""
+    private(set) var httpFailed = false
+
+    private func runHTTP(_ arguments: [String], input: Data? = nil, using engine: Engine,
+                         done: String = "") async {
         commandOutput = ""
+        httpNote = ""
+        httpFailed = false
         defer { commandRunning = false }
+        var said = done
         do {
-            let output = try await engine.run([on ? "--install-http" : "--remove-http"])
+            let output = try await engine.run(arguments, input: input)
             if output.status != 0 {
                 commandOutput = output.stderr.isEmpty
                     ? L("命令失败（退出码 \(output.status)）", "Command failed (exit \(output.status))")
                     : output.stderr
+            } else if let answer = try? JSONSerialization.jsonObject(with: output.stdout) as? [String: Any],
+                      answer["tokenReplaced"] as? Bool == true {
+                // The engine gives a listener that moves a new token. Said here, or the
+                // clients registered again with the old one are refused with no word why.
+                said = L("已搬到新位置，令牌已换，客户端要重新登记。",
+                         "Moved, with a new token: register the clients again.")
             }
         } catch {
             commandOutput = error.localizedDescription
+        }
+        if commandOutput.isEmpty {
+            httpNote = said
+        } else {
+            // What the engine said, less its own name and the lines it logs as it goes.
+            let words = commandOutput.split(separator: "\n").map(String.init)
+                .filter { !$0.hasPrefix("[codex-computer-use]") }
+                .map { $0.replacingOccurrences(of: "codex-computer-use: ", with: "")
+                         .replacingOccurrences(of: "error: ", with: "") }
+            httpNote = words.last ?? commandOutput
+            httpFailed = true
         }
         http = await Engine.httpStatus()
     }

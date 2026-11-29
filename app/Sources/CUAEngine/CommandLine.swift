@@ -74,12 +74,19 @@ public enum CommandLineTool {
           --daemon              serve --call requests from one resident process until idle;
                                 --call starts it by itself (CUA_DAEMON_IDLE=0 turns it off)
           --stop-daemon         stop that resident process
-          --http [--port N]     serve MCP over HTTP on 127.0.0.1:N (default CUA_HTTP_PORT or
-                                47318) until SIGTERM / SIGINT
-          --install-http [--port N]
-                                install and load the LaunchAgent com.codex-computer-use.http
+          --http [--port N] [--bind A]
+                                serve MCP over HTTP on A:N until SIGTERM / SIGINT (N: CUA_HTTP_PORT
+                                or 47318; A: an IPv4 address of this Mac, CUA_HTTP_BIND or
+                                127.0.0.1; 0.0.0.0 is every address, reachable from the network)
+          --install-http [--port N] [--bind A]
+                                install and load the LaunchAgent com.codex-computer-use.http;
+                                without --port / --bind an installed one keeps its own
           --remove-http         unload com.codex-computer-use.http and delete its plist and token
           --http-status         print how the HTTP LaunchAgent and token stand, as JSON
+          --set-http-token      replace the HTTP token with one of your own, read from stdin
+                                (typed unseen at a terminal): 16 to 256 letters, digits and
+                                - . _ ~ + /; a running listener is started again
+          --new-http-token      replace the HTTP token with a new random one
           --manage OP           the console app's interface to the policy, approvals and state
                                 files, as JSON: paths | status | policy-get | policy-set |
                                 approvals | approval-revoke | vendor | vendor-feed. policy-set
@@ -93,11 +100,13 @@ public enum CommandLineTool {
     static let commands = ["--preflight", "--status", "--install-agent", "--list-tools", "--daemon",
                            "--stop-daemon", "--version", "--selftest", "--help", "--remove-agent"]
 
-    static let httpFlags: Set<String> = ["--http", "--install-http", "--remove-http", "--http-status"]
+    static let httpFlags: Set<String> = ["--http", "--install-http", "--remove-http", "--http-status",
+                                         "--set-http-token", "--new-http-token"]
 
     struct Options {
         var screenshots: String?
         var port: String?
+        var bind: String?
         var call: String?
         var json: String?
         var debugDump: String?
@@ -133,6 +142,8 @@ public enum CommandLineTool {
                 return ok ? 0 : 1
             }
             if has("--install-http") { return installHTTP(options) }
+            if has("--new-http-token") { return replaceHTTPToken(custom: false) }
+            if has("--set-http-token") { return replaceHTTPToken(custom: true) }
             if has("--http-status") {
                 Terminal.out(JSON.dumps(HTTP.status(), indent: 2))
                 return 0
@@ -177,6 +188,11 @@ public enum CommandLineTool {
                 guard let port = value() else { return "--port takes a port number in 1024...65535" }
                 if HTTP.parsePort(port) == nil { return "--port must be a number in 1024...65535" }
                 options.port = port
+            case "--bind":
+                let problem = "--bind must be an IPv4 address of this Mac, such as 127.0.0.1, or 0.0.0.0 for all of them"
+                guard let bind = value() else { return problem }
+                if HTTP.parseBind(bind) == nil { return problem }
+                options.bind = bind
             case "--call":
                 guard let tool = value() else { return "--call takes the name of a tool" }
                 options.call = tool
@@ -210,6 +226,10 @@ public enum CommandLineTool {
            !options.flags.contains("--http"), !options.flags.contains("--install-http") {
             return "--port is only used with --http or --install-http"
         }
+        if options.bind != nil, !options.flags.contains("--help"),
+           !options.flags.contains("--http"), !options.flags.contains("--install-http") {
+            return "--bind is only used with --http or --install-http"
+        }
         return nil
     }
 
@@ -234,10 +254,16 @@ public enum CommandLineTool {
             Terminal.err("error: \(problem ?? "")")
             return 2
         }
+        let (address, trouble) = HTTP.resolveBind(options.bind)
+        guard let bind = address else {
+            Terminal.err("error: \(trouble ?? "")")
+            return 2
+        }
         HTTP.Server.rollOverLogFile()
         let token = try HTTP.loadOrCreateToken()
         let service = try Service(screenshots: options.screenshots, log: HTTP.Server.logLine, oneShot: true)
-        let server = HTTP.Server(port: port, token: token, service: service, screenshots: options.screenshots)
+        let server = HTTP.Server(port: port, bind: bind, token: token, service: service,
+                                 screenshots: options.screenshots)
         Signals.watch { number in
             signal(number, SIG_DFL)
             server.stop(signal: number)
@@ -247,12 +273,58 @@ public enum CommandLineTool {
     }
 
     static func installHTTP(_ options: Options) -> Int32 {
-        let (resolved, problem) = HTTP.resolvePort(options.port)
+        // Installing again is how the listener is restarted: what is not named stays.
+        let place = HTTP.installedPlace()
+        let (resolved, problem) = HTTP.resolvePort(options.port, installed: place.port)
         guard let port = resolved else {
             Terminal.err("error: \(problem ?? "")")
             return 2
         }
-        let (ok, answer, detail) = HTTP.installAgent(port: port, Terminal.log)
+        let (address, trouble) = HTTP.resolveBind(options.bind, installed: place.bind)
+        guard let bind = address else {
+            Terminal.err("error: \(trouble ?? "")")
+            return 2
+        }
+        let (ok, answer, detail) = HTTP.installAgent(port: port, bind: bind, Terminal.log)
+        if ok, let answer {
+            Terminal.out(JSON.dumps(answer, indent: 2))
+            return 0
+        }
+        Terminal.err(detail)
+        return 1
+    }
+
+    /// The token the user wants, from stdin and never from an argument, where `ps`
+    /// and the shell's history would keep it: typed unseen at a terminal, else read
+    /// to the end, less the newline a line ends with.
+    static func readToken() -> [UInt8]? {
+        if isatty(STDIN_FILENO) != 0 {
+            var typed = [CChar](repeating: 0, count: HTTP.tokenLengths.upperBound + 2)
+            guard readpassphrase("New token (not shown): ", &typed, typed.count, RPP_ECHO_OFF) != nil else {
+                return nil
+            }
+            return Array(String(cString: typed).utf8)
+        }
+        var bytes = [UInt8](FileHandle.standardInput.readDataToEndOfFile().prefix(4096))
+        if bytes.last == 0x0A { bytes.removeLast() }
+        if bytes.last == 0x0D { bytes.removeLast() }
+        return bytes
+    }
+
+    static func replaceHTTPToken(custom: Bool) -> Int32 {
+        var token: [UInt8]?
+        if custom {
+            guard let read = readToken() else {
+                Terminal.err("error: no token was given")
+                return 2
+            }
+            if let problem = HTTP.tokenProblem(read) {
+                Terminal.err("error: \(problem)")
+                return 2
+            }
+            token = read
+        }
+        let (ok, answer, detail) = HTTP.replaceToken(token, Terminal.log)
         if ok, let answer {
             Terminal.out(JSON.dumps(answer, indent: 2))
             return 0
@@ -467,7 +539,9 @@ enum DebugDump {
             let raw = Data(base64Encoded: (asked["request"] as? String) ?? "", options: .ignoreUnknownCharacters) ?? Data()
             let port = (asked["port"] as? NSNumber)?.intValue ?? HTTP.defaultPort
             let token = Array(((asked["token"] as? String) ?? "").utf8)
-            switch HTTP.decide(raw, port: port, token: token) {
+            // The address the connection is taken to have come in on.
+            let address = (asked["address"] as? String) ?? HTTP.defaultBind
+            switch HTTP.decide(raw, address: address, port: port, token: token) {
             case .refused(let answer, _), .accepted(let answer):
                 Terminal.out(JSON.dumps(["status": answer.status, "headers": answer.headerMap,
                                          "body": answer.body], indent: 2))
@@ -487,8 +561,16 @@ enum DebugDump {
             } else {
                 port = HTTP.defaultPort
             }
+            var bind = HTTP.defaultBind
+            if let rawBind = asked["bind"] {
+                guard let named = (rawBind as? String).flatMap(HTTP.parseBind) else {
+                    Terminal.err("error: bind must be an IPv4 address")
+                    return 2
+                }
+                bind = named
+            }
             Terminal.out(JSON.dumps(["path": HTTP.agentPlistPath(),
-                                     "plist": HTTP.agentPlistText(port: port)], indent: 2))
+                                     "plist": HTTP.agentPlistText(port: port, bind: bind)], indent: 2))
         case "asked-again":
             // A start launchd never heard of, which is what a kickstart it did not act
             // on leaves behind: the wait has to notice and ask again. One client then

@@ -31,6 +31,14 @@ enum PiP {
     static let tick: TimeInterval = 0.3
 
     static let barHeight: CGFloat = 30
+    /// The corners of the panel.
+    static let radius: CGFloat = 11
+    /// The panel's shadow: how dark, how soft, how far below, and the room around
+    /// the panel it is drawn in (enough for the blur at its widest, under the panel).
+    static let shadowOpacity: Float = 0.34
+    static let shadowBlur: CGFloat = 15
+    static let shadowDrop: CGFloat = 7
+    static let shadowRoom: CGFloat = 44
     static let defaultWidth: CGFloat = 380
     static let minWidth: CGFloat = 240
     static let maxWidth: CGFloat = 960
@@ -404,7 +412,7 @@ struct PiPView: View {
     let model: PiPModel
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: PiP.radius, style: .continuous)
         VStack(spacing: 0) {
             VideoSurface(video: model.video)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -452,6 +460,114 @@ private struct PiPButton: View {
     }
 }
 
+/// The panel's shadow, as a layer: a soft dark shape under where the panel is, with
+/// the panel's own outline cut out of it, so that only what falls outside shows.
+/// Drawn the same on screen (in `PiPShade`) and in the picture of the panel.
+final class PiPShadowLayer: CALayer {
+    private let plate = CALayer()
+    private let cut = CAShapeLayer()
+
+    override init() {
+        super.init()
+        plate.shadowColor = NSColor.black.cgColor
+        plate.shadowOpacity = PiP.shadowOpacity
+        plate.shadowRadius = PiP.shadowBlur
+        // A layer's y runs up: down is negative.
+        plate.shadowOffset = CGSize(width: 0, height: -PiP.shadowDrop)
+        cut.fillRule = .evenOdd
+        addSublayer(plate)
+        mask = cut
+    }
+
+    override init(layer: Any) { super.init(layer: layer) }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not from a nib") }
+
+    /// Lay the shadow out for a panel that fills this layer less `PiP.shadowRoom` on every side.
+    func fit() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let panel = bounds.insetBy(dx: PiP.shadowRoom, dy: PiP.shadowRoom)
+        let outline = CGPath(roundedRect: CGRect(origin: .zero, size: panel.size),
+                             cornerWidth: PiP.radius, cornerHeight: PiP.radius, transform: nil)
+        plate.frame = panel
+        plate.shadowPath = outline
+        let around = CGMutablePath()
+        around.addRect(bounds)
+        // A hair inside the panel's edge, so no line of light shows between the two.
+        let inner = panel.insetBy(dx: 0.5, dy: 0.5)
+        around.addPath(CGPath(roundedRect: inner, cornerWidth: PiP.radius, cornerHeight: PiP.radius, transform: nil))
+        cut.frame = bounds
+        cut.path = around
+        CATransaction.commit()
+    }
+}
+
+/// A view that is nothing but the shadow layer.
+final class PiPShadowView: NSView {
+    private let shadowLayer = PiPShadowLayer()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not from a nib") }
+
+    // Under a plain layer of the view's own, not in its place: a view takes its
+    // backing layer's mask away (measured: the shadow came out whole, not cut).
+    override func makeBackingLayer() -> CALayer {
+        let root = CALayer()
+        root.addSublayer(shadowLayer)
+        return root
+    }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        shadowLayer.frame = bounds
+        CATransaction.commit()
+        shadowLayer.fit()
+    }
+}
+
+/// The shadow under the floating panel, in a window of its own.
+///
+/// A panel that never becomes the key window gets from the system only the faint
+/// shadow of a window in the background (0.11 at its darkest, measured). This one is
+/// drawn here instead, in a window `PiP.shadowRoom` larger on every side that sits
+/// under the panel as its child, moves with it, and lets every click through: the
+/// panel's own frame, and where it can be dragged and resized, stay what they were.
+final class PiPShade: NSWindow {
+    init() {
+        super.init(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        ignoresMouseEvents = true
+        isReleasedWhenClosed = false
+        isExcludedFromWindowsMenu = true
+        level = .floating
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        contentView = PiPShadowView(frame: .zero)
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+
+    /// The frame for a panel at `frame`.
+    static func frame(around frame: NSRect) -> NSRect {
+        frame.insetBy(dx: -PiP.shadowRoom, dy: -PiP.shadowRoom)
+    }
+
+    func follow(_ panel: NSRect) {
+        setFrame(Self.frame(around: panel), display: true)
+    }
+}
+
 /// The panel never becomes the key window, so every click on its buttons is a first one.
 private final class FirstClickHost<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -462,6 +578,8 @@ private final class FirstClickHost<Content: View>: NSHostingView<Content> {
 final class PiPPanel: NSPanel, NSWindowDelegate {
     private let model: PiPModel
     private var leaving = false
+    /// The shadow: a child window under this one, shown and hidden with it.
+    let shade = PiPShade()
 
     init(model: PiPModel) {
         self.model = model
@@ -505,17 +623,23 @@ final class PiPPanel: NSPanel, NSWindowDelegate {
         let home = NSScreen.screens.first { $0.frame.intersects(wanted) }?.visibleFrame ?? area
         setFrame(PiP.fitted(wanted, into: home), display: true)
         invalidateShadow()
+        shade.follow(frame)
     }
 
     func present() {
         leaving = false
         if !isVisible {
             alphaValue = 0
+            shade.alphaValue = 0
+            shade.follow(frame)
             orderFrontRegardless()
+            // Under this panel and tied to it: it moves, changes Space and leaves with it.
+            if shade.parent == nil { addChildWindow(shade, ordered: .below) }
         }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.18
             animator().alphaValue = 1
+            shade.animator().alphaValue = 1
         }
     }
 
@@ -525,10 +649,13 @@ final class PiPPanel: NSPanel, NSWindowDelegate {
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.18
             animator().alphaValue = 0
+            shade.animator().alphaValue = 0
         }, completionHandler: {
             MainActor.assumeIsolated {
                 guard self.leaving else { return }
                 self.leaving = false
+                self.removeChildWindow(self.shade)
+                self.shade.orderOut(nil)
                 self.orderOut(nil)
             }
         })
@@ -537,6 +664,9 @@ final class PiPPanel: NSPanel, NSWindowDelegate {
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         PiP.panelSize(width: frameSize.width, aspect: model.aspect)
     }
+
+    /// The shadow keeps the panel's size while it is being dragged larger or smaller.
+    func windowDidResize(_ notification: Notification) { shade.follow(frame) }
 
     func windowDidEndLiveResize(_ notification: Notification) { remember() }
     func windowDidMove(_ notification: Notification) { remember() }
@@ -899,5 +1029,169 @@ extension PictureInPicture {
             report["error"] = error.localizedDescription
         }
         return report
+    }
+}
+
+// MARK: a look at the panel without a person
+
+extension PictureInPicture {
+    private typealias WindowImage = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+
+    /// `--pip-look DIR`: put the real panel on screen for about two seconds with a
+    /// picture drawn here, and write what the window server shows of it to `DIR`:
+    /// `shade.png` (the shadow's window alone), `panel.png` (the panel alone) and
+    /// `look.png` (one over the other on white), with `look.json` saying where the two
+    /// windows are, shown, resized and dismissed.
+    ///
+    /// Nothing of the screen is captured: a window of this app's own is read back
+    /// through `CGWindowListCreateImage`, which needs no Screen Recording permission
+    /// for that (measured on macOS 27.2). The function is gone from the SDK, so it is
+    /// looked up by name; where it is gone from the system too, `look.json` says so.
+    nonisolated static func look(into folder: String) -> Never {
+        Task { @MainActor in
+            let report = await runLook(into: folder)
+            let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])
+            try? data?.write(to: URL(fileURLWithPath: folder + "/look.json"))
+            exit(0)
+        }
+        MainActor.assumeIsolated {
+            let application = NSApplication.shared
+            application.setActivationPolicy(.accessory)
+            application.run()
+        }
+        exit(1)
+    }
+
+    private static func words(_ rect: NSRect) -> [String: Double] {
+        ["x": Double(rect.minX), "y": Double(rect.minY), "w": Double(rect.width), "h": Double(rect.height)]
+    }
+
+    /// This app's windows as the window server orders them, front first.
+    private static func order() -> [Int] {
+        let own = ProcessInfo.processInfo.processIdentifier
+        let listed = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        return listed.filter { ($0[kCGWindowOwnerPID as String] as? pid_t) == own }
+            .compactMap { $0[kCGWindowNumber as String] as? Int }
+    }
+
+    private static func runLook(into folder: String) async -> [String: Any] {
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        // Where the panel goes is not what the person last chose, and is not kept.
+        let pictures = "com.codex-computer-use.console.pictures"
+        UserDefaults.standard.removePersistentDomain(forName: pictures)
+        Preferences.store = UserDefaults(suiteName: pictures) ?? .standard
+        defer { UserDefaults.standard.removePersistentDomain(forName: pictures) }
+
+        let model = PiPModel()
+        model.name = "TextEdit"
+        model.icon = NSWorkspace.shared.icon(forFile: "/System/Applications/TextEdit.app")
+        model.tool = "click"
+        model.aspect = 1.6
+        model.video.contents = standIn(width: 760, height: 475)
+        let panel = PiPPanel(model: model)
+        panel.fit(aspect: model.aspect)
+        panel.present()
+        try? await Task.sleep(for: .milliseconds(900))
+
+        var report: [String: Any] = [
+            "panel": words(panel.frame), "shade": words(panel.shade.frame),
+            "room": Double(PiP.shadowRoom),
+            "shadeIsChild": panel.shade.parent === panel,
+            "shadeVisible": panel.shade.isVisible, "panelVisible": panel.isVisible,
+            "shadeAlpha": Double(panel.shade.alphaValue), "panelAlpha": Double(panel.alphaValue),
+            "shadeTakesClicks": !panel.shade.ignoresMouseEvents,
+        ]
+        let stack = order()
+        if let front = stack.firstIndex(of: panel.windowNumber), let back = stack.firstIndex(of: panel.shade.windowNumber) {
+            report["shadeUnderPanel"] = back > front
+            report["nothingBetween"] = back == front + 1
+        }
+
+        if let symbol = dlsym(dlopen(nil, RTLD_NOW), "CGWindowListCreateImage") {
+            let image = unsafeBitCast(symbol, to: WindowImage.self)
+            // Only this window (1 << 3), as large as its frame (1 << 0: without the system's shadow).
+            let shade = image(.null, 1 << 3, UInt32(panel.shade.windowNumber), 1 << 0)?.takeRetainedValue()
+            let face = image(.null, 1 << 3, UInt32(panel.windowNumber), 1 << 0)?.takeRetainedValue()
+            report["read"] = shade != nil && face != nil
+            if let shade, let face {
+                report["pixels"] = ["shade": [shade.width, shade.height], "panel": [face.width, face.height],
+                                    "scale": Double(panel.backingScaleFactor)]
+                let shadeBitmap = NSBitmapImageRep(cgImage: shade)
+                try? shadeBitmap.representation(using: .png, properties: [:])?
+                    .write(to: URL(fileURLWithPath: folder + "/shade.png"))
+                try? NSBitmapImageRep(cgImage: face).representation(using: .png, properties: [:])?
+                    .write(to: URL(fileURLWithPath: folder + "/panel.png"))
+                let scale = CGFloat(shade.width) / max(panel.shade.frame.width, 1)
+                let room = PiP.shadowRoom
+                // How dark the shadow is at a few places, top-left origin, in points of the shade's window.
+                func alpha(_ x: CGFloat, _ y: CGFloat) -> Double {
+                    Double(shadeBitmap.colorAt(x: Int(x * scale), y: Int(y * scale))?.alphaComponent ?? -1)
+                }
+                let size = panel.shade.frame.size
+                report["alpha"] = [
+                    "belowTheBottomEdge": alpha(size.width / 2, size.height - room + 6),
+                    "aboveTheTopEdge": alpha(size.width / 2, room - 6),
+                    "besideTheLeftEdge": alpha(room - 6, size.height / 2),
+                    "underThePanel": alpha(size.width / 2, size.height / 2),
+                    "atTheOuterEdge": alpha(size.width / 2, size.height - 1),
+                ]
+                // One over the other on white, as they lie on screen.
+                let canvas = NSImage(size: size)
+                canvas.lockFocus()
+                NSColor.white.setFill()
+                NSRect(origin: .zero, size: size).fill()
+                NSImage(cgImage: shade, size: size).draw(in: NSRect(origin: .zero, size: size))
+                NSImage(cgImage: face, size: panel.frame.size)
+                    .draw(in: NSRect(x: room, y: room, width: panel.frame.width, height: panel.frame.height))
+                canvas.unlockFocus()
+                if let tiff = canvas.tiffRepresentation, let both = NSBitmapImageRep(data: tiff) {
+                    try? both.representation(using: .png, properties: [:])?
+                        .write(to: URL(fileURLWithPath: folder + "/look.png"))
+                }
+            }
+        } else {
+            report["read"] = false
+            report["why"] = "CGWindowListCreateImage is not in this system"
+        }
+
+        // Larger, the way a drag of its edge makes it: the shadow keeps to it.
+        var wider = panel.frame
+        wider.size = PiP.panelSize(width: wider.width + 120, aspect: model.aspect)
+        wider.origin.x -= 120
+        panel.setFrame(wider, display: true)
+        try? await Task.sleep(for: .milliseconds(200))
+        report["resized"] = ["panel": words(panel.frame), "shade": words(panel.shade.frame)]
+        // Moved: a child window goes with its parent.
+        panel.setFrameOrigin(NSPoint(x: panel.frame.minX - 60, y: panel.frame.minY + 40))
+        try? await Task.sleep(for: .milliseconds(200))
+        report["moved"] = ["panel": words(panel.frame), "shade": words(panel.shade.frame)]
+
+        panel.dismiss()
+        try? await Task.sleep(for: .milliseconds(500))
+        report["afterDismiss"] = ["panelVisible": panel.isVisible, "shadeVisible": panel.shade.isVisible,
+                                  "shadeIsChild": panel.shade.parent != nil]
+        // Shown again after being dismissed: the shadow comes back with it.
+        panel.present()
+        try? await Task.sleep(for: .milliseconds(400))
+        report["shownAgain"] = ["panelVisible": panel.isVisible, "shadeVisible": panel.shade.isVisible,
+                                "shadeIsChild": panel.shade.parent === panel,
+                                "shadeAlpha": Double(panel.shade.alphaValue)]
+        panel.dismiss()
+        try? await Task.sleep(for: .milliseconds(400))
+        return report
+    }
+
+    /// A picture to stand in for a captured window: a pale page with a few grey bars.
+    private static func standIn(width: Int, height: Int) -> CGImage? {
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.setFillColor(CGColor(gray: 0.96, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.setFillColor(CGColor(gray: 0.78, alpha: 1))
+        for row in 0..<6 {
+            context.fill(CGRect(x: 60, y: height - 90 - row * 56, width: row % 2 == 0 ? 520 : 380, height: 18))
+        }
+        return context.makeImage()
     }
 }

@@ -51,7 +51,16 @@ claude mcp add --transport http --scope user codex-computer-use http://127.0.0.1
 ```
 
 CUA Console 的「状态」页有同一个开关，「说明」页有这条命令。网址只写 `127.0.0.1`，不要写 `localhost`。
-它防不住什么，见 [SECURITY.md](SECURITY.md)。
+
+端口、监听地址、令牌都能改，「状态」页上也有。改端口或地址会换掉令牌，客户端要重新登记：
+
+```bash
+"$CUA" --install-http --port 48000 --bind 192.168.1.20    # 本机的一个 IPv4 地址；0.0.0.0 是全部
+"$CUA" --set-http-token                                   # 自己定令牌：从标准输入读，16–256 个字符
+"$CUA" --new-http-token                                   # 换一个随机的
+```
+
+不是 `127.0.0.1` 时别的设备也连得上，令牌在网络上不加密。它防不住什么，见 [SECURITY.md](SECURITY.md)。
 
 ## 授权
 
