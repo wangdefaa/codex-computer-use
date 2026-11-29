@@ -120,9 +120,11 @@ enum Daemon {
     /// A request carries at most one pasted text, a reply at most one screenshot path.
     static let maxLine = 64 * 1024 * 1024
     static let startWait: TimeInterval = 5
-    /// Variables that change what a call does. CUA_DAEMON_IDLE only says how long a
-    /// daemon lingers, so a caller with another value is still served.
+    /// Variables that change what a call does. CUA_DAEMON_IDLE, CUA_HTTP_IDLE and
+    /// CUA_HTTP_PORT only govern the resident listeners, so a caller with another
+    /// value is still served.
     static let settingsPrefixes = ["CUA_", "CODEX_", "SKY_CUA_", "NODE_REPL_"]
+    static let settingsExcluded: Set<String> = ["CUA_DAEMON_IDLE", "CUA_HTTP_IDLE", "CUA_HTTP_PORT"]
 
     /// The daemon accepted a request and went away before answering it.
     struct Lost: Error {
@@ -130,11 +132,15 @@ enum Daemon {
             + "not have run. Check with get_app_state before repeating it."
     }
 
+    /// More seconds than anything stays up; a larger number asked for is this one
+    /// (and not a trap in the conversion to Int).
+    static let longestIdle: Double = 1_000_000_000
+
     /// How long a daemon waits for the next request; 0 means no daemon at all.
     static func idleSeconds(_ environment: [String: String] = Config.environment) -> Int {
         let raw = (environment["CUA_DAEMON_IDLE"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty, let seconds = Double(raw), seconds.isFinite else { return defaultIdle }
-        return max(Int(seconds), 0)
+        return Int(min(max(seconds, 0), longestIdle))
     }
 
     static func socketPath() -> String { Config.join(Config.stateDir(), socketName) }
@@ -153,7 +159,7 @@ enum Daemon {
     /// A digest of the environment a call depends on. Never the values themselves.
     static func settings(_ environment: [String: String] = Config.environment) -> String {
         let relevant = environment
-            .filter { pair in pair.key != "CUA_DAEMON_IDLE" && settingsPrefixes.contains { pair.key.hasPrefix($0) } }
+            .filter { pair in !settingsExcluded.contains(pair.key) && settingsPrefixes.contains { pair.key.hasPrefix($0) } }
             .sorted { Array($0.key.unicodeScalars).lexicographicallyPrecedes(Array($1.key.unicodeScalars)) }
             .map { [$0.key, $0.value] }
         return digest(JSON.dumps(relevant, ensureASCII: true))

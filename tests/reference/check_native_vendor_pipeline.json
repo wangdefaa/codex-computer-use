@@ -1,0 +1,221 @@
+{
+ "absent signature": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "fetch-vendor: the feed entry for ChatGPT-darwin-arm64-26.1120.50957.zip carries no edSignature; refusing to use it",
+    "log": [
+     "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+     "build 26.1120.50957 (30866), published Fri, 20 Nov 2026, 0 MB",
+     "this build is in the project's verified list",
+     "reusing <archives>/ChatGPT-darwin-arm64-26.1120.50957.zip"
+    ]
+   },
+   {},
+   [
+    "ChatGPT-darwin-arm64-26.1120.50957.zip"
+   ]
+  ]
+ },
+ "empty signature": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "fetch-vendor: the feed entry for ChatGPT-darwin-arm64-26.1120.50957.zip carries no edSignature; refusing to use it",
+    "log": [
+     "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+     "build 26.1120.50957 (30866), published Fri, 20 Nov 2026, 0 MB",
+     "this build is in the project's verified list",
+     "reusing <archives>/ChatGPT-darwin-arm64-26.1120.50957.zip"
+    ]
+   },
+   {},
+   [
+    "ChatGPT-darwin-arm64-26.1120.50957.zip"
+   ]
+  ]
+ },
+ "existing runtime with --force": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "fetch-vendor: Ed25519 verification FAILED for ChatGPT-darwin-arm64-26.1120.50957.zip.\n  The archive does not match OpenAI's signature. Do not use it.\n  If OpenAI rotated the Sparkle key, compare\n    /usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' /Applications/ChatGPT.app/Contents/Info.plist\n  against SPARKLE_PUBKEY_B64 in lib/vendor_fetch.py.",
+    "log": [
+     "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+     "build 26.1120.50957 (30866), published Fri, 20 Nov 2026, 0 MB",
+     "this build is in the project's verified list",
+     "reusing <archives>/ChatGPT-darwin-arm64-26.1120.50957.zip",
+     "hashing ChatGPT-darwin-arm64-26.1120.50957.zip (0 MB)",
+     "verifying Ed25519 signature"
+    ]
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "5b51924d74319a6229762a9fe49363f007ccbcfd"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "22f74fde7d04ee4cb497c76ff629cac6e61d75e6"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "8034c43d15bb7ef42e2cc24255217acfc5f4b2f4"
+     ]
+    }
+   },
+   [
+    "ChatGPT-darwin-arm64-26.1120.50957.zip"
+   ]
+  ]
+ },
+ "existing runtime without --force": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "fetch-vendor: <dest>/Codex Computer Use.app already exists; pass --force to replace it",
+    "log": [
+     "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+     "build 26.1120.50957 (30866), published Fri, 20 Nov 2026, 0 MB",
+     "this build is in the project's verified list",
+     "reusing <archives>/ChatGPT-darwin-arm64-26.1120.50957.zip"
+    ]
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "5b51924d74319a6229762a9fe49363f007ccbcfd"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "22f74fde7d04ee4cb497c76ff629cac6e61d75e6"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "8034c43d15bb7ef42e2cc24255217acfc5f4b2f4"
+     ]
+    }
+   },
+   [
+    "ChatGPT-darwin-arm64-26.1120.50957.zip"
+   ]
+  ]
+ },
+ "first fetch (invalid key)": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "fetch-vendor: Ed25519 verification FAILED for ChatGPT-darwin-arm64-26.1120.50957.zip.\n  The archive does not match OpenAI's signature. Do not use it.\n  If OpenAI rotated the Sparkle key, compare\n    /usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' /Applications/ChatGPT.app/Contents/Info.plist\n  against SPARKLE_PUBKEY_B64 in lib/vendor_fetch.py.",
+    "log": [
+     "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+     "build 26.1120.50957 (30866), published Fri, 20 Nov 2026, 0 MB",
+     "this build is in the project's verified list",
+     "downloading ChatGPT-darwin-arm64-26.1120.50957.zip (0 MB)",
+     "downloaded 0 MB to <archives>/ChatGPT-darwin-arm64-26.1120.50957.zip",
+     "hashing ChatGPT-darwin-arm64-26.1120.50957.zip (0 MB)",
+     "verifying Ed25519 signature"
+    ]
+   },
+   {},
+   [
+    "ChatGPT-darwin-arm64-26.1120.50957.zip"
+   ]
+  ]
+ },
+ "second fetch (reused archive)": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "fetch-vendor: Ed25519 verification FAILED for ChatGPT-darwin-arm64-26.1120.50957.zip.\n  The archive does not match OpenAI's signature. Do not use it.\n  If OpenAI rotated the Sparkle key, compare\n    /usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' /Applications/ChatGPT.app/Contents/Info.plist\n  against SPARKLE_PUBKEY_B64 in lib/vendor_fetch.py.",
+    "log": [
+     "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+     "build 26.1120.50957 (30866), published Fri, 20 Nov 2026, 0 MB",
+     "this build is in the project's verified list",
+     "reusing <archives>/ChatGPT-darwin-arm64-26.1120.50957.zip",
+     "hashing ChatGPT-darwin-arm64-26.1120.50957.zip (0 MB)",
+     "verifying Ed25519 signature"
+    ]
+   },
+   {},
+   [
+    "ChatGPT-darwin-arm64-26.1120.50957.zip"
+   ]
+  ]
+ },
+ "short signature": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "fetch-vendor: Ed25519 verification FAILED for ChatGPT-darwin-arm64-26.1120.50957.zip.\n  The archive does not match OpenAI's signature. Do not use it.\n  If OpenAI rotated the Sparkle key, compare\n    /usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' /Applications/ChatGPT.app/Contents/Info.plist\n  against SPARKLE_PUBKEY_B64 in lib/vendor_fetch.py.",
+    "log": [
+     "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+     "build 26.1120.50957 (30866), published Fri, 20 Nov 2026, 0 MB",
+     "this build is in the project's verified list",
+     "reusing <archives>/ChatGPT-darwin-arm64-26.1120.50957.zip"
+    ]
+   },
+   {},
+   [
+    "ChatGPT-darwin-arm64-26.1120.50957.zip"
+   ]
+  ]
+ }
+}

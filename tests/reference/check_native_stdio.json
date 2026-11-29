@@ -1,0 +1,734 @@
+{
+ "answer id=1": {
+  "id": 1,
+  "jsonrpc": "2.0",
+  "result": {
+   "capabilities": {
+    "tools": {
+     "listChanged": false
+    }
+   },
+   "instructions": "Computer Use drives real macOS apps through the accessibility tree and screenshots.\n\nWorkflow:\n  1. Call get_app_state(app) before touching an app. It starts a session if needed\n     and returns the app's accessibility tree (and a screenshot).\n  2. Act with click / type_text / paste / press_key / scroll / drag / set_value /\n     select_text / perform_secondary_action, passing the same `app`.\n  3. Call get_app_state(app) again before deciding the next step, so element\n     indices are re-derived from fresh state instead of being reused stale.\n\nNotes:\n  - `app` accepts a display name, a bundle identifier, or a full app path.\n  - Prefer element_index-based actions over raw coordinates.\n  - get_app_state returns an accessibility diff by default; pass\n    disable_diff=true for a full tree.\n  - press_key and type_text target the given app, so they cannot fire global\n    shortcuts.\n  - A browser showing a site the user has put on the deny list is not read, and\n    nothing is done in it until it shows another page.\n  - type_text chooses between key presses and the clipboard by itself and reports\n    which it used; a line break inside a value is shown as \\n in the tree.\n  - Action tools take observe=true to return the resulting state with the action,\n    instead of a separate get_app_state call.\n  - An app is driven where it is: it need not be frontmost, and acting on it does\n    not bring it forward. Call focus_app first for Electron and browser-based apps\n    (in the background their tree and screenshot lag behind what an action did)\n    and before a double-click or drag that is meant to select.\n  - get_app_state launches an app that is not running, and that brings it forward.\n  - Every app is checked against the service's policy and this server's local\n    policy before anything is driven. Browser tools are checked per site:\n    browser_status shows which sites may be read and which may be driven.\n  - In \"ask\" mode a system dialog asks the user. While it is open every action is\n    refused: wait for the user, and never try to answer the dialog yourself.\n",
+   "protocolVersion": "2025-03-26",
+   "serverInfo": {
+    "name": "codex-computer-use",
+    "version": "1.0.0"
+   }
+  }
+ },
+ "answer id=10": {
+  "id": 10,
+  "jsonrpc": "2.0",
+  "result": {
+   "capabilities": {
+    "tools": {
+     "listChanged": false
+    }
+   },
+   "instructions": "Computer Use drives real macOS apps through the accessibility tree and screenshots.\n\nWorkflow:\n  1. Call get_app_state(app) before touching an app. It starts a session if needed\n     and returns the app's accessibility tree (and a screenshot).\n  2. Act with click / type_text / paste / press_key / scroll / drag / set_value /\n     select_text / perform_secondary_action, passing the same `app`.\n  3. Call get_app_state(app) again before deciding the next step, so element\n     indices are re-derived from fresh state instead of being reused stale.\n\nNotes:\n  - `app` accepts a display name, a bundle identifier, or a full app path.\n  - Prefer element_index-based actions over raw coordinates.\n  - get_app_state returns an accessibility diff by default; pass\n    disable_diff=true for a full tree.\n  - press_key and type_text target the given app, so they cannot fire global\n    shortcuts.\n  - A browser showing a site the user has put on the deny list is not read, and\n    nothing is done in it until it shows another page.\n  - type_text chooses between key presses and the clipboard by itself and reports\n    which it used; a line break inside a value is shown as \\n in the tree.\n  - Action tools take observe=true to return the resulting state with the action,\n    instead of a separate get_app_state call.\n  - An app is driven where it is: it need not be frontmost, and acting on it does\n    not bring it forward. Call focus_app first for Electron and browser-based apps\n    (in the background their tree and screenshot lag behind what an action did)\n    and before a double-click or drag that is meant to select.\n  - get_app_state launches an app that is not running, and that brings it forward.\n  - Every app is checked against the service's policy and this server's local\n    policy before anything is driven. Browser tools are checked per site:\n    browser_status shows which sites may be read and which may be driven.\n  - In \"ask\" mode a system dialog asks the user. While it is open every action is\n    refused: wait for the user, and never try to answer the dialog yourself.\n",
+   "protocolVersion": "2025-06-18",
+   "serverInfo": {
+    "name": "codex-computer-use",
+    "version": "1.0.0"
+   }
+  }
+ },
+ "answer id=2": {
+  "id": 2,
+  "jsonrpc": "2.0",
+  "result": {
+   "tools": [
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+     },
+     "description": "List apps on this Mac: currently running apps plus those used in the last 14 days, with usage counts.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+     },
+     "name": "list_apps"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+     },
+     "description": "Start an app use session if needed, then return the app's key window state: accessibility tree plus a screenshot. Must be called once per assistant turn before interacting with the app. Works on an app in the background and leaves it there; an app that is not running is launched, which brings it to the front.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "app": {
+        "description": "App name, full app path, or unambiguous bundle identifier",
+        "type": "string"
+       },
+       "disable_diff": {
+        "description": "Return the full accessibility tree instead of a diff",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "app"
+      ],
+      "type": "object"
+     },
+     "name": "get_app_state"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+     },
+     "description": "Click an element by index or by pixel coordinates from a screenshot.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "app": {
+        "description": "App name or bundle identifier",
+        "type": "string"
+       },
+       "click_count": {
+        "description": "Number of clicks. Defaults to 1",
+        "type": "integer"
+       },
+       "element_index": {
+        "description": "Element index to click",
+        "type": "string"
+       },
+       "mouse_button": {
+        "description": "Mouse button. Defaults to left",
+        "enum": [
+         "left",
+         "right",
+         "middle"
+        ],
+        "type": "string"
+       },
+       "observe": {
+        "description": "Also return the app's state after the action (an accessibility diff, as get_app_state gives), which saves calling get_app_state to look at the result",
+        "type": "boolean"
+       },
+       "x": {
+        "description": "X coordinate in screenshot pixels",
+        "type": "number"
+       },
+       "y": {
+        "description": "Y coordinate in screenshot pixels",
+        "type": "number"
+       }
+      },
+      "required": [
+       "app"
+      ],
+      "type": "object"
+     },
+     "name": "click"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+     },
+     "description": "Type literal text into the focused element. Newlines press Return. `method` says how: keys sends key presses, which only produce characters the current keyboard layout has (no CJK, emoji or accented letters) and pass through any active input method; paste goes through the clipboard, one paste per line; auto, the default, uses keys where they are reliable and paste otherwise. The result names the method that was used.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "app": {
+        "description": "App name or bundle identifier",
+        "type": "string"
+       },
+       "method": {
+        "description": "How to deliver the text. Defaults to auto",
+        "enum": [
+         "auto",
+         "keys",
+         "paste"
+        ],
+        "type": "string"
+       },
+       "observe": {
+        "description": "Also return the app's state after the action (an accessibility diff, as get_app_state gives), which saves calling get_app_state to look at the result",
+        "type": "boolean"
+       },
+       "text": {
+        "description": "Literal text to type",
+        "type": "string"
+       }
+      },
+      "required": [
+       "app",
+       "text"
+      ],
+      "type": "object"
+     },
+     "name": "type_text"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+     },
+     "description": "Insert text through the clipboard instead of typing it: much faster and more reliable for long or structured content. Requires a focused editable element that handles Command-V. `format` decides how the payload is interpreted: text is inserted verbatim, html is rendered as rich text, md is rendered as Markdown. The service swaps the clipboard for the duration of the paste and restores it afterwards.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "app": {
+        "description": "App name or bundle identifier",
+        "type": "string"
+       },
+       "format": {
+        "description": "How to interpret text. Defaults to text",
+        "enum": [
+         "text",
+         "md",
+         "html"
+        ],
+        "type": "string"
+       },
+       "observe": {
+        "description": "Also return the app's state after the action (an accessibility diff, as get_app_state gives), which saves calling get_app_state to look at the result",
+        "type": "boolean"
+       },
+       "text": {
+        "description": "Text, HTML, or Markdown to paste, per format",
+        "type": "string"
+       }
+      },
+      "required": [
+       "app",
+       "text"
+      ],
+      "type": "object"
+     },
+     "name": "paste"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+     },
+     "description": "Press a key or key combination on the keyboard, using xdotool syntax. Examples: \"a\", \"Return\", \"Tab\", \"super+c\", \"Up\", \"KP_0\".",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "app": {
+        "description": "App name or bundle identifier",
+        "type": "string"
+       },
+       "key": {
+        "description": "Key or key combination",
+        "type": "string"
+       },
+       "observe": {
+        "description": "Also return the app's state after the action (an accessibility diff, as get_app_state gives), which saves calling get_app_state to look at the result",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "app",
+       "key"
+      ],
+      "type": "object"
+     },
+     "name": "press_key"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+     },
+     "description": "Scroll an element in a direction by a number of pages.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "app": {
+        "description": "App name or bundle identifier",
+        "type": "string"
+       },
+       "direction": {
+        "enum": [
+         "up",
+         "down",
+         "left",
+         "right"
+        ],
+        "type": "string"
+       },
+       "element_index": {
+        "description": "Element index to scroll",
+        "type": "string"
+       },
+       "observe": {
+        "description": "Also return the app's state after the action (an accessibility diff, as get_app_state gives), which saves calling get_app_state to look at the result",
+        "type": "boolean"
+       },
+       "pages": {
+        "description": "Pages to scroll. Defaults to 1",
+        "type": "number"
+       }
+      },
+      "required": [
+       "app",
+       "element_index",
+       "direction"
+      ],
+      "type": "object"
+     },
+     "name": "scroll"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+     },
+     "description": "Drag from one point to another using pixel coordinates.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "app": {
+        "description": "App name or bundle identifier",
+        "type": "string"
+       },
+       "from_x": {
+        "type": "number"
+       },
+       "from_y": {
+        "type": "number"
+       },
+       "observe": {
+        "description": "Also return the app's state after the action (an accessibility diff, as get_app_state gives), which saves calling get_app_state to look at the result",
+        "type": "boolean"
+       },
+       "to_x": {
+        "type": "number"
+       },
+       "to_y": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "app",
+       "from_x",
+       "from_y",
+       "to_x",
+       "to_y"
+      ],
+      "type": "object"
+     },
+     "name": "drag"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+     },
+     "description": "Set the value of a settable accessibility element.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "app": {
+        "description": "App name or bundle identifier",
+        "type": "string"
+       },
+       "element_index": {
+        "description": "Element index",
+        "type": "string"
+       },
+       "observe": {
+        "description": "Also return the app's state after the action (an accessibility diff, as get_app_state gives), which saves calling get_app_state to look at the result",
+        "type": "boolean"
+       },
+       "value": {
+        "description": "Value to assign",
+        "type": "string"
+       }
+      },
+      "required": [
+       "app",
+       "element_index",
+       "value"
+      ],
+      "type": "object"
+     },
+     "name": "set_value"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+     },
+     "description": "Select text inside a text element, or place the caret before/after it. Use prefix/suffix to disambiguate repeated matches.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "app": {
+        "description": "App name or bundle identifier",
+        "type": "string"
+       },
+       "element_index": {
+        "description": "Text element index",
+        "type": "string"
+       },
+       "observe": {
+        "description": "Also return the app's state after the action (an accessibility diff, as get_app_state gives), which saves calling get_app_state to look at the result",
+        "type": "boolean"
+       },
+       "prefix": {
+        "type": "string"
+       },
+       "selection": {
+        "description": "Defaults to text",
+        "enum": [
+         "text",
+         "cursor_before",
+         "cursor_after"
+        ],
+        "type": "string"
+       },
+       "suffix": {
+        "type": "string"
+       },
+       "text": {
+        "description": "Target text as shown in the tree",
+        "type": "string"
+       }
+      },
+      "required": [
+       "app",
+       "element_index",
+       "text"
+      ],
+      "type": "object"
+     },
+     "name": "select_text"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+     },
+     "description": "Invoke a secondary accessibility action exposed by an element, such as expanding a disclosure row or showing a menu. The action name must come from the accessibility tree; do not guess.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "action": {
+        "description": "Secondary accessibility action name",
+        "type": "string"
+       },
+       "app": {
+        "description": "App name or bundle identifier",
+        "type": "string"
+       },
+       "element_index": {
+        "description": "Element index",
+        "type": "string"
+       },
+       "observe": {
+        "description": "Also return the app's state after the action (an accessibility diff, as get_app_state gives), which saves calling get_app_state to look at the result",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "app",
+       "element_index",
+       "action"
+      ],
+      "type": "object"
+     },
+     "name": "perform_secondary_action"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+     },
+     "description": "Report bridge health: service socket, Codex app, node_repl, policy mode.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+     },
+     "name": "computer_use_status"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+     },
+     "description": "Report the Chrome plugin runtime and the extension host the browser tools talk to (backend type/family/name, capabilities, held tabs), plus the browser policy: which sites may be read and which may be driven.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+     },
+     "name": "browser_status"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+     },
+     "description": "List the user's open top-level browser tabs (id, title, url, tab group) without claiming them. Only tabs on sites the browser policy lets you read are listed; the others are just counted in `hidden`.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+     },
+     "name": "browser_tabs"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+     },
+     "description": "Read an open tab's title, url and visible page text (up to 40,000 characters). Needs read access to the tab's site; the tab is claimed only for the duration of the read.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "tab_id": {
+        "description": "Tab id from browser_tabs",
+        "type": "string"
+       }
+      },
+      "required": [
+       "tab_id"
+      ],
+      "type": "object"
+     },
+     "name": "browser_tab_context"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+     },
+     "description": "Claim an open tab and hold it for this server until browser_release runs, so later calls do not re-claim it. Needs write access to the tab's site. MCP only: a CLI call exits at once, so use browser_navigate / browser_click there.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "tab_id": {
+        "description": "Tab id from browser_tabs",
+        "type": "string"
+       }
+      },
+      "required": [
+       "tab_id"
+      ],
+      "type": "object"
+     },
+     "name": "browser_claim_tab"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+     },
+     "description": "Release every tab this server claimed, ending the browser session. Call it when finished with a tab claimed by browser_claim_tab. Never blocked by policy.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+     },
+     "name": "browser_release"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+     },
+     "description": "Load an http(s) URL in an open tab and wait for it to finish loading. Needs write access to both the tab's current site and the destination. Claims the tab for the duration of the call unless browser_claim_tab already holds it. If it ends on a site you may not read, only that site is returned.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "tab_id": {
+        "description": "Tab id from browser_tabs",
+        "type": "string"
+       },
+       "url": {
+        "description": "Absolute http(s) URL to load",
+        "type": "string"
+       }
+      },
+      "required": [
+       "tab_id",
+       "url"
+      ],
+      "type": "object"
+     },
+     "name": "browser_navigate"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+     },
+     "description": "Click the first element matching a CSS selector in an open tab, after scrolling it into view. Needs write access to the tab's site. Claims the tab for the duration of the call unless browser_claim_tab already holds it.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "selector": {
+        "description": "CSS selector, e.g. '#submit' or 'a.more'",
+        "type": "string"
+       },
+       "tab_id": {
+        "description": "Tab id from browser_tabs",
+        "type": "string"
+       }
+      },
+      "required": [
+       "tab_id",
+       "selector"
+      ],
+      "type": "object"
+     },
+     "name": "browser_click"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+     },
+     "description": "Report which app and window is frontmost right now: bundle identifier, app name and window title. Shows what the user is looking at, and whether an app that has to be in front (see focus_app) already is.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+     },
+     "name": "frontmost_window"
+    },
+    {
+     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+     },
+     "description": "Bring an app to the front (locally, via `open`, then verified against the service). Not needed before every action: native apps are driven in the background just as well. Use it for Electron and browser-based apps, whose tree and screenshot only catch up once they are in front, before a double-click or drag that is meant to select, and when an action fails with frontmostApplicationChanged.",
+     "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+       "app": {
+        "description": "App name, full app path, or unambiguous bundle identifier",
+        "type": "string"
+       }
+      },
+      "required": [
+       "app"
+      ],
+      "type": "object"
+     },
+     "name": "focus_app"
+    }
+   ]
+  }
+ },
+ "answer id=3": {
+  "id": 3,
+  "jsonrpc": "2.0",
+  "result": {
+   "content": [
+    {
+     "text": "unknown tool: nope",
+     "type": "text"
+    }
+   ],
+   "isError": true
+  }
+ },
+ "answer id=4": {
+  "id": 4,
+  "jsonrpc": "2.0",
+  "result": {
+   "content": [
+    {
+     "text": "app is required",
+     "type": "text"
+    }
+   ],
+   "isError": true
+  }
+ },
+ "answer id=5": {
+  "id": 5,
+  "jsonrpc": "2.0",
+  "result": {
+   "content": [
+    {
+     "text": "arguments must be an object",
+     "type": "text"
+    }
+   ],
+   "isError": true
+  }
+ },
+ "answer id=7": {
+  "error": {
+   "code": -32603,
+   "message": "method not found: sampling/createMessage"
+  },
+  "id": 7,
+  "jsonrpc": "2.0"
+ },
+ "answer id=8": {
+  "id": 8,
+  "jsonrpc": "2.0",
+  "result": {
+   "resources": []
+  }
+ },
+ "answer id=9": {
+  "id": 9,
+  "jsonrpc": "2.0",
+  "result": {
+   "prompts": []
+  }
+ },
+ "answer id=six": {
+  "id": "six",
+  "jsonrpc": "2.0",
+  "result": {}
+ },
+ "returncode": 0
+}

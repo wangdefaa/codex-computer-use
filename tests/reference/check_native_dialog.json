@@ -1,0 +1,362 @@
+{
+ "en / app:com.apple.Terminal / 1440m": {
+  "buttons": [
+   "Deny",
+   "Allow for 24 hours",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to control \"终端 \"Terminal\"\" (com.apple.Terminal) through Computer Use.\nThis app can run commands.\nRisk level: high\n\n\"Allow for 24 hours\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / app:com.apple.Terminal / 1m": {
+  "buttons": [
+   "Deny",
+   "Allow for 1 minute",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to control \"终端 \"Terminal\"\" (com.apple.Terminal) through Computer Use.\nThis app can run commands.\nRisk level: high\n\n\"Allow for 1 minute\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / app:com.apple.Terminal / 30m": {
+  "buttons": [
+   "Deny",
+   "Allow for 30 minutes",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to control \"终端 \"Terminal\"\" (com.apple.Terminal) through Computer Use.\nThis app can run commands.\nRisk level: high\n\n\"Allow for 30 minutes\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / app:com.apple.Terminal / 60m": {
+  "buttons": [
+   "Deny",
+   "Allow for 1 hour",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to control \"终端 \"Terminal\"\" (com.apple.Terminal) through Computer Use.\nThis app can run commands.\nRisk level: high\n\n\"Allow for 1 hour\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / app:com.apple.Terminal / 90m": {
+  "buttons": [
+   "Deny",
+   "Allow for 90 minutes",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to control \"终端 \"Terminal\"\" (com.apple.Terminal) through Computer Use.\nThis app can run commands.\nRisk level: high\n\n\"Allow for 90 minutes\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / app:com.apple.TextEdit / 1440m": {
+  "buttons": [
+   "Deny",
+   "Allow for 24 hours",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to control \"TextEdit\" (com.apple.TextEdit) through Computer Use.\n\n\"Allow for 24 hours\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / app:com.apple.TextEdit / 1m": {
+  "buttons": [
+   "Deny",
+   "Allow for 1 minute",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to control \"TextEdit\" (com.apple.TextEdit) through Computer Use.\n\n\"Allow for 1 minute\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / app:com.apple.TextEdit / 30m": {
+  "buttons": [
+   "Deny",
+   "Allow for 30 minutes",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to control \"TextEdit\" (com.apple.TextEdit) through Computer Use.\n\n\"Allow for 30 minutes\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / app:com.apple.TextEdit / 60m": {
+  "buttons": [
+   "Deny",
+   "Allow for 1 hour",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to control \"TextEdit\" (com.apple.TextEdit) through Computer Use.\n\n\"Allow for 1 hour\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / app:com.apple.TextEdit / 90m": {
+  "buttons": [
+   "Deny",
+   "Allow for 90 minutes",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to control \"TextEdit\" (com.apple.TextEdit) through Computer Use.\n\n\"Allow for 90 minutes\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / read:github.com / 1440m": {
+  "buttons": [
+   "Deny",
+   "Allow for 24 hours",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to read pages on github.com.\n\n\"Allow for 24 hours\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / read:github.com / 1m": {
+  "buttons": [
+   "Deny",
+   "Allow for 1 minute",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to read pages on github.com.\n\n\"Allow for 1 minute\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / read:github.com / 30m": {
+  "buttons": [
+   "Deny",
+   "Allow for 30 minutes",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to read pages on github.com.\n\n\"Allow for 30 minutes\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / read:github.com / 60m": {
+  "buttons": [
+   "Deny",
+   "Allow for 1 hour",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to read pages on github.com.\n\n\"Allow for 1 hour\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / read:github.com / 90m": {
+  "buttons": [
+   "Deny",
+   "Allow for 90 minutes",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to read pages on github.com.\n\n\"Allow for 90 minutes\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / write:*.example.org / 1440m": {
+  "buttons": [
+   "Deny",
+   "Allow for 24 hours",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to click, navigate or hold tabs on *.example.org (reading pages included).\n\n\"Allow for 24 hours\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / write:*.example.org / 1m": {
+  "buttons": [
+   "Deny",
+   "Allow for 1 minute",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to click, navigate or hold tabs on *.example.org (reading pages included).\n\n\"Allow for 1 minute\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / write:*.example.org / 30m": {
+  "buttons": [
+   "Deny",
+   "Allow for 30 minutes",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to click, navigate or hold tabs on *.example.org (reading pages included).\n\n\"Allow for 30 minutes\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / write:*.example.org / 60m": {
+  "buttons": [
+   "Deny",
+   "Allow for 1 hour",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to click, navigate or hold tabs on *.example.org (reading pages included).\n\n\"Allow for 1 hour\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "en / write:*.example.org / 90m": {
+  "buttons": [
+   "Deny",
+   "Allow for 90 minutes",
+   "Always allow"
+  ],
+  "message": "An AI agent wants to click, navigate or hold tabs on *.example.org (reading pages included).\n\n\"Allow for 90 minutes\" stops the asking for that long (CLI calls and other sessions included); \"Always allow\" puts it on the allow list. Nothing runs while this is open.",
+  "title": "Codex Computer Use approval"
+ },
+ "zh / app:com.apple.Terminal / 1440m": {
+  "buttons": [
+   "拒绝",
+   "允许 24 小时",
+   "始终允许"
+  ],
+  "message": "AI 想通过 Computer Use 操作「终端 \"Terminal\"」（com.apple.Terminal）。\nThis app can run commands.\n风险等级：high\n\n「允许 24 小时」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / app:com.apple.Terminal / 1m": {
+  "buttons": [
+   "拒绝",
+   "允许 1 分钟",
+   "始终允许"
+  ],
+  "message": "AI 想通过 Computer Use 操作「终端 \"Terminal\"」（com.apple.Terminal）。\nThis app can run commands.\n风险等级：high\n\n「允许 1 分钟」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / app:com.apple.Terminal / 30m": {
+  "buttons": [
+   "拒绝",
+   "允许 30 分钟",
+   "始终允许"
+  ],
+  "message": "AI 想通过 Computer Use 操作「终端 \"Terminal\"」（com.apple.Terminal）。\nThis app can run commands.\n风险等级：high\n\n「允许 30 分钟」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / app:com.apple.Terminal / 60m": {
+  "buttons": [
+   "拒绝",
+   "允许 1 小时",
+   "始终允许"
+  ],
+  "message": "AI 想通过 Computer Use 操作「终端 \"Terminal\"」（com.apple.Terminal）。\nThis app can run commands.\n风险等级：high\n\n「允许 1 小时」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / app:com.apple.Terminal / 90m": {
+  "buttons": [
+   "拒绝",
+   "允许 90 分钟",
+   "始终允许"
+  ],
+  "message": "AI 想通过 Computer Use 操作「终端 \"Terminal\"」（com.apple.Terminal）。\nThis app can run commands.\n风险等级：high\n\n「允许 90 分钟」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / app:com.apple.TextEdit / 1440m": {
+  "buttons": [
+   "拒绝",
+   "允许 24 小时",
+   "始终允许"
+  ],
+  "message": "AI 想通过 Computer Use 操作「TextEdit」（com.apple.TextEdit）。\n\n「允许 24 小时」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / app:com.apple.TextEdit / 1m": {
+  "buttons": [
+   "拒绝",
+   "允许 1 分钟",
+   "始终允许"
+  ],
+  "message": "AI 想通过 Computer Use 操作「TextEdit」（com.apple.TextEdit）。\n\n「允许 1 分钟」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / app:com.apple.TextEdit / 30m": {
+  "buttons": [
+   "拒绝",
+   "允许 30 分钟",
+   "始终允许"
+  ],
+  "message": "AI 想通过 Computer Use 操作「TextEdit」（com.apple.TextEdit）。\n\n「允许 30 分钟」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / app:com.apple.TextEdit / 60m": {
+  "buttons": [
+   "拒绝",
+   "允许 1 小时",
+   "始终允许"
+  ],
+  "message": "AI 想通过 Computer Use 操作「TextEdit」（com.apple.TextEdit）。\n\n「允许 1 小时」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / app:com.apple.TextEdit / 90m": {
+  "buttons": [
+   "拒绝",
+   "允许 90 分钟",
+   "始终允许"
+  ],
+  "message": "AI 想通过 Computer Use 操作「TextEdit」（com.apple.TextEdit）。\n\n「允许 90 分钟」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / read:github.com / 1440m": {
+  "buttons": [
+   "拒绝",
+   "允许 24 小时",
+   "始终允许"
+  ],
+  "message": "AI 想读取网站 github.com 的页面内容。\n\n「允许 24 小时」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / read:github.com / 1m": {
+  "buttons": [
+   "拒绝",
+   "允许 1 分钟",
+   "始终允许"
+  ],
+  "message": "AI 想读取网站 github.com 的页面内容。\n\n「允许 1 分钟」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / read:github.com / 30m": {
+  "buttons": [
+   "拒绝",
+   "允许 30 分钟",
+   "始终允许"
+  ],
+  "message": "AI 想读取网站 github.com 的页面内容。\n\n「允许 30 分钟」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / read:github.com / 60m": {
+  "buttons": [
+   "拒绝",
+   "允许 1 小时",
+   "始终允许"
+  ],
+  "message": "AI 想读取网站 github.com 的页面内容。\n\n「允许 1 小时」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / read:github.com / 90m": {
+  "buttons": [
+   "拒绝",
+   "允许 90 分钟",
+   "始终允许"
+  ],
+  "message": "AI 想读取网站 github.com 的页面内容。\n\n「允许 90 分钟」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / write:*.example.org / 1440m": {
+  "buttons": [
+   "拒绝",
+   "允许 24 小时",
+   "始终允许"
+  ],
+  "message": "AI 想在网站 *.example.org 上点击、跳转或占用标签页（也包括读取页面）。\n\n「允许 24 小时」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / write:*.example.org / 1m": {
+  "buttons": [
+   "拒绝",
+   "允许 1 分钟",
+   "始终允许"
+  ],
+  "message": "AI 想在网站 *.example.org 上点击、跳转或占用标签页（也包括读取页面）。\n\n「允许 1 分钟」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / write:*.example.org / 30m": {
+  "buttons": [
+   "拒绝",
+   "允许 30 分钟",
+   "始终允许"
+  ],
+  "message": "AI 想在网站 *.example.org 上点击、跳转或占用标签页（也包括读取页面）。\n\n「允许 30 分钟」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / write:*.example.org / 60m": {
+  "buttons": [
+   "拒绝",
+   "允许 1 小时",
+   "始终允许"
+  ],
+  "message": "AI 想在网站 *.example.org 上点击、跳转或占用标签页（也包括读取页面）。\n\n「允许 1 小时」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ },
+ "zh / write:*.example.org / 90m": {
+  "buttons": [
+   "拒绝",
+   "允许 90 分钟",
+   "始终允许"
+  ],
+  "message": "AI 想在网站 *.example.org 上点击、跳转或占用标签页（也包括读取页面）。\n\n「允许 90 分钟」期间不再询问这一项（命令行调用和其他会话也算）；「始终允许」会把它写进允许名单。弹窗期间所有操作都会暂停。",
+  "title": "Codex Computer Use 授权"
+ }
+}

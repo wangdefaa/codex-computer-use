@@ -7,9 +7,19 @@ import SwiftUI
 struct GuideView: View {
     @Environment(Store.self) private var store
 
-    private var script: String { store.engine?.location.script ?? "<…>/skill/codex-computer-use/bin/cua.py" }
-    private var skill: String { store.engine?.location.skillFolder ?? "<…>/skill/codex-computer-use" }
-    private var cua: String { Engine.quoted(script) }
+    private var binary: String { store.engine?.location.binary ?? "<…>/CUA Console.app/Contents/MacOS/cua" }
+    private var skill: String {
+        store.engine?.location.skillFolder ?? "<…>/CUA Console.app/Contents/Resources/skill/codex-computer-use"
+    }
+    private var cua: String { Engine.quoted(binary) }
+    private var httpURL: String {
+        guard let url = store.http?.url, !url.isEmpty else { return HTTPStatus.defaultURL }
+        return url
+    }
+    private var httpTokenFile: String {
+        guard let file = store.http?.tokenFile, !file.isEmpty else { return HTTPStatus.defaultTokenFile }
+        return file
+    }
 
     var body: some View {
         SettingsPage(.guide) {
@@ -71,12 +81,17 @@ struct GuideView: View {
             }
             Text(L("任选一种，在终端里运行。", "Pick one and run it in Terminal."))
             GuideChoice(title: "MCP · Claude Code",
-                        note: L("登记过别处的 cua.py 时，先运行 claude mcp remove codex-computer-use。", "If another cua.py was registered before, run claude mcp remove codex-computer-use first.")) {
+                        note: L("登记过旧的 cua.py 时，先运行 claude mcp remove codex-computer-use。", "If the old cua.py was registered, run claude mcp remove codex-computer-use first.")) {
                 CommandBlock(text: "claude mcp add --scope user codex-computer-use -- \(cua)")
             }
             GuideChoice(title: L("MCP · 其他客户端", "MCP · Other Clients"),
                         note: L("写进客户端的 MCP 配置文件。", "Goes into the client's MCP configuration file.")) {
-                CommandBlock(text: "{ \"mcpServers\": { \"codex-computer-use\": { \"command\": \(Self.json(script)) } } }")
+                CommandBlock(text: "{ \"mcpServers\": { \"codex-computer-use\": { \"command\": \(Self.json(binary)) } } }")
+            }
+            GuideChoice(title: "MCP · HTTP",
+                        note: L("先在「状态」页打开 HTTP 接入。令牌会写进客户端的配置。",
+                                "Turn on HTTP Access on the Status page first. The token is written into the client's configuration.")) {
+                CommandBlock(text: HTTPStatus.command(url: httpURL, tokenFile: httpTokenFile))
             }
             GuideChoice(title: "Skill · Claude Code / Codex",
                         note: L("Codex 把目标换成 ~/.codex/skills/codex-computer-use。", "For Codex the target is ~/.codex/skills/codex-computer-use.")) {

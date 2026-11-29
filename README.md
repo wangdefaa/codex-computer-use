@@ -5,18 +5,24 @@
 
 - 不需要 Codex 桌面版在运行，也不需要 `codex` 命令行
 - 默认什么都不放行：按应用、按网站授权，每次操作都记日志
-- 只支持 Apple Silicon 的 macOS；需要 Python 3，只用标准库
+- 只支持 Apple Silicon 的 macOS；不需要 Python
 
 ## 安装
 
-**1. 拿到它。** 克隆本仓库；或者从 [Releases](../../releases) 下载 `CUA Console.app`，它带着同一份技能目录，打开后照
-「说明」页走。下载的 app 没有公证，第一次打开前先执行
-`xattr -dr com.apple.quarantine "/Applications/CUA Console.app"`。两样都有时，MCP、Skill、命令行只指向其中一份。
-
-**2. 下载运行时。** OpenAI 的三个组件，约 620 MB，从 OpenAI 的发布源下载并验签：
+**1. 装 CUA Console。** 引擎 `cua` 就在这个 app 里。从 [Releases](../../releases) 下载后拖进「应用程序」，或者克隆本仓库
+自己构建（需要 Xcode 或命令行工具）：
 
 ```bash
-CUA="$PWD/skill/codex-computer-use/bin/cua.py"
+tools/build-app.sh --install     # 装到 ~/Applications
+```
+
+下载的 app 没有公证，第一次打开前先执行 `xattr -dr com.apple.quarantine "/Applications/CUA Console.app"`。
+下面每一步在 app 的「说明」页里都有按本机路径写好的命令。
+
+**2. 下载运行时。** OpenAI 的三个组件，约 620 MB，从 OpenAI 的发布源下载并验签（app 的「运行时」页也能做）：
+
+```bash
+CUA="$HOME/Applications/CUA Console.app/Contents/MacOS/cua"    # 装在 /Applications 的去掉 $HOME
 "$CUA" --fetch-vendor     # 本机装了 Codex 的话，也可以用 --install-vendor 直接拷
 "$CUA" --preflight        # 检查是否就绪
 ```
@@ -24,7 +30,7 @@ CUA="$PWD/skill/codex-computer-use/bin/cua.py"
 **3. 给系统权限。** 系统设置 → 隐私与安全性，给「ChatGPT Computer Use」（`com.openai.sky.CUAService`）打开辅助功能
 和屏幕录制。
 
-**4. 接入**，三选一：
+**4. 接入**，任选：
 
 ```bash
 claude mcp add --scope user codex-computer-use -- "$CUA"                     # MCP（Claude Code）
@@ -32,7 +38,20 @@ ln -s "$PWD/skill/codex-computer-use" ~/.claude/skills/codex-computer-use    # S
 "$CUA" --call get_app_state --json '{"app":"com.apple.TextEdit"}'            # 命令行
 ```
 
-其他 MCP 客户端把 `cua.py` 的绝对路径填成 `command`。
+其他 MCP 客户端把 `cua` 的绝对路径填成 `command`。Skill 目录里的 `bin/cua` 只是个启动脚本，会去找装好的 app
+（`CUA_BIN` 可以指到别的 `cua`）；app 包里 `Contents/Resources/skill/` 下也有一份同样的目录。
+以前登记过 `cua.py` 的，先 `claude mcp remove codex-computer-use` 再登记。
+
+**只会按网址登记的客户端**用 HTTP，默认关着：
+
+```bash
+"$CUA" --install-http     # 常驻监听 127.0.0.1:47318，令牌在 ~/.codex-computer-use/http-token；--remove-http 关掉
+claude mcp add --transport http --scope user codex-computer-use http://127.0.0.1:47318/mcp \
+    --header "Authorization: Bearer $(cat ~/.codex-computer-use/http-token)"
+```
+
+CUA Console 的「状态」页有同一个开关，「说明」页有这条命令。网址只写 `127.0.0.1`，不要写 `localhost`。
+它防不住什么，见 [SECURITY.md](SECURITY.md)。
 
 ## 授权
 
@@ -65,10 +84,6 @@ ln -s "$PWD/skill/codex-computer-use" ~/.claude/skills/codex-computer-use    # S
 
 改名单、看日志和截图、换运行时的 app，授权弹窗也由它显示。AI 操作不了它（引擎里写死拒绝），没法给自己放行。
 设置里可以打开画中画（实验性，要给它屏幕录制权限）：AI 操作后台窗口时，用浮窗显示那个窗口的实时画面。
-
-```bash
-tools/build-app.sh --install     # 构建并装到 ~/Applications，需要 Xcode 或命令行工具
-```
 
 ## 须知
 

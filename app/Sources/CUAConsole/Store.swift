@@ -33,7 +33,7 @@ final class Store {
     var engine: Engine?
     var engineVersion = ""
     var startupError: String?
-    /// Why `cua.py` cannot be run (for the status page's commands and the guide);
+    /// Why `cua` cannot be run (for the status page's commands and the guide);
     /// everything else runs in-process through `CUAEngine` and keeps working.
     var cliError: String?
 
@@ -50,6 +50,7 @@ final class Store {
     var records: [AuditRecord] = []
     var screenshots: [URL] = []
     var status: [String: Any] = [:]
+    var http: HTTPStatus?
     var statusLoading = false
     var commandOutput = ""
     var commandRunning = false
@@ -95,7 +96,7 @@ final class Store {
         }
     }
 
-    /// Locate `cua.py` (for commands and the guide) and read everything once.
+    /// Locate `cua` (for commands and the guide) and read everything once.
     func connect() async {
         do {
             engine = Engine(location: try Engine.locator())
@@ -309,6 +310,7 @@ final class Store {
         statusLoading = true
         defer { statusLoading = false }
         if let report = try? await Engine.manage("status") { status = report }
+        http = await Engine.httpStatus()
     }
 
     /// Run a command whose output is meant to be read, then refresh the status.
@@ -323,6 +325,38 @@ final class Store {
             commandOutput = error.localizedDescription
         }
         await reloadStatus()
+    }
+
+    /// Turn the HTTP LaunchAgent on (`--install-http`) or off (`--remove-http`) via
+    /// the located `cua` binary, then re-read the HTTP status report.
+    func setHTTP(_ on: Bool) async {
+        guard let engine, !commandRunning else { return }
+        commandRunning = true
+        await runHTTP(on, using: engine)
+    }
+
+    /// Synchronous entry for the switch so `commandRunning` blocks a second flip
+    /// before the async task begins.
+    func toggleHTTP(_ on: Bool) {
+        guard let engine, !commandRunning else { return }
+        commandRunning = true
+        Task { await runHTTP(on, using: engine) }
+    }
+
+    private func runHTTP(_ on: Bool, using engine: Engine) async {
+        commandOutput = ""
+        defer { commandRunning = false }
+        do {
+            let output = try await engine.run([on ? "--install-http" : "--remove-http"])
+            if output.status != 0 {
+                commandOutput = output.stderr.isEmpty
+                    ? L("命令失败（退出码 \(output.status)）", "Command failed (exit \(output.status))")
+                    : output.stderr
+            }
+        } catch {
+            commandOutput = error.localizedDescription
+        }
+        http = await Engine.httpStatus()
     }
 
     func app(for entry: String) -> InstalledApp? {

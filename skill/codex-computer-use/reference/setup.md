@@ -14,8 +14,14 @@ Two OpenAI components (three files) must exist on disk:
 ## Where the tool looks
 
 In one place: `~/.codex-computer-use/vendor/macos`. `"$CUA" --vendor` shows whether a usable
-runtime is there. It is found no matter where the tool itself lives, so a copied skill
-folder and the app share one runtime.
+runtime is there. It is found no matter where the tool itself lives.
+
+## Where the engine is
+
+`<skill>/bin/cua` is a launcher, not the engine. It runs the `cua` inside CUA Console.app:
+`$CUA_BIN` when set (a development build), else the app this skill folder sits in, else
+`~/Applications/CUA Console.app`, else `/Applications/CUA Console.app`. With none of them it
+exits 127 and says the app is not installed. The engine needs no Python.
 
 ## Installing a runtime
 
@@ -82,7 +88,7 @@ Everything this program keeps is in one folder, `~/.codex-computer-use/`: `polic
 `approvals.json` (what is allowed for a while), `audit.jsonl`, `screenshots/`, its logs, and
 the runtime under `vendor/`. `CUA_MCP_STATE_DIR` names another folder for the state (the runtime stays put).
 
-The app carries this whole skill folder, engine included, and runs that copy. In `ask` mode
+The app carries the engine (`Contents/MacOS/cua`) and a copy of this skill folder. In `ask` mode
 the engine has the app draw the approval dialog (`CUAConsole --approve`) and falls back to
 a system dialog when the app is missing or does not answer; `--status` names which one
 under `approvalDialog`.
@@ -105,7 +111,9 @@ starts. Its stderr goes to `<state>/daemon.log`.
 | Variable | Effect | Default |
 |---|---|---|
 | `CUA_MCP_STATE_DIR` / `CUA_MCP_POLICY` | State folder / policy file | `~/.codex-computer-use` |
+| `CUA_BIN` | The `cua` the launcher runs instead of the installed app's | the app's |
 | `CUA_DAEMON_IDLE` | Idle seconds before the CLI daemon exits; `0` turns it off | `600` |
+| `CUA_HTTP_PORT` / `CUA_HTTP_IDLE` | The HTTP listener's port / idle seconds before it lets go of the service (`0`: never) | `47318` / `600` |
 | `CUA_SHIM_DEBUG` / `CUA_SHIM_TRACE` | The stand-in's method log / trace file | off / on |
 | `CODEX_HOME` | Codex home | `~/.codex` |
 | `CODEX_APP_PATH` / `CUA_SHIM_DIR` | The Codex.app `--install-vendor` copies from / a folder with your own `codex` wrapper | detected / generated |
@@ -118,3 +126,24 @@ Claude configuration, so ask first):
 ```bash
 claude mcp add --scope user codex-computer-use -- "$CUA"
 ```
+
+## MCP over HTTP
+
+For clients that register a server by URL. Off unless the user turns it on; turning it on or
+off is the user's call, not an agent's.
+
+```bash
+"$CUA" --install-http     # a LaunchAgent that listens on 127.0.0.1:47318; prints the URL and the token file
+"$CUA" --http-status      # installed, loaded, pid, port, token file (never the token)
+"$CUA" --remove-http      # stop it, delete its plist and the token
+claude mcp add --transport http --scope user codex-computer-use http://127.0.0.1:47318/mcp \
+    --header "Authorization: Bearer $(cat ~/.codex-computer-use/http-token)"
+```
+
+The same tools, policy, approval dialog and audit log as stdio. Every request needs the token;
+the URL must say `127.0.0.1`, not `localhost`; a request with an `Origin` header (any browser's)
+is refused. What it does not protect against is in the project's SECURITY.md.
+
+`--install-http` again restarts the listener and keeps the token: run it after updating the app,
+which leaves the old process running. CUA Console has the same switch on its Status page;
+turning that off and on makes a new token.

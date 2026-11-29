@@ -5,6 +5,9 @@ import SwiftUI
 enum Main {
     static func main() {
         let arguments = CommandLine.arguments
+        if arguments.count >= 2, arguments[1] == "--http-command" {
+            Headless.httpCommand(Array(arguments.dropFirst(2)))
+        }
         // The engine's approval dialog: answer one question on stdout and leave.
         if arguments.contains("--approve") { ApprovalPrompt.run() }
         if arguments.contains("--selftest") { Headless.selftest() }
@@ -24,6 +27,7 @@ enum Main {
             PictureInPicture.probe(into: arguments[flag + 1], app: app,
                                    keepFrame: arguments.contains("--frame"), style: style ?? CapturePlan.style)
         }
+        if arguments.contains("--http-command") { Headless.httpCommand([]) }
         ConsoleApp.main()
     }
 }

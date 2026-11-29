@@ -1,0 +1,2400 @@
+{
+ "command :: a first copy": {
+  "$type": "tuple",
+  "items": [
+   1,
+   "staged copy for <dest> failed verification: Codex Computer Use.app: signature check failed: <dest>.staging/Codex Computer Use.app: code object is not signed at all; SkyComputerUseService: signature check failed: <dest>.staging/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService: code object is not signed at all; bin/node_repl: signature check failed: <dest>.staging/bin/node_repl: code object is not signed at all; bin/node: signature check failed: <dest>.staging/bin/node: code object is not signed at all\n",
+   "[codex-computer-use] installing from the installed Codex app\n[codex-computer-use] copied Codex Computer Use.app\n[codex-computer-use] copied bin/node_repl\n[codex-computer-use] copied bin/node\n",
+   {},
+   {}
+  ]
+ },
+ "command :: a path spelled the long way": {
+  "$type": "tuple",
+  "items": [
+   1,
+   "staged copy for <dest> failed verification: Codex Computer Use.app: signature check failed: <dest>.staging/Codex Computer Use.app: code object is not signed at all; SkyComputerUseService: signature check failed: <dest>.staging/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService: code object is not signed at all; bin/node_repl: signature check failed: <dest>.staging/bin/node_repl: code object is not signed at all; bin/node: signature check failed: <dest>.staging/bin/node: code object is not signed at all\n",
+   "[codex-computer-use] installing from the installed Codex app\n[codex-computer-use] copied Codex Computer Use.app\n[codex-computer-use] copied bin/node_repl\n[codex-computer-use] copied bin/node\n",
+   {},
+   {}
+  ]
+ },
+ "command :: a second, forced": {
+  "$type": "tuple",
+  "items": [
+   1,
+   "staged copy for <dest> failed verification: Codex Computer Use.app: signature check failed: <dest>.staging/Codex Computer Use.app: code object is not signed at all; SkyComputerUseService: signature check failed: <dest>.staging/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService: code object is not signed at all; bin/node_repl: signature check failed: <dest>.staging/bin/node_repl: code object is not signed at all; bin/node: signature check failed: <dest>.staging/bin/node: code object is not signed at all\n",
+   "[codex-computer-use] installing from the installed Codex app\n[codex-computer-use] copied Codex Computer Use.app\n[codex-computer-use] copied bin/node_repl\n[codex-computer-use] copied bin/node\n",
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a10cee8be1a0f869c0da550cf8a737c7ef983465"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "3a17cc07e372fe36237b96c8c95c309005db68d5"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "096bc717a8d5ae35e1d238375af3f1a1853a9ed7"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "253857837cc543e5f846c44cea277c00465c4737"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "3d5e52548f06be928d22056fb933292bf64e7142"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "2df18efb172053126d8be7d6c08134c08f23286e"
+     ]
+    }
+   }
+  ]
+ },
+ "command :: a second, not forced": {
+  "$type": "tuple",
+  "items": [
+   1,
+   "<dest>/Codex Computer Use.app already exists; pass --force to replace it\n",
+   "",
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a10cee8be1a0f869c0da550cf8a737c7ef983465"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "3a17cc07e372fe36237b96c8c95c309005db68d5"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "096bc717a8d5ae35e1d238375af3f1a1853a9ed7"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "253857837cc543e5f846c44cea277c00465c4737"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "3d5e52548f06be928d22056fb933292bf64e7142"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "2df18efb172053126d8be7d6c08134c08f23286e"
+     ]
+    }
+   }
+  ]
+ },
+ "command :: a source without node": {
+  "$type": "tuple",
+  "items": [
+   1,
+   "no usable runtime to copy from (missing: node).\n  Install the Codex desktop app, or download one: <entry> --fetch-vendor\n",
+   "",
+   {},
+   {}
+  ]
+ },
+ "command :: forced without previous": {
+  "$type": "tuple",
+  "items": [
+   1,
+   "staged copy for <dest> failed verification: Codex Computer Use.app: signature check failed: <dest>.staging/Codex Computer Use.app: code object is not signed at all; SkyComputerUseService: signature check failed: <dest>.staging/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService: code object is not signed at all; bin/node_repl: signature check failed: <dest>.staging/bin/node_repl: code object is not signed at all; bin/node: signature check failed: <dest>.staging/bin/node: code object is not signed at all\n",
+   "[codex-computer-use] installing from the installed Codex app\n[codex-computer-use] copied Codex Computer Use.app\n[codex-computer-use] copied bin/node_repl\n[codex-computer-use] copied bin/node\n",
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "0e40ac2224d93278ff94e43ded9eeeb5be1f0602"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "6ff862841f5ddbce1f55a66b922a08e92481663f"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "49f25741ff0db65a7c4290aa73f34b4d4a3644c6"
+     ]
+    }
+   },
+   {}
+  ]
+ },
+ "command :: nothing is kept yet": {
+  "$type": "tuple",
+  "items": [
+   1,
+   "no previous runtime is kept at <dest>.previous\n",
+   "",
+   {},
+   {}
+  ]
+ },
+ "command :: restore with = syntax": {
+  "$type": "tuple",
+  "items": [
+   1,
+   "previous runtime at <dest>.previous failed verification: Codex Computer Use.app: signature check failed: <dest>.previous/Codex Computer Use.app: code object is not signed at all; SkyComputerUseService: signature check failed: <dest>.previous/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService: code object is not signed at all; bin/node_repl: signature check failed: <dest>.previous/bin/node_repl: code object is not signed at all; bin/node: signature check failed: <dest>.previous/bin/node: code object is not signed at all\n",
+   "",
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a10cee8be1a0f869c0da550cf8a737c7ef983465"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "3a17cc07e372fe36237b96c8c95c309005db68d5"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "096bc717a8d5ae35e1d238375af3f1a1853a9ed7"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "253857837cc543e5f846c44cea277c00465c4737"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "3d5e52548f06be928d22056fb933292bf64e7142"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "2df18efb172053126d8be7d6c08134c08f23286e"
+     ]
+    }
+   }
+  ]
+ },
+ "command :: restore with incomplete previous": {
+  "$type": "tuple",
+  "items": [
+   1,
+   "no previous runtime is kept at <dest>.previous\n",
+   "",
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "06eb02c048c1f530f798acd0bd353b5611204c3c"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "4e81580d4045e37e68dcafd69059cccfe5886846"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "2bb6b986c5d6fb26dd9dd1054b545ce022371b0c"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "8dd5a5d8f0d35700fe702106be7e1aad17d6a260"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "dc173feb12ecb63be8591a321b3092ce9ab149be"
+     ]
+    }
+   }
+  ]
+ },
+ "command :: restore with unsigned previous": {
+  "$type": "tuple",
+  "items": [
+   1,
+   "previous runtime at <dest>.previous failed verification: Codex Computer Use.app: signature check failed: <dest>.previous/Codex Computer Use.app: code object is not signed at all; SkyComputerUseService: signature check failed: <dest>.previous/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService: code object is not signed at all; bin/node_repl: signature check failed: <dest>.previous/bin/node_repl: code object is not signed at all; bin/node: signature check failed: <dest>.previous/bin/node: code object is not signed at all\n",
+   "",
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a10cee8be1a0f869c0da550cf8a737c7ef983465"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "3a17cc07e372fe36237b96c8c95c309005db68d5"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "096bc717a8d5ae35e1d238375af3f1a1853a9ed7"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "253857837cc543e5f846c44cea277c00465c4737"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "3d5e52548f06be928d22056fb933292bf64e7142"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "2df18efb172053126d8be7d6c08134c08f23286e"
+     ]
+    }
+   }
+  ]
+ },
+ "path poisoning": true,
+ "placed directory entries": [
+  "halfprev",
+  "halfprev.previous",
+  "solo",
+  "tree",
+  "tree.previous"
+ ],
+ "tree-op :: discard-incomplete-prev-old-restore": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [],
+    "restored": false
+   },
+   [
+    "macos"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "88195e709244b2bee5e94cb317048ea55330a35f"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "d9eb6858370c12968efb98c687fbc03802bccc9c"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "a1047eab1035d58682a53557e0b2a75edbfd15fd"
+     ]
+    }
+   },
+   {}
+  ]
+ },
+ "tree-op :: discard-incomplete-swap-install": {
+  "$type": "tuple",
+  "items": [
+   {
+    "dest": "<dest>",
+    "log": [
+     "copied Codex Computer Use.app",
+     "copied bin/node_repl",
+     "copied bin/node"
+    ]
+   },
+   [
+    "macos"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "d1ec7c1e59cb1c42f8fab05fe6c108b6b4a58b3b"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "1a87bb3966b44d5789766b2ad8bd7146ff63d470"
+     ]
+    }
+   },
+   {}
+  ]
+ },
+ "tree-op :: discard-incomplete-swap-restore": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [],
+    "restored": false
+   },
+   [],
+   {},
+   {}
+  ]
+ },
+ "tree-op :: discard-prev-old-when-prev-present": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [
+     "restored <dest>"
+    ],
+    "restored": true
+   },
+   [
+    "macos",
+    "macos.previous"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "c48591514a0c59beb50f4dd784c420937028b1f0"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "8f71ebbd4576a7054d9bf3dc6fc0788bf8873500"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "5a6df720540c20d95d530d3fd6885511223d5d20"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "88195e709244b2bee5e94cb317048ea55330a35f"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "d9eb6858370c12968efb98c687fbc03802bccc9c"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "a1047eab1035d58682a53557e0b2a75edbfd15fd"
+     ]
+    }
+   }
+  ]
+ },
+ "tree-op :: discard-swap-when-dest-present": {
+  "$type": "tuple",
+  "items": [
+   {
+    "dest": "<dest>",
+    "log": [
+     "copied Codex Computer Use.app",
+     "copied bin/node_repl",
+     "copied bin/node",
+     "kept the replaced runtime as <dest>.previous"
+    ]
+   },
+   [
+    "macos",
+    "macos.previous"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "d1ec7c1e59cb1c42f8fab05fe6c108b6b4a58b3b"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "1a87bb3966b44d5789766b2ad8bd7146ff63d470"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "88195e709244b2bee5e94cb317048ea55330a35f"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "d9eb6858370c12968efb98c687fbc03802bccc9c"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "a1047eab1035d58682a53557e0b2a75edbfd15fd"
+     ]
+    }
+   }
+  ]
+ },
+ "tree-op :: ditto-fail-first": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "ditto failed while copying Codex Computer Use.app: ditto: Cannot get the real path for source '{{WORK}}/trees/no-such.app'",
+    "log": []
+   },
+   [],
+   {},
+   {}
+  ]
+ },
+ "tree-op :: ditto-fail-replace": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "ditto failed while copying Codex Computer Use.app: ditto: Cannot get the real path for source '{{WORK}}/trees/no-such.app'",
+    "log": []
+   },
+   [
+    "macos",
+    "macos.previous"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "c48591514a0c59beb50f4dd784c420937028b1f0"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "8f71ebbd4576a7054d9bf3dc6fc0788bf8873500"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "5a6df720540c20d95d530d3fd6885511223d5d20"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a867c55bf609f6d73615941b7cec811dd9882f8e"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "5d716dda83b8c9feafdce0a74dfb118b113dad6c"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "ea1dd75eed90fa89afc19a3c6b039f1a0e4b8891"
+     ]
+    }
+   }
+  ]
+ },
+ "tree-op :: install-first": {
+  "$type": "tuple",
+  "items": [
+   {
+    "dest": "<dest>",
+    "log": [
+     "copied Codex Computer Use.app",
+     "copied bin/node_repl",
+     "copied bin/node"
+    ]
+   },
+   [
+    "macos"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "d1ec7c1e59cb1c42f8fab05fe6c108b6b4a58b3b"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "1a87bb3966b44d5789766b2ad8bd7146ff63d470"
+     ]
+    }
+   },
+   {}
+  ]
+ },
+ "tree-op :: install-over-incomplete": {
+  "$type": "tuple",
+  "items": [
+   {
+    "dest": "<dest>",
+    "log": [
+     "copied Codex Computer Use.app",
+     "copied bin/node_repl",
+     "copied bin/node"
+    ]
+   },
+   [
+    "macos",
+    "macos.previous"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "d1ec7c1e59cb1c42f8fab05fe6c108b6b4a58b3b"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "1a87bb3966b44d5789766b2ad8bd7146ff63d470"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a867c55bf609f6d73615941b7cec811dd9882f8e"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "5d716dda83b8c9feafdce0a74dfb118b113dad6c"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "ea1dd75eed90fa89afc19a3c6b039f1a0e4b8891"
+     ]
+    }
+   }
+  ]
+ },
+ "tree-op :: install-replace": {
+  "$type": "tuple",
+  "items": [
+   {
+    "dest": "<dest>",
+    "log": [
+     "copied Codex Computer Use.app",
+     "copied bin/node_repl",
+     "copied bin/node",
+     "kept the replaced runtime as <dest>.previous"
+    ]
+   },
+   [
+    "macos",
+    "macos.previous"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "d1ec7c1e59cb1c42f8fab05fe6c108b6b4a58b3b"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "1a87bb3966b44d5789766b2ad8bd7146ff63d470"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "c48591514a0c59beb50f4dd784c420937028b1f0"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "8f71ebbd4576a7054d9bf3dc6fc0788bf8873500"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "5a6df720540c20d95d530d3fd6885511223d5d20"
+     ]
+    }
+   }
+  ]
+ },
+ "tree-op :: midcopy-fail-first": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "[Errno 13] Permission denied: '{{WORK}}/trees/op-mid/bin/node'",
+    "log": [
+     "copied Codex Computer Use.app",
+     "copied bin/node_repl"
+    ]
+   },
+   [],
+   {},
+   {}
+  ]
+ },
+ "tree-op :: midcopy-fail-replace": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "[Errno 13] Permission denied: '{{WORK}}/trees/op-mid/bin/node'",
+    "log": [
+     "copied Codex Computer Use.app",
+     "copied bin/node_repl"
+    ]
+   },
+   [
+    "macos",
+    "macos.previous"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "c48591514a0c59beb50f4dd784c420937028b1f0"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "8f71ebbd4576a7054d9bf3dc6fc0788bf8873500"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "5a6df720540c20d95d530d3fd6885511223d5d20"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a867c55bf609f6d73615941b7cec811dd9882f8e"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "5d716dda83b8c9feafdce0a74dfb118b113dad6c"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "ea1dd75eed90fa89afc19a3c6b039f1a0e4b8891"
+     ]
+    }
+   }
+  ]
+ },
+ "tree-op :: recover-both-swap-and-prev-old": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [
+     "recovered interrupted runtime to <dest>",
+     "recovered interrupted runtime to <dest>.previous",
+     "restored <dest>"
+    ],
+    "restored": true
+   },
+   [
+    "macos",
+    "macos.previous"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a867c55bf609f6d73615941b7cec811dd9882f8e"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "5d716dda83b8c9feafdce0a74dfb118b113dad6c"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "ea1dd75eed90fa89afc19a3c6b039f1a0e4b8891"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "c48591514a0c59beb50f4dd784c420937028b1f0"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "8f71ebbd4576a7054d9bf3dc6fc0788bf8873500"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "5a6df720540c20d95d530d3fd6885511223d5d20"
+     ]
+    }
+   }
+  ]
+ },
+ "tree-op :: recover-prev-old-install-over-half": {
+  "$type": "tuple",
+  "items": [
+   {
+    "dest": "<dest>",
+    "log": [
+     "recovered interrupted runtime to <dest>.previous",
+     "copied Codex Computer Use.app",
+     "copied bin/node_repl",
+     "copied bin/node"
+    ]
+   },
+   [
+    "macos",
+    "macos.previous"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "d1ec7c1e59cb1c42f8fab05fe6c108b6b4a58b3b"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "1a87bb3966b44d5789766b2ad8bd7146ff63d470"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a867c55bf609f6d73615941b7cec811dd9882f8e"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "5d716dda83b8c9feafdce0a74dfb118b113dad6c"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "ea1dd75eed90fa89afc19a3c6b039f1a0e4b8891"
+     ]
+    }
+   }
+  ]
+ },
+ "tree-op :: recover-prev-old-restore": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [
+     "recovered interrupted runtime to <dest>.previous",
+     "restored <dest>"
+    ],
+    "restored": true
+   },
+   [
+    "macos",
+    "macos.previous"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a867c55bf609f6d73615941b7cec811dd9882f8e"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "5d716dda83b8c9feafdce0a74dfb118b113dad6c"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "ea1dd75eed90fa89afc19a3c6b039f1a0e4b8891"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "88195e709244b2bee5e94cb317048ea55330a35f"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "d9eb6858370c12968efb98c687fbc03802bccc9c"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "a1047eab1035d58682a53557e0b2a75edbfd15fd"
+     ]
+    }
+   }
+  ]
+ },
+ "tree-op :: recover-swap-install": {
+  "$type": "tuple",
+  "items": [
+   {
+    "dest": "<dest>",
+    "log": [
+     "recovered interrupted runtime to <dest>",
+     "copied Codex Computer Use.app",
+     "copied bin/node_repl",
+     "copied bin/node",
+     "kept the replaced runtime as <dest>.previous"
+    ]
+   },
+   [
+    "macos",
+    "macos.previous"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "d1ec7c1e59cb1c42f8fab05fe6c108b6b4a58b3b"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "1a87bb3966b44d5789766b2ad8bd7146ff63d470"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "c48591514a0c59beb50f4dd784c420937028b1f0"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "8f71ebbd4576a7054d9bf3dc6fc0788bf8873500"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "5a6df720540c20d95d530d3fd6885511223d5d20"
+     ]
+    }
+   }
+  ]
+ },
+ "tree-op :: recover-swap-install-fail": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "ditto failed while copying Codex Computer Use.app: ditto: Cannot get the real path for source '{{WORK}}/trees/no-such.app'",
+    "log": [
+     "recovered interrupted runtime to <dest>"
+    ]
+   },
+   [
+    "macos"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "c48591514a0c59beb50f4dd784c420937028b1f0"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "8f71ebbd4576a7054d9bf3dc6fc0788bf8873500"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "5a6df720540c20d95d530d3fd6885511223d5d20"
+     ]
+    }
+   },
+   {}
+  ]
+ },
+ "tree-op :: recover-swap-restore-no-prev": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [
+     "recovered interrupted runtime to <dest>"
+    ],
+    "restored": false
+   },
+   [
+    "macos"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "c48591514a0c59beb50f4dd784c420937028b1f0"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "8f71ebbd4576a7054d9bf3dc6fc0788bf8873500"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "5a6df720540c20d95d530d3fd6885511223d5d20"
+     ]
+    }
+   },
+   {}
+  ]
+ },
+ "tree-op :: recover-swap-restore-with-prev": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [
+     "recovered interrupted runtime to <dest>",
+     "restored <dest>"
+    ],
+    "restored": true
+   },
+   [
+    "macos",
+    "macos.previous"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a867c55bf609f6d73615941b7cec811dd9882f8e"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "5d716dda83b8c9feafdce0a74dfb118b113dad6c"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "ea1dd75eed90fa89afc19a3c6b039f1a0e4b8891"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "c48591514a0c59beb50f4dd784c420937028b1f0"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "8f71ebbd4576a7054d9bf3dc6fc0788bf8873500"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "5a6df720540c20d95d530d3fd6885511223d5d20"
+     ]
+    }
+   }
+  ]
+ },
+ "tree-op :: recover-swap-set-aside": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [
+     "recovered interrupted runtime to <dest>",
+     "kept the replaced runtime as <dest>.previous"
+    ],
+    "previous": "<dest>.previous"
+   },
+   [
+    "macos.previous"
+   ],
+   {},
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "c48591514a0c59beb50f4dd784c420937028b1f0"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "8f71ebbd4576a7054d9bf3dc6fc0788bf8873500"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "5a6df720540c20d95d530d3fd6885511223d5d20"
+     ]
+    }
+   }
+  ]
+ },
+ "tree-op :: restore-incomplete-prev": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [],
+    "restored": false
+   },
+   [
+    "macos",
+    "macos.previous"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "c48591514a0c59beb50f4dd784c420937028b1f0"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "8f71ebbd4576a7054d9bf3dc6fc0788bf8873500"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "5a6df720540c20d95d530d3fd6885511223d5d20"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a41fa5c1aa20aaa7483ee9b7c573fb5a7beda0cb"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dbdd59ab542c91f19905b4d8672b5320dcba285"
+     ]
+    }
+   }
+  ]
+ },
+ "tree-op :: restore-over-incomplete": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [
+     "restored <dest>"
+    ],
+    "restored": true
+   },
+   [
+    "macos"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a867c55bf609f6d73615941b7cec811dd9882f8e"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "5d716dda83b8c9feafdce0a74dfb118b113dad6c"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "ea1dd75eed90fa89afc19a3c6b039f1a0e4b8891"
+     ]
+    }
+   },
+   {}
+  ]
+ },
+ "tree-op :: set-aside-incomplete": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [],
+    "previous": null
+   },
+   [
+    "macos",
+    "macos.previous"
+   ],
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a41fa5c1aa20aaa7483ee9b7c573fb5a7beda0cb"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dbdd59ab542c91f19905b4d8672b5320dcba285"
+     ]
+    }
+   },
+   {
+    "Codex Computer Use.app/Contents/Info.plist": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "0097678148825b549bcdd9aa148bb67614c154f3"
+     ]
+    },
+    "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "504519c842b7202250315ef562069e4ce10da99c"
+     ]
+    },
+    "Codex Computer Use.app/Contents/Resources/note.txt": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "6dd3532efd78720a83761c4c2d4aa92bc9a12dc6"
+     ]
+    },
+    "bin/node": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "a867c55bf609f6d73615941b7cec811dd9882f8e"
+     ]
+    },
+    "bin/node_repl": {
+     "$type": "tuple",
+     "items": [
+      true,
+      "5d716dda83b8c9feafdce0a74dfb118b113dad6c"
+     ]
+    },
+    "mark": {
+     "$type": "tuple",
+     "items": [
+      false,
+      "ea1dd75eed90fa89afc19a3c6b039f1a0e4b8891"
+     ]
+    }
+   }
+  ]
+ },
+ "verify :: ChatGPT.app": {
+  "log": [],
+  "ok": false,
+  "report": {
+   "components": {},
+   "errors": [
+    "Codex Computer Use.app: signature check failed: {{WORK}}/built/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app: code object is not signed at all",
+    "SkyComputerUseService: signature check failed: {{WORK}}/built/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService: code object is not signed at all",
+    "bin/node_repl: signature check failed: {{WORK}}/built/ChatGPT.app/Contents/Resources/cua_node/bin/node_repl: code object is not signed at all",
+    "bin/node: signature check failed: {{WORK}}/built/ChatGPT.app/Contents/Resources/cua_node/bin/node: code object is not signed at all"
+   ]
+  }
+ },
+ "verify :: empty": {
+  "log": [],
+  "ok": false,
+  "report": {
+   "components": {},
+   "errors": [
+    "Codex Computer Use.app: missing at {{WORK}}/trees/empty/Codex Computer Use.app",
+    "SkyComputerUseService: missing at {{WORK}}/trees/empty/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
+    "bin/node_repl: missing at {{WORK}}/trees/empty/bin/node_repl",
+    "bin/node: missing at {{WORK}}/trees/empty/bin/node"
+   ]
+  }
+ },
+ "verify :: nowhere": {
+  "log": [],
+  "ok": false,
+  "report": {
+   "components": {},
+   "errors": [
+    "Codex Computer Use.app: missing at {{WORK}}/trees/nowhere/Codex Computer Use.app",
+    "SkyComputerUseService: missing at {{WORK}}/trees/nowhere/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
+    "bin/node_repl: missing at {{WORK}}/trees/nowhere/bin/node_repl",
+    "bin/node: missing at {{WORK}}/trees/nowhere/bin/node"
+   ]
+  }
+ },
+ "verify :: partial": {
+  "log": [],
+  "ok": false,
+  "report": {
+   "components": {},
+   "errors": [
+    "Codex Computer Use.app: signature check failed: {{WORK}}/trees/partial/Codex Computer Use.app: code object is not signed at all",
+    "SkyComputerUseService: signature check failed: {{WORK}}/trees/partial/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService: code object is not signed at all",
+    "bin/node_repl: signature check failed: {{WORK}}/trees/partial/bin/node_repl: code object is not signed at all",
+    "bin/node: missing at {{WORK}}/trees/partial/bin/node",
+    "bin/node_repl is not executable"
+   ]
+  }
+ },
+ "verify :: signed": {
+  "log": [],
+  "ok": false,
+  "report": {
+   "components": {},
+   "errors": [
+    "Codex Computer Use.app: signature check failed: {{WORK}}/trees/signed/Codex Computer Use.app: code object is not signed at all",
+    "SkyComputerUseService: signature check failed: {{WORK}}/trees/signed/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService: code object is not signed at all",
+    "bin/node_repl: TeamIdentifier is 'not set', expected '2DC432GLL2'",
+    "bin/node: TeamIdentifier is 'not set', expected '2DC432GLL2'"
+   ]
+  }
+ },
+ "verify :: unsigned": {
+  "log": [],
+  "ok": false,
+  "report": {
+   "components": {},
+   "errors": [
+    "Codex Computer Use.app: signature check failed: {{WORK}}/trees/unsigned/Codex Computer Use.app: code object is not signed at all",
+    "SkyComputerUseService: signature check failed: {{WORK}}/trees/unsigned/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService: code object is not signed at all",
+    "bin/node_repl: signature check failed: {{WORK}}/trees/unsigned/bin/node_repl: code object is not signed at all",
+    "bin/node: signature check failed: {{WORK}}/trees/unsigned/bin/node: code object is not signed at all"
+   ]
+  }
+ }
+}

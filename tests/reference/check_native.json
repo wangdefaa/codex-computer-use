@@ -1,0 +1,587 @@
+{
+ "a policy file means the same to both, and both refuse the same ones": [
+  {
+   "allow": [],
+   "approvals": {
+    "persist": true,
+    "temporary_minutes": 30,
+    "timeout": 120
+   },
+   "audit": {
+    "enabled": true,
+    "path": null
+   },
+   "browser": {
+    "deny": [],
+    "read": [],
+    "write": []
+   },
+   "deny": [],
+   "mode": "allowlist",
+   "screen_deny": [],
+   "screenshots": "image",
+   "screenshots_keep": 50
+  },
+  {
+   "allow": [],
+   "approvals": {
+    "persist": true,
+    "temporary_minutes": 30,
+    "timeout": 120
+   },
+   "audit": {
+    "enabled": true,
+    "path": null
+   },
+   "browser": {
+    "deny": [],
+    "read": [],
+    "write": []
+   },
+   "deny": [],
+   "mode": "allowlist",
+   "screen_deny": [],
+   "screenshots": "image",
+   "screenshots_keep": 50
+  },
+  {
+   "allow": [],
+   "approvals": {
+    "persist": true,
+    "temporary_minutes": 30,
+    "timeout": 120
+   },
+   "audit": {
+    "enabled": true,
+    "path": null
+   },
+   "browser": {
+    "deny": [],
+    "read": [],
+    "write": []
+   },
+   "deny": [],
+   "mode": "ask",
+   "screen_deny": [],
+   "screenshots": "image",
+   "screenshots_keep": 50
+  },
+  {
+   "allow": [
+    "TextEdit",
+    "com.apple.Notes"
+   ],
+   "approvals": {
+    "persist": true,
+    "temporary_minutes": 30,
+    "timeout": 120
+   },
+   "audit": {
+    "enabled": true,
+    "path": null
+   },
+   "browser": {
+    "deny": [],
+    "read": [],
+    "write": []
+   },
+   "deny": [],
+   "mode": "open",
+   "screen_deny": [],
+   "screenshots": "image",
+   "screenshots_keep": 50
+  },
+  null,
+  null,
+  {
+   "allow": [],
+   "approvals": {
+    "persist": true,
+    "temporary_minutes": 30,
+    "timeout": 120
+   },
+   "audit": {
+    "enabled": true,
+    "path": null
+   },
+   "browser": {
+    "deny": [],
+    "read": [],
+    "write": []
+   },
+   "deny": [],
+   "mode": "allowlist",
+   "screen_deny": [],
+   "screenshots": "image",
+   "screenshots_keep": 50
+  },
+  {
+   "allow": [],
+   "approvals": {
+    "persist": true,
+    "temporary_minutes": 30,
+    "timeout": 120
+   },
+   "audit": {
+    "enabled": true,
+    "path": null
+   },
+   "browser": {
+    "deny": [],
+    "read": [],
+    "write": []
+   },
+   "deny": [],
+   "mode": "allowlist",
+   "screen_deny": [
+    "Mail"
+   ],
+   "screenshots": "image",
+   "screenshots_keep": 50
+  },
+  {
+   "allow": [],
+   "approvals": {
+    "persist": true,
+    "temporary_minutes": 30,
+    "timeout": 120
+   },
+   "audit": {
+    "enabled": true,
+    "path": null
+   },
+   "browser": {
+    "deny": [],
+    "read": [],
+    "write": []
+   },
+   "deny": [],
+   "mode": "allowlist",
+   "screen_deny": [],
+   "screenshots": "text",
+   "screenshots_keep": 50
+  },
+  {
+   "allow": [],
+   "approvals": {
+    "persist": true,
+    "temporary_minutes": 30,
+    "timeout": 120
+   },
+   "audit": {
+    "enabled": true,
+    "path": null
+   },
+   "browser": {
+    "deny": [],
+    "read": [],
+    "write": []
+   },
+   "deny": [],
+   "mode": "allowlist",
+   "screen_deny": [],
+   "screenshots": "image",
+   "screenshots_keep": 50
+  },
+  {
+   "allow": [],
+   "approvals": {
+    "persist": true,
+    "temporary_minutes": 30,
+    "timeout": 120
+   },
+   "audit": {
+    "enabled": true,
+    "path": null
+   },
+   "browser": {
+    "deny": [],
+    "read": [],
+    "write": []
+   },
+   "deny": [],
+   "mode": "allowlist",
+   "screen_deny": [],
+   "screenshots": "image",
+   "screenshots_keep": 50
+  },
+  {
+   "allow": [],
+   "approvals": {
+    "persist": true,
+    "temporary_minutes": 30,
+    "timeout": 120
+   },
+   "audit": {
+    "enabled": true,
+    "path": null
+   },
+   "browser": {
+    "deny": [],
+    "read": [],
+    "write": []
+   },
+   "deny": [],
+   "mode": "allowlist",
+   "screen_deny": [],
+   "screenshots": "image",
+   "screenshots_keep": 0
+  },
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  {
+   "allow": [],
+   "approvals": {
+    "persist": true,
+    "temporary_minutes": 30,
+    "timeout": 120
+   },
+   "audit": {
+    "enabled": true,
+    "path": null
+   },
+   "browser": {
+    "deny": [
+     "bank.example"
+    ],
+    "read": [
+     "github.com",
+     "example.org",
+     "sub.example"
+    ],
+    "write": [
+     "*.internal"
+    ]
+   },
+   "deny": [],
+   "mode": "allowlist",
+   "screen_deny": [],
+   "screenshots": "image",
+   "screenshots_keep": 50
+  },
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  {
+   "allow": [],
+   "approvals": {
+    "persist": false,
+    "temporary_minutes": 1440,
+    "timeout": 10
+   },
+   "audit": {
+    "enabled": true,
+    "path": null
+   },
+   "browser": {
+    "deny": [],
+    "read": [],
+    "write": []
+   },
+   "deny": [],
+   "mode": "allowlist",
+   "screen_deny": [],
+   "screenshots": "image",
+   "screenshots_keep": 50
+  },
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  {
+   "allow": [],
+   "approvals": {
+    "persist": true,
+    "temporary_minutes": 30,
+    "timeout": 30
+   },
+   "audit": {
+    "enabled": true,
+    "path": null
+   },
+   "browser": {
+    "deny": [],
+    "read": [],
+    "write": []
+   },
+   "deny": [],
+   "mode": "allowlist",
+   "screen_deny": [],
+   "screenshots": "image",
+   "screenshots_keep": 50
+  },
+  null,
+  null,
+  {
+   "allow": [],
+   "approvals": {
+    "persist": true,
+    "temporary_minutes": 30,
+    "timeout": 120
+   },
+   "audit": {
+    "enabled": false,
+    "path": "/tmp/a.jsonl"
+   },
+   "browser": {
+    "deny": [],
+    "read": [],
+    "write": []
+   },
+   "deny": [],
+   "mode": "allowlist",
+   "screen_deny": [],
+   "screenshots": "image",
+   "screenshots_keep": 50
+  },
+  {
+   "allow": [],
+   "approvals": {
+    "persist": true,
+    "temporary_minutes": 30,
+    "timeout": 120
+   },
+   "audit": {
+    "enabled": true,
+    "path": null
+   },
+   "browser": {
+    "deny": [],
+    "read": [],
+    "write": []
+   },
+   "deny": [],
+   "mode": "allowlist",
+   "screen_deny": [],
+   "screenshots": "image",
+   "screenshots_keep": 50
+  },
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null
+ ],
+ "an accessibility tree is rendered the same": [
+  "Window: \"a.txt\", App: TextEdit.\n0 window a.txt\n\t1 scroll area\n\t\t2 text area (settable) ID: First Text View, Value: line one\\nline two\n\t\t3 scroll bar 0\n4 menu bar\n\t5 Help\n\nThe focused UI element is 2 text area (settable) ID: First Text View, Value: line one\\nline two",
+  "Window: \"a.txt\", App: TextEdit.\n0 window a.txt\n\t\t2 text area (settable) ID: First Text View, Value: buy\\n3 apples\\n\n\t\t3 scroll bar 0\n\nThe focused UI element is 2 text area (settable) ID: First Text View, Value: buy\\n3 apples\\n",
+  "The following is a diff …\nRemoved element IDs: 10\n~\t\t2 text area (settable) ID: First Text View, Value: line one\\nline two\n~\t8 menu button edited\n+\t19 text a.txt\nThe focused UI element is 2 text area (settable) ID: First Text View, Value: line one\\nline two",
+  "There has been no change in the accessibility tree for Window: \"a.txt\".\nThe focused UI element is 2 text area (settable) ID: First Text View, Value: a\\nb",
+  "Window: \"x\", App: y.\n0 window x\n\t1 text a\\nb\n\t2 Help\n\nSelected text: ```\nline two\n3 third\n```\n\nNote: Pay special attention to the content selected by the user.",
+  "The following is a diff …\n~\t\t\t943 scroll bar (settable, float) 0.52\nSelected:\n\t58 row (selected)\n\nNote: Pay special attention to the content selected by the user.",
+  "Window: \"x\", App: y.\n0 window x\n\t1 text a\n\nThe focused UI element is 1 text a"
+ ],
+ "an app is allowed or refused alike, in the same words": [
+  {
+   "denied": "Computer Use is in allowlist mode and TextEdit (com.apple.TextEdit) is not allowed.\n  Add 'com.apple.TextEdit' to \"allow\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+  },
+  {
+   "grant": "/System/Applications/TextEdit.app"
+  },
+  {
+   "grant": "com.example.Tool"
+  },
+  {
+   "grant": "/System/Applications/TextEdit.app"
+  },
+  {
+   "grant": "com.example.Tool"
+  },
+  {
+   "denied": "TextEdit is on the local deny list ({{WORK}}/policy.json)."
+  },
+  {
+   "denied": "TextEdit is on the local deny list ({{WORK}}/policy.json)."
+  },
+  {
+   "denied": "CUA Console is where the user edits what Computer Use may do, so Computer Use never drives it. No policy or approval changes that."
+  },
+  {
+   "denied": "Console is where the user edits what Computer Use may do, so Computer Use never drives it. No policy or approval changes that."
+  },
+  {
+   "denied": "Computer Use is in allowlist mode and x (é) is not allowed.\n  Add 'é' to \"allow\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+  },
+  {
+   "grant": "ΟΔΟΣ"
+  },
+  {
+   "denied": "Computer Use is in allowlist mode and x (ΟΔΟΣ) is not allowed.\n  Add 'ΟΔΟΣ' to \"allow\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+  },
+  {
+   "denied": "Computer Use is in allowlist mode and TextEdit (com.apple.TextEdit) is not allowed.\n  Add 'com.apple.TextEdit' to \"allow\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+  },
+  {
+   "grant": "/System/Applications/TextEdit.app"
+  }
+ ],
+ "and fills it in the same way": {
+  "$type": "bytes_utf8",
+  "text": "/*\n * Codex Computer Use — native pipe bridge.\n *\n * Installed once into the `node_repl` JavaScript kernel via its `js` tool, then\n * driven per tool call. It owns a single Unix-domain-socket connection to\n * `SkyComputerUseService` and speaks the length-prefixed JSON-RPC dialect of\n * `CodexComputerUseIPC-5`.\n *\n * Why the indirection exists: the service authenticates its peer with\n * LOCAL_PEERTOKEN against a code-signing requirement, so an arbitrary process\n * cannot connect. `node_repl` ships inside the Codex app, is signed by OpenAI\n * (team 2DC432GLL2) and carries the `com.openai.sky.CUAService` application\n * group, so it satisfies that requirement — this bridge runs inside it.\n *\n * `__SOCKET_PATH__` and `__API_VERSION__` are substituted by lib/repl.py\n * before evaluation, so the protocol version has exactly one source of truth.\n *\n * Installs `globalThis.__cua`:\n *   pingJson(timeoutMs)                        -> JSON string\n *   callJson(requestType, requestJson, ms)     -> JSON string\n *   close()\n */\nawait (async () => {\n  const net = await import(\"node:net\");\n  const API = \"CodexComputerUseIPC-5\";   // substituted from config.API_VERSION by lib/repl.py\n  const MAX_FRAME = 8 * 1024 * 1024;\n  const SOCKET_PATH = \"{{HOME}}/Library/Group Containers/2DC432GLL2.com.openai.sky.CUAService/IPC/computeruse.sock\";\n\n  if (globalThis.__cua && typeof globalThis.__cua.close === \"function\") {\n    try { globalThis.__cua.close(); } catch (e) {}\n  }\n\n  let sock = null;\n  let buf = Buffer.alloc(0);\n  let nextId = 1;\n  let connecting = null;\n  const pending = new Map();\n\n  const encode = (obj) => {\n    const body = Buffer.from(JSON.stringify(obj), \"utf8\");\n    if (body.length > MAX_FRAME) throw new Error(\"cua frame too large: \" + body.length);\n    const head = Buffer.alloc(4);\n    head.writeUInt32LE(body.length, 0);\n    return Buffer.concat([head, body]);\n  };\n\n  const drop = (err) => {\n    sock = null;\n    connecting = null;\n    buf = Buffer.alloc(0);\n    const reason = String((err && err.message) || err);\n    for (const slot of pending.values()) slot({ __transportError: reason });\n    pending.clear();\n  };\n\n  const onData = (chunk) => {\n    buf = Buffer.concat([buf, chunk]);\n    while (buf.length >= 4) {\n      const len = buf.readUInt32LE(0);\n      if (len > MAX_FRAME) { drop(new Error(\"cua frame too large from server\")); return; }\n      if (buf.length < 4 + len) break;\n      let msg;\n      try {\n        msg = JSON.parse(buf.subarray(4, 4 + len).toString(\"utf8\"));\n      } catch (e) {\n        drop(new Error(\"cua malformed frame: \" + e.message));\n        return;\n      }\n      buf = buf.subarray(4 + len);\n      const slot = pending.get(msg.id);\n      if (slot) {\n        pending.delete(msg.id);\n        slot(msg);\n      }\n    }\n  };\n\n  const connect = () => {\n    if (sock && !sock.destroyed) return Promise.resolve(sock);\n    if (connecting) return connecting;\n    connecting = new Promise((resolve, reject) => {\n      const s = net.connect(SOCKET_PATH);\n      s.once(\"connect\", () => {\n        sock = s;\n        buf = Buffer.alloc(0);\n        connecting = null;\n        s.on(\"data\", onData);\n        s.on(\"error\", drop);\n        s.on(\"close\", () => drop(new Error(\"cua socket closed\")));\n        resolve(s);\n      });\n      s.once(\"error\", (e) => { connecting = null; reject(e); });\n    });\n    return connecting;\n  };\n\n  const send = (method, params, timeoutMs) => new Promise((resolve) => {\n    connect().then((s) => {\n      const id = nextId++;\n      const timer = setTimeout(() => {\n        pending.delete(id);\n        resolve({ __transportError: \"cua \" + method + \" timed out after \" + timeoutMs + \"ms\" });\n      }, timeoutMs);\n      pending.set(id, (msg) => { clearTimeout(timer); resolve(msg); });\n      try {\n        s.write(encode({ id, jsonrpc: \"2.0\", method, params }));\n      } catch (e) {\n        clearTimeout(timer);\n        pending.delete(id);\n        resolve({ __transportError: \"cua write failed: \" + String((e && e.message) || e) });\n      }\n    }, (e) => resolve({ __transportError: \"cua connect failed: \" + String((e && e.message) || e) }));\n  });\n\n  const toJson = (msg, requestType) => {\n    if (msg && msg.__transportError) {\n      return JSON.stringify({ ok: false, kind: \"transport\", error: msg.__transportError });\n    }\n    if (msg && msg.error) {\n      return JSON.stringify({\n        ok: false,\n        kind: \"service\",\n        code: msg.error.code,\n        error: msg.error.message || JSON.stringify(msg.error),\n        requestType: requestType || null,\n      });\n    }\n    return JSON.stringify({ ok: true, result: msg ? msg.result : null });\n  };\n\n  globalThis.__cua = {\n    api: API,\n    socketPath: SOCKET_PATH,\n\n    pingJson: async (timeoutMs) => toJson(\n      await send(\"ping\", { clientApiVersion: API }, Math.max(1000, Number(timeoutMs) || 5000))),\n\n    callJson: async (requestType, requestJson, timeoutMs) => {\n      const ms = Math.max(1000, Number(timeoutMs) || 60000);\n      let request;\n      try {\n        request = requestJson ? JSON.parse(requestJson) : {};\n      } catch (e) {\n        return JSON.stringify({ ok: false, kind: \"client\", error: \"bad requestJson: \" + e.message });\n      }\n      const msg = await send(\"request\", {\n        clientApiVersion: API,\n        deadlineUnixMilliseconds: Date.now() + ms,\n        request,\n        requestType,\n      }, ms + 5000);\n      return toJson(msg, requestType);\n    },\n\n    close: () => { if (sock) { try { sock.end(); } catch (e) {} } sock = null; },\n  };\n\n  nodeRepl.write(\"bridge-ready api=\" + API + \" socket=\" + SOCKET_PATH);\n})();\n"
+ },
+ "both write the same LaunchAgent, byte for byte": {
+  "$type": "bytes_utf8",
+  "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>EnvironmentVariables</key>\n\t<dict>\n\t\t<key>CODEX_HOME</key>\n\t\t<string>{{WORK}}/codex</string>\n\t\t<key>CUA_MCP_STATE_DIR</key>\n\t\t<string>{{WORK}}//state/</string>\n\t\t<key>PATH</key>\n\t\t<string>{{WORK}}//state/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>\n\t</dict>\n\t<key>KeepAlive</key>\n\t<false/>\n\t<key>Label</key>\n\t<string>com.codex-computer-use.bridge</string>\n\t<key>ProcessType</key>\n\t<string>Interactive</string>\n\t<key>ProgramArguments</key>\n\t<array>\n\t\t<string>{{HOME}}/.codex-computer-use/vendor/macos/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService</string>\n\t</array>\n\t<key>RunAtLoad</key>\n\t<false/>\n\t<key>ThrottleInterval</key>\n\t<integer>1</integer>\n</dict>\n</plist>\n"
+ },
+ "it carries this engine's bridge.js, byte for byte": {
+  "$type": "bytes_utf8",
+  "text": "/*\n * Codex Computer Use — native pipe bridge.\n *\n * Installed once into the `node_repl` JavaScript kernel via its `js` tool, then\n * driven per tool call. It owns a single Unix-domain-socket connection to\n * `SkyComputerUseService` and speaks the length-prefixed JSON-RPC dialect of\n * `CodexComputerUseIPC-5`.\n *\n * Why the indirection exists: the service authenticates its peer with\n * LOCAL_PEERTOKEN against a code-signing requirement, so an arbitrary process\n * cannot connect. `node_repl` ships inside the Codex app, is signed by OpenAI\n * (team 2DC432GLL2) and carries the `com.openai.sky.CUAService` application\n * group, so it satisfies that requirement — this bridge runs inside it.\n *\n * `__SOCKET_PATH__` and `__API_VERSION__` are substituted by lib/repl.py\n * before evaluation, so the protocol version has exactly one source of truth.\n *\n * Installs `globalThis.__cua`:\n *   pingJson(timeoutMs)                        -> JSON string\n *   callJson(requestType, requestJson, ms)     -> JSON string\n *   close()\n */\nawait (async () => {\n  const net = await import(\"node:net\");\n  const API = \"__API_VERSION__\";   // substituted from config.API_VERSION by lib/repl.py\n  const MAX_FRAME = 8 * 1024 * 1024;\n  const SOCKET_PATH = \"__SOCKET_PATH__\";\n\n  if (globalThis.__cua && typeof globalThis.__cua.close === \"function\") {\n    try { globalThis.__cua.close(); } catch (e) {}\n  }\n\n  let sock = null;\n  let buf = Buffer.alloc(0);\n  let nextId = 1;\n  let connecting = null;\n  const pending = new Map();\n\n  const encode = (obj) => {\n    const body = Buffer.from(JSON.stringify(obj), \"utf8\");\n    if (body.length > MAX_FRAME) throw new Error(\"cua frame too large: \" + body.length);\n    const head = Buffer.alloc(4);\n    head.writeUInt32LE(body.length, 0);\n    return Buffer.concat([head, body]);\n  };\n\n  const drop = (err) => {\n    sock = null;\n    connecting = null;\n    buf = Buffer.alloc(0);\n    const reason = String((err && err.message) || err);\n    for (const slot of pending.values()) slot({ __transportError: reason });\n    pending.clear();\n  };\n\n  const onData = (chunk) => {\n    buf = Buffer.concat([buf, chunk]);\n    while (buf.length >= 4) {\n      const len = buf.readUInt32LE(0);\n      if (len > MAX_FRAME) { drop(new Error(\"cua frame too large from server\")); return; }\n      if (buf.length < 4 + len) break;\n      let msg;\n      try {\n        msg = JSON.parse(buf.subarray(4, 4 + len).toString(\"utf8\"));\n      } catch (e) {\n        drop(new Error(\"cua malformed frame: \" + e.message));\n        return;\n      }\n      buf = buf.subarray(4 + len);\n      const slot = pending.get(msg.id);\n      if (slot) {\n        pending.delete(msg.id);\n        slot(msg);\n      }\n    }\n  };\n\n  const connect = () => {\n    if (sock && !sock.destroyed) return Promise.resolve(sock);\n    if (connecting) return connecting;\n    connecting = new Promise((resolve, reject) => {\n      const s = net.connect(SOCKET_PATH);\n      s.once(\"connect\", () => {\n        sock = s;\n        buf = Buffer.alloc(0);\n        connecting = null;\n        s.on(\"data\", onData);\n        s.on(\"error\", drop);\n        s.on(\"close\", () => drop(new Error(\"cua socket closed\")));\n        resolve(s);\n      });\n      s.once(\"error\", (e) => { connecting = null; reject(e); });\n    });\n    return connecting;\n  };\n\n  const send = (method, params, timeoutMs) => new Promise((resolve) => {\n    connect().then((s) => {\n      const id = nextId++;\n      const timer = setTimeout(() => {\n        pending.delete(id);\n        resolve({ __transportError: \"cua \" + method + \" timed out after \" + timeoutMs + \"ms\" });\n      }, timeoutMs);\n      pending.set(id, (msg) => { clearTimeout(timer); resolve(msg); });\n      try {\n        s.write(encode({ id, jsonrpc: \"2.0\", method, params }));\n      } catch (e) {\n        clearTimeout(timer);\n        pending.delete(id);\n        resolve({ __transportError: \"cua write failed: \" + String((e && e.message) || e) });\n      }\n    }, (e) => resolve({ __transportError: \"cua connect failed: \" + String((e && e.message) || e) }));\n  });\n\n  const toJson = (msg, requestType) => {\n    if (msg && msg.__transportError) {\n      return JSON.stringify({ ok: false, kind: \"transport\", error: msg.__transportError });\n    }\n    if (msg && msg.error) {\n      return JSON.stringify({\n        ok: false,\n        kind: \"service\",\n        code: msg.error.code,\n        error: msg.error.message || JSON.stringify(msg.error),\n        requestType: requestType || null,\n      });\n    }\n    return JSON.stringify({ ok: true, result: msg ? msg.result : null });\n  };\n\n  globalThis.__cua = {\n    api: API,\n    socketPath: SOCKET_PATH,\n\n    pingJson: async (timeoutMs) => toJson(\n      await send(\"ping\", { clientApiVersion: API }, Math.max(1000, Number(timeoutMs) || 5000))),\n\n    callJson: async (requestType, requestJson, timeoutMs) => {\n      const ms = Math.max(1000, Number(timeoutMs) || 60000);\n      let request;\n      try {\n        request = requestJson ? JSON.parse(requestJson) : {};\n      } catch (e) {\n        return JSON.stringify({ ok: false, kind: \"client\", error: \"bad requestJson: \" + e.message });\n      }\n      const msg = await send(\"request\", {\n        clientApiVersion: API,\n        deadlineUnixMilliseconds: Date.now() + ms,\n        request,\n        requestType,\n      }, ms + 5000);\n      return toJson(msg, requestType);\n    },\n\n    close: () => { if (sock) { try { sock.end(); } catch (e) {} } sock = null; },\n  };\n\n  nodeRepl.write(\"bridge-ready api=\" + API + \" socket=\" + SOCKET_PATH);\n})();\n"
+ },
+ "its trace holds method names and nothing else": [
+  "initialize",
+  "getAuthStatus",
+  "account/read",
+  "configRequirements/read",
+  "config/read",
+  "thread/start"
+ ],
+ "the app-server stand-in answers the service the same": {
+  "$type": "tuple",
+  "items": [
+   0,
+   [
+    {
+     "id": 1,
+     "jsonrpc": "2.0",
+     "result": {
+      "codexHome": "{{WORK}}/codex",
+      "platformFamily": "unix",
+      "platformOs": "darwin",
+      "userAgent": "codex-computer-use/0.158.0-alpha.2.1 (Mac OS 27.0.0; arm64) dumb (codex-computer-use; 26.1119.1002056)"
+     }
+    },
+    {
+     "method": "remoteControl/status/changed",
+     "params": {
+      "environmentId": null,
+      "installationId": null,
+      "serverName": "Mac-mini.local",
+      "status": "disabled"
+     }
+    },
+    {
+     "method": "account/updated",
+     "params": {
+      "authMode": "none",
+      "planType": null
+     }
+    },
+    {
+     "id": 2,
+     "jsonrpc": "2.0",
+     "result": {
+      "authMethod": "none",
+      "authToken": null,
+      "requiresOpenaiAuth": true
+     }
+    },
+    {
+     "method": "account/updated",
+     "params": {
+      "authMode": "none",
+      "planType": null
+     }
+    },
+    {
+     "id": 3,
+     "jsonrpc": "2.0",
+     "result": {
+      "account": null,
+      "requiresOpenaiAuth": true,
+      "workspaceRouting": null
+     }
+    },
+    {
+     "id": "four",
+     "jsonrpc": "2.0",
+     "result": {
+      "requirements": null
+     }
+    },
+    {
+     "id": 5,
+     "jsonrpc": "2.0",
+     "result": {
+      "config": {
+       "approval_policy": "never",
+       "approvals_reviewer": null,
+       "browser_use": null,
+       "computer_use": null,
+       "desktop": null,
+       "features": {
+        "web_search": true
+       },
+       "mcp_servers": {
+        "one": {
+         "args": [
+          "a",
+          "b"
+         ],
+         "command": "one"
+        }
+       },
+       "model": "gpt-smoke",
+       "model_auto_compact_token_limit": null,
+       "model_context_window": 200000,
+       "model_provider": null,
+       "model_reasoning_effort": null,
+       "plugins": {},
+       "projects": {
+        "/Users/someone/a b": {
+         "trust_level": "trusted"
+        }
+       },
+       "sandbox_mode": null,
+       "service_tier": null,
+       "tui": null
+      },
+      "origins": {}
+     }
+    },
+    {
+     "error": {
+      "code": -32601,
+      "message": "method not found: thread/start"
+     },
+     "id": 6,
+     "jsonrpc": "2.0"
+    }
+   ]
+  ]
+ },
+ "version, protocol, labels, paths and instructions are the same": {
+  "agentLabel": "com.codex-computer-use.bridge",
+  "apiVersion": "CodexComputerUseIPC-5",
+  "consoleBundleID": "com.codex-computer-use.console",
+  "instructions": "Computer Use drives real macOS apps through the accessibility tree and screenshots.\n\nWorkflow:\n  1. Call get_app_state(app) before touching an app. It starts a session if needed\n     and returns the app's accessibility tree (and a screenshot).\n  2. Act with click / type_text / paste / press_key / scroll / drag / set_value /\n     select_text / perform_secondary_action, passing the same `app`.\n  3. Call get_app_state(app) again before deciding the next step, so element\n     indices are re-derived from fresh state instead of being reused stale.\n\nNotes:\n  - `app` accepts a display name, a bundle identifier, or a full app path.\n  - Prefer element_index-based actions over raw coordinates.\n  - get_app_state returns an accessibility diff by default; pass\n    disable_diff=true for a full tree.\n  - press_key and type_text target the given app, so they cannot fire global\n    shortcuts.\n  - A browser showing a site the user has put on the deny list is not read, and\n    nothing is done in it until it shows another page.\n  - type_text chooses between key presses and the clipboard by itself and reports\n    which it used; a line break inside a value is shown as \\n in the tree.\n  - Action tools take observe=true to return the resulting state with the action,\n    instead of a separate get_app_state call.\n  - An app is driven where it is: it need not be frontmost, and acting on it does\n    not bring it forward. Call focus_app first for Electron and browser-based apps\n    (in the background their tree and screenshot lag behind what an action did)\n    and before a double-click or drag that is meant to select.\n  - get_app_state launches an app that is not running, and that brings it forward.\n  - Every app is checked against the service's policy and this server's local\n    policy before anything is driven. Browser tools are checked per site:\n    browser_status shows which sites may be read and which may be driven.\n  - In \"ask\" mode a system dialog asks the user. While it is open every action is\n    refused: wait for the user, and never try to answer the dialog yourself.\n",
+  "lockPath": "{{HOME}}/Library/Caches/codex-computer-use/approval.lock",
+  "policyPath": "{{WORK}}/policy.json",
+  "serviceBasePath": "/usr/bin:/bin:/usr/sbin:/sbin",
+  "socket": "{{HOME}}/Library/Group Containers/2DC432GLL2.com.openai.sky.CUAService/IPC/computeruse.sock",
+  "stateDir": "{{WORK}}//state/",
+  "version": "1.0.0"
+ },
+ "with no dialog to show, asking is a no in the same words": {
+  "denied": "Computer Use could not show an approval dialog here, so it may not use TextEdit. Add it to the allow lists in {{WORK}}/policy.json instead."
+ }
+}

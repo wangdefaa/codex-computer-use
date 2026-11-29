@@ -1,0 +1,5893 @@
+{
+ "--manage approval-revoke": {
+  "[] under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "error": "this operation reads a JSON object from stdin",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "an audit setting that is a number": {
+   "answer": {
+    "ok": true,
+    "removed": [
+     "m"
+    ]
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"b\": {\n    \"until\": true\n  },\n  \"browser::y.example\": {\n    \"until\": \"9999999999\"\n  },\n  \"browser:read\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:read:github.com\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:write:x.example\": {\n    \"until\": {{NOW_MINUS_3600}}\n  },\n  \"com.apple.TextEdit\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"f\": {\n    \"until\": 15000000000.0\n  },\n  \"n\": {\n    \"until\": null\n  },\n  \"s\": {\n    \"until\": \"soon\"\n  },\n  \"u\": {\n    \"until\": \"1_0000000000\"\n  },\n  \"z\": {\n    \"until\": \" 9999999999 \"\n  },\n  \"\\u00e9\": {\n    \"by\": \"caf\\u00e9\",\n    \"until\": {{NOW_PLUS_3600}}\n  }\n}"
+   },
+   "audit": [
+    {
+     "event": "approval_revoked",
+     "target": "m"
+    }
+   ],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": 5}"
+   },
+   "policy.tmp": false
+  },
+  "from a broken file": {
+   "answer": {
+    "ok": true,
+    "removed": []
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{"
+   },
+   "audit": [],
+   "code": 0,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "nothing sent": {
+   "answer": {
+    "error": "this operation reads a JSON object from stdin",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "where the temporary file is a folder": {
+   "answer": {
+    "error": "[Errno 21] Is a directory: '{{WORK}}//state/approvals.json.tmp'",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "with nothing on file": {
+   "answer": {
+    "ok": true,
+    "removed": []
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "{\"all\": \"true\"} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "error": "pass {\"keys\": [...]} or {\"all\": true}",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"all\": 1, \"keys\": [\"m\"]} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "ok": true,
+    "removed": [
+     "m"
+    ]
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"b\": {\n    \"until\": true\n  },\n  \"browser::y.example\": {\n    \"until\": \"9999999999\"\n  },\n  \"browser:read\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:read:github.com\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:write:x.example\": {\n    \"until\": {{NOW_MINUS_3600}}\n  },\n  \"com.apple.TextEdit\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"f\": {\n    \"until\": 15000000000.0\n  },\n  \"n\": {\n    \"until\": null\n  },\n  \"s\": {\n    \"until\": \"soon\"\n  },\n  \"u\": {\n    \"until\": \"1_0000000000\"\n  },\n  \"z\": {\n    \"until\": \" 9999999999 \"\n  },\n  \"\\u00e9\": {\n    \"by\": \"caf\\u00e9\",\n    \"until\": {{NOW_PLUS_3600}}\n  }\n}"
+   },
+   "audit": [
+    {
+     "event": "approval_revoked",
+     "target": "m"
+    }
+   ],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"all\": 1} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "error": "pass {\"keys\": [...]} or {\"all\": true}",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"all\": false, \"keys\": [\"m\"]} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "ok": true,
+    "removed": [
+     "m"
+    ]
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"b\": {\n    \"until\": true\n  },\n  \"browser::y.example\": {\n    \"until\": \"9999999999\"\n  },\n  \"browser:read\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:read:github.com\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:write:x.example\": {\n    \"until\": {{NOW_MINUS_3600}}\n  },\n  \"com.apple.TextEdit\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"f\": {\n    \"until\": 15000000000.0\n  },\n  \"n\": {\n    \"until\": null\n  },\n  \"s\": {\n    \"until\": \"soon\"\n  },\n  \"u\": {\n    \"until\": \"1_0000000000\"\n  },\n  \"z\": {\n    \"until\": \" 9999999999 \"\n  },\n  \"\\u00e9\": {\n    \"by\": \"caf\\u00e9\",\n    \"until\": {{NOW_PLUS_3600}}\n  }\n}"
+   },
+   "audit": [
+    {
+     "event": "approval_revoked",
+     "target": "m"
+    }
+   ],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"all\": false} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "error": "pass {\"keys\": [...]} or {\"all\": true}",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"all\": true} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "ok": true,
+    "removed": [
+     "b",
+     "browser::y.example",
+     "browser:read",
+     "browser:read:github.com",
+     "browser:write:x.example",
+     "com.apple.TextEdit",
+     "f",
+     "m",
+     "n",
+     "s",
+     "u",
+     "z",
+     "é"
+    ]
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{}"
+   },
+   "audit": [
+    {
+     "event": "approval_revoked",
+     "target": "b"
+    },
+    {
+     "event": "approval_revoked",
+     "target": "browser::y.example"
+    },
+    {
+     "event": "approval_revoked",
+     "target": "browser:read"
+    },
+    {
+     "event": "approval_revoked",
+     "target": "browser:read:github.com"
+    },
+    {
+     "event": "approval_revoked",
+     "target": "browser:write:x.example"
+    },
+    {
+     "event": "approval_revoked",
+     "target": "com.apple.TextEdit"
+    },
+    {
+     "event": "approval_revoked",
+     "target": "f"
+    },
+    {
+     "event": "approval_revoked",
+     "target": "m"
+    },
+    {
+     "event": "approval_revoked",
+     "target": "n"
+    },
+    {
+     "event": "approval_revoked",
+     "target": "s"
+    },
+    {
+     "event": "approval_revoked",
+     "target": "u"
+    },
+    {
+     "event": "approval_revoked",
+     "target": "z"
+    },
+    {
+     "event": "approval_revoked",
+     "target": "é"
+    }
+   ],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"keys\": \"x\"} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "error": "pass {\"keys\": [...]} or {\"all\": true}",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"keys\": [\"\\u00e9\", \"\\u00e9\", \"browser:read:github.com\", \"old\"]} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "ok": true,
+    "removed": [
+     "browser:read:github.com",
+     "é"
+    ]
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"b\": {\n    \"until\": true\n  },\n  \"browser::y.example\": {\n    \"until\": \"9999999999\"\n  },\n  \"browser:read\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:write:x.example\": {\n    \"until\": {{NOW_MINUS_3600}}\n  },\n  \"com.apple.TextEdit\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"f\": {\n    \"until\": 15000000000.0\n  },\n  \"m\": {},\n  \"n\": {\n    \"until\": null\n  },\n  \"s\": {\n    \"until\": \"soon\"\n  },\n  \"u\": {\n    \"until\": \"1_0000000000\"\n  },\n  \"z\": {\n    \"until\": \" 9999999999 \"\n  }\n}"
+   },
+   "audit": [
+    {
+     "event": "approval_revoked",
+     "target": "browser:read:github.com"
+    },
+    {
+     "event": "approval_revoked",
+     "target": "é"
+    }
+   ],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"keys\": [\"absent\"]} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "ok": true,
+    "removed": []
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"keys\": [\"com.apple.TextEdit\"]} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "ok": true,
+    "removed": [
+     "com.apple.TextEdit"
+    ]
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"b\": {\n    \"until\": true\n  },\n  \"browser::y.example\": {\n    \"until\": \"9999999999\"\n  },\n  \"browser:read\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:read:github.com\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:write:x.example\": {\n    \"until\": {{NOW_MINUS_3600}}\n  },\n  \"f\": {\n    \"until\": 15000000000.0\n  },\n  \"m\": {},\n  \"n\": {\n    \"until\": null\n  },\n  \"s\": {\n    \"until\": \"soon\"\n  },\n  \"u\": {\n    \"until\": \"1_0000000000\"\n  },\n  \"z\": {\n    \"until\": \" 9999999999 \"\n  },\n  \"\\u00e9\": {\n    \"by\": \"caf\\u00e9\",\n    \"until\": {{NOW_PLUS_3600}}\n  }\n}"
+   },
+   "audit": [
+    {
+     "event": "approval_revoked",
+     "target": "com.apple.TextEdit"
+    }
+   ],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"keys\": [\"m\", null]} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "error": "pass {\"keys\": [...]} or {\"all\": true}",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"keys\": [\"m\"]} under None": {
+   "answer": {
+    "ok": true,
+    "removed": [
+     "m"
+    ]
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"b\": {\n    \"until\": true\n  },\n  \"browser::y.example\": {\n    \"until\": \"9999999999\"\n  },\n  \"browser:read\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:read:github.com\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:write:x.example\": {\n    \"until\": {{NOW_MINUS_3600}}\n  },\n  \"com.apple.TextEdit\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"f\": {\n    \"until\": 15000000000.0\n  },\n  \"n\": {\n    \"until\": null\n  },\n  \"s\": {\n    \"until\": \"soon\"\n  },\n  \"u\": {\n    \"until\": \"1_0000000000\"\n  },\n  \"z\": {\n    \"until\": \" 9999999999 \"\n  },\n  \"\\u00e9\": {\n    \"by\": \"caf\\u00e9\",\n    \"until\": {{NOW_PLUS_3600}}\n  }\n}"
+   },
+   "audit": [
+    {
+     "event": "approval_revoked",
+     "target": "m"
+    }
+   ],
+   "code": 0,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "{\"keys\": [\"m\"]} under b'{'": {
+   "answer": {
+    "ok": true,
+    "removed": [
+     "m"
+    ]
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"b\": {\n    \"until\": true\n  },\n  \"browser::y.example\": {\n    \"until\": \"9999999999\"\n  },\n  \"browser:read\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:read:github.com\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:write:x.example\": {\n    \"until\": {{NOW_MINUS_3600}}\n  },\n  \"com.apple.TextEdit\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"f\": {\n    \"until\": 15000000000.0\n  },\n  \"n\": {\n    \"until\": null\n  },\n  \"s\": {\n    \"until\": \"soon\"\n  },\n  \"u\": {\n    \"until\": \"1_0000000000\"\n  },\n  \"z\": {\n    \"until\": \" 9999999999 \"\n  },\n  \"\\u00e9\": {\n    \"by\": \"caf\\u00e9\",\n    \"until\": {{NOW_PLUS_3600}}\n  }\n}"
+   },
+   "audit": [
+    {
+     "event": "approval_revoked",
+     "target": "m"
+    }
+   ],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{"
+   },
+   "policy.tmp": false
+  },
+  "{\"keys\": [\"m\"]} under {\"audit\": {\"enabled\": false}}": {
+   "answer": {
+    "ok": true,
+    "removed": [
+     "m"
+    ]
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"b\": {\n    \"until\": true\n  },\n  \"browser::y.example\": {\n    \"until\": \"9999999999\"\n  },\n  \"browser:read\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:read:github.com\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:write:x.example\": {\n    \"until\": {{NOW_MINUS_3600}}\n  },\n  \"com.apple.TextEdit\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"f\": {\n    \"until\": 15000000000.0\n  },\n  \"n\": {\n    \"until\": null\n  },\n  \"s\": {\n    \"until\": \"soon\"\n  },\n  \"u\": {\n    \"until\": \"1_0000000000\"\n  },\n  \"z\": {\n    \"until\": \" 9999999999 \"\n  },\n  \"\\u00e9\": {\n    \"by\": \"caf\\u00e9\",\n    \"until\": {{NOW_PLUS_3600}}\n  }\n}"
+   },
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": {\"enabled\": false}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"keys\": [\"m\"]} under {\"audit\": {\"path\": \"{{WORK}}/custom-audit.jsonl\"}}": {
+   "answer": {
+    "ok": true,
+    "removed": [
+     "m"
+    ]
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"b\": {\n    \"until\": true\n  },\n  \"browser::y.example\": {\n    \"until\": \"9999999999\"\n  },\n  \"browser:read\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:read:github.com\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:write:x.example\": {\n    \"until\": {{NOW_MINUS_3600}}\n  },\n  \"com.apple.TextEdit\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"f\": {\n    \"until\": 15000000000.0\n  },\n  \"n\": {\n    \"until\": null\n  },\n  \"s\": {\n    \"until\": \"soon\"\n  },\n  \"u\": {\n    \"until\": \"1_0000000000\"\n  },\n  \"z\": {\n    \"until\": \" 9999999999 \"\n  },\n  \"\\u00e9\": {\n    \"by\": \"caf\\u00e9\",\n    \"until\": {{NOW_PLUS_3600}}\n  }\n}"
+   },
+   "audit": [
+    {
+     "event": "approval_revoked",
+     "target": "m"
+    }
+   ],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": {\"path\": \"{{WORK}}/custom-audit.jsonl\"}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"keys\": [1]} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "error": "pass {\"keys\": [...]} or {\"all\": true}",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"keys\": []} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "ok": true,
+    "removed": []
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "{\"keys\": null} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "error": "pass {\"keys\": [...]} or {\"all\": true}",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "{} under b'{\"mode\": \"open\", \"audit\": {\"enabled\": true}}'": {
+   "answer": {
+    "error": "pass {\"keys\": [...]} or {\"all\": true}",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  }
+ },
+ "--manage approvals": {
+  "a broken file": {
+   "answer": {
+    "approvals": [],
+    "path": "{{WORK}}//state/approvals.json"
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{"
+   },
+   "audit": [],
+   "code": 0,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "none": {
+   "answer": {
+    "approvals": [],
+    "path": "{{WORK}}//state/approvals.json"
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "not an object": {
+   "answer": {
+    "approvals": [],
+    "path": "{{WORK}}//state/approvals.json"
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "[1]"
+   },
+   "audit": [],
+   "code": 0,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "of every kind": {
+   "answer": {
+    "approvals": [
+     {
+      "active": false,
+      "always": false,
+      "key": "b",
+      "kind": "app",
+      "level": null,
+      "target": "b",
+      "until": true
+     },
+     {
+      "active": true,
+      "always": false,
+      "key": "browser::y.example",
+      "kind": "browser",
+      "level": null,
+      "target": "y.example",
+      "until": "9999999999"
+     },
+     {
+      "active": true,
+      "always": false,
+      "key": "browser:read",
+      "kind": "app",
+      "level": "read",
+      "target": "browser:read",
+      "until": {
+       "$placeholder": "NOW_PLUS_3600_INT"
+      }
+     },
+     {
+      "active": true,
+      "always": false,
+      "key": "browser:read:github.com",
+      "kind": "browser",
+      "level": "read",
+      "target": "github.com",
+      "until": {
+       "$placeholder": "NOW_PLUS_3600_INT"
+      }
+     },
+     {
+      "active": false,
+      "always": false,
+      "key": "browser:write:x.example",
+      "kind": "browser",
+      "level": "write",
+      "target": "x.example",
+      "until": {
+       "$placeholder": "NOW_MINUS_3600_INT"
+      }
+     },
+     {
+      "active": true,
+      "always": false,
+      "key": "com.apple.TextEdit",
+      "kind": "app",
+      "level": null,
+      "target": "com.apple.TextEdit",
+      "until": {
+       "$placeholder": "NOW_PLUS_3600_INT"
+      }
+     },
+     {
+      "active": true,
+      "always": false,
+      "key": "f",
+      "kind": "app",
+      "level": null,
+      "target": "f",
+      "until": 15000000000.0
+     },
+     {
+      "active": false,
+      "always": false,
+      "key": "m",
+      "kind": "app",
+      "level": null,
+      "target": "m",
+      "until": null
+     },
+     {
+      "active": false,
+      "always": false,
+      "key": "n",
+      "kind": "app",
+      "level": null,
+      "target": "n",
+      "until": null
+     },
+     {
+      "active": false,
+      "always": false,
+      "key": "s",
+      "kind": "app",
+      "level": null,
+      "target": "s",
+      "until": "soon"
+     },
+     {
+      "active": true,
+      "always": false,
+      "key": "u",
+      "kind": "app",
+      "level": null,
+      "target": "u",
+      "until": "1_0000000000"
+     },
+     {
+      "active": true,
+      "always": false,
+      "key": "z",
+      "kind": "app",
+      "level": null,
+      "target": "z",
+      "until": " 9999999999 "
+     },
+     {
+      "active": true,
+      "always": false,
+      "key": "é",
+      "kind": "app",
+      "level": null,
+      "target": "é",
+      "until": {
+       "$placeholder": "NOW_PLUS_3600_INT"
+      }
+     }
+    ],
+    "path": "{{WORK}}//state/approvals.json"
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 0,
+   "policy": null,
+   "policy.tmp": false
+  }
+ },
+ "--manage paths and status": {
+  "paths, an audit path": {
+   "answer": {
+    "approvals": "{{WORK}}//state/approvals.json",
+    "audit": "{{WORK}}/custom-audit.jsonl",
+    "consoleBundleId": "com.codex-computer-use.console",
+    "logs": {
+     "daemon": "{{WORK}}//state/daemon.log",
+     "service": "{{WORK}}//state/service.log",
+     "shim": "{{WORK}}//state/appserver-shim.log"
+    },
+    "policy": "{{WORK}}/policy.json",
+    "screenshots": "{{WORK}}//state/screenshots",
+    "state": "{{WORK}}//state/",
+    "version": "1.0.0"
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": {\"path\": \"{{WORK}}/custom-audit.jsonl\"}}"
+   },
+   "policy.tmp": false
+  },
+  "paths, an audit path that is a number": {
+   "answer": {
+    "approvals": "{{WORK}}//state/approvals.json",
+    "audit": "{{WORK}}//state/audit.jsonl",
+    "consoleBundleId": "com.codex-computer-use.console",
+    "logs": {
+     "daemon": "{{WORK}}//state/daemon.log",
+     "service": "{{WORK}}//state/service.log",
+     "shim": "{{WORK}}//state/appserver-shim.log"
+    },
+    "policy": "{{WORK}}/policy.json",
+    "screenshots": "{{WORK}}//state/screenshots",
+    "state": "{{WORK}}//state/",
+    "version": "1.0.0"
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": {\"path\": 7}}"
+   },
+   "policy.tmp": false
+  },
+  "paths, an audit setting that is a number": {
+   "answer": {
+    "approvals": "{{WORK}}//state/approvals.json",
+    "audit": "{{WORK}}//state/audit.jsonl",
+    "consoleBundleId": "com.codex-computer-use.console",
+    "logs": {
+     "daemon": "{{WORK}}//state/daemon.log",
+     "service": "{{WORK}}//state/service.log",
+     "shim": "{{WORK}}//state/appserver-shim.log"
+    },
+    "policy": "{{WORK}}/policy.json",
+    "screenshots": "{{WORK}}//state/screenshots",
+    "state": "{{WORK}}//state/",
+    "version": "1.0.0"
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": 5}"
+   },
+   "policy.tmp": false
+  },
+  "paths, an empty audit path": {
+   "answer": {
+    "approvals": "{{WORK}}//state/approvals.json",
+    "audit": "{{WORK}}//state/audit.jsonl",
+    "consoleBundleId": "com.codex-computer-use.console",
+    "logs": {
+     "daemon": "{{WORK}}//state/daemon.log",
+     "service": "{{WORK}}//state/service.log",
+     "shim": "{{WORK}}//state/appserver-shim.log"
+    },
+    "policy": "{{WORK}}/policy.json",
+    "screenshots": "{{WORK}}//state/screenshots",
+    "state": "{{WORK}}//state/",
+    "version": "1.0.0"
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": {\"path\": \"\"}}"
+   },
+   "policy.tmp": false
+  },
+  "paths, an empty audit setting": {
+   "answer": {
+    "approvals": "{{WORK}}//state/approvals.json",
+    "audit": "{{WORK}}//state/audit.jsonl",
+    "consoleBundleId": "com.codex-computer-use.console",
+    "logs": {
+     "daemon": "{{WORK}}//state/daemon.log",
+     "service": "{{WORK}}//state/service.log",
+     "shim": "{{WORK}}//state/appserver-shim.log"
+    },
+    "policy": "{{WORK}}/policy.json",
+    "screenshots": "{{WORK}}//state/screenshots",
+    "state": "{{WORK}}//state/",
+    "version": "1.0.0"
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": []}"
+   },
+   "policy.tmp": false
+  },
+  "paths, broken": {
+   "answer": {
+    "approvals": "{{WORK}}//state/approvals.json",
+    "audit": "{{WORK}}//state/audit.jsonl",
+    "consoleBundleId": "com.codex-computer-use.console",
+    "logs": {
+     "daemon": "{{WORK}}//state/daemon.log",
+     "service": "{{WORK}}//state/service.log",
+     "shim": "{{WORK}}//state/appserver-shim.log"
+    },
+    "policy": "{{WORK}}/policy.json",
+    "screenshots": "{{WORK}}//state/screenshots",
+    "state": "{{WORK}}//state/",
+    "version": "1.0.0"
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{"
+   },
+   "policy.tmp": false
+  },
+  "paths, no file": {
+   "answer": {
+    "approvals": "{{WORK}}//state/approvals.json",
+    "audit": "{{WORK}}//state/audit.jsonl",
+    "consoleBundleId": "com.codex-computer-use.console",
+    "logs": {
+     "daemon": "{{WORK}}//state/daemon.log",
+     "service": "{{WORK}}//state/service.log",
+     "shim": "{{WORK}}//state/appserver-shim.log"
+    },
+    "policy": "{{WORK}}/policy.json",
+    "screenshots": "{{WORK}}//state/screenshots",
+    "state": "{{WORK}}//state/",
+    "version": "1.0.0"
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "status, ask": {
+   "answer": {
+    "approvalDialog": {
+     "$placeholder": "HOST_APPROVAL_DIALOG"
+    },
+    "approvalPending": false,
+    "browserApps": [],
+    "browserHosts": 0,
+    "browserPlugin": "(not installed)",
+    "browserPluginVersion": null,
+    "cliDaemon": "not running",
+    "codexApp": {
+     "$placeholder": "HOST_CODEX_APP"
+    },
+    "codexAppRunning": {
+     "$placeholder": "HOST_CODEX_RUNNING"
+    },
+    "cuaServiceApp": "{{WORK}}/manage-home/.codex-computer-use/vendor/macos/Codex Computer Use.app",
+    "launchAgent": "(not installed)",
+    "launchAgentLoaded": {
+     "$placeholder": "HOST_AGENT_LOADED"
+    },
+    "nodeRepl": null,
+    "policyError": null,
+    "policyMode": "ask",
+    "policyPath": "{{WORK}}/policy.json",
+    "screenshots": "text",
+    "socket": "{{WORK}}/manage-home/Library/Group Containers/2DC432GLL2.com.openai.sky.CUAService/IPC/computeruse.sock",
+    "socketConnectable": false,
+    "temporaryApprovalMinutes": 90,
+    "vendorCandidates": [],
+    "vendorDir": "(none)",
+    "vendorHome": "{{WORK}}/manage-home/.codex-computer-use/vendor/macos",
+    "version": "1.0.0"
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"ask\", \"screenshots\": \"TEXT\", \"approvals\": {\"temporary_minutes\": 90}}"
+   },
+   "policy.tmp": false
+  },
+  "status, bad audit": {
+   "answer": {
+    "approvalDialog": {
+     "$placeholder": "HOST_APPROVAL_DIALOG"
+    },
+    "approvalPending": false,
+    "browserApps": [],
+    "browserHosts": 0,
+    "browserPlugin": "(not installed)",
+    "browserPluginVersion": null,
+    "cliDaemon": "not running",
+    "codexApp": {
+     "$placeholder": "HOST_CODEX_APP"
+    },
+    "codexAppRunning": {
+     "$placeholder": "HOST_CODEX_RUNNING"
+    },
+    "cuaServiceApp": "{{WORK}}/manage-home/.codex-computer-use/vendor/macos/Codex Computer Use.app",
+    "launchAgent": "(not installed)",
+    "launchAgentLoaded": {
+     "$placeholder": "HOST_AGENT_LOADED"
+    },
+    "nodeRepl": null,
+    "policyError": "codex-computer-use: policy.audit must be an object",
+    "policyMode": "allowlist",
+    "policyPath": "{{WORK}}/policy.json",
+    "screenshots": "image",
+    "socket": "{{WORK}}/manage-home/Library/Group Containers/2DC432GLL2.com.openai.sky.CUAService/IPC/computeruse.sock",
+    "socketConnectable": false,
+    "temporaryApprovalMinutes": 30,
+    "vendorCandidates": [],
+    "vendorDir": "(none)",
+    "vendorHome": "{{WORK}}/manage-home/.codex-computer-use/vendor/macos",
+    "version": "1.0.0"
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": 5}"
+   },
+   "policy.tmp": false
+  },
+  "status, broken": {
+   "answer": {
+    "approvalDialog": {
+     "$placeholder": "HOST_APPROVAL_DIALOG"
+    },
+    "approvalPending": false,
+    "browserApps": [],
+    "browserHosts": 0,
+    "browserPlugin": "(not installed)",
+    "browserPluginVersion": null,
+    "cliDaemon": "not running",
+    "codexApp": {
+     "$placeholder": "HOST_CODEX_APP"
+    },
+    "codexAppRunning": {
+     "$placeholder": "HOST_CODEX_RUNNING"
+    },
+    "cuaServiceApp": "{{WORK}}/manage-home/.codex-computer-use/vendor/macos/Codex Computer Use.app",
+    "launchAgent": "(not installed)",
+    "launchAgentLoaded": {
+     "$placeholder": "HOST_AGENT_LOADED"
+    },
+    "nodeRepl": null,
+    "policyError": "codex-computer-use: cannot read policy {{WORK}}/policy.json: Expecting value: line 2 column 11 (char 12)",
+    "policyMode": "allowlist",
+    "policyPath": "{{WORK}}/policy.json",
+    "screenshots": "image",
+    "socket": "{{WORK}}/manage-home/Library/Group Containers/2DC432GLL2.com.openai.sky.CUAService/IPC/computeruse.sock",
+    "socketConnectable": false,
+    "temporaryApprovalMinutes": 30,
+    "vendorCandidates": [],
+    "vendorDir": "(none)",
+    "vendorHome": "{{WORK}}/manage-home/.codex-computer-use/vendor/macos",
+    "version": "1.0.0"
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"mode\": open\n}"
+   },
+   "policy.tmp": false
+  },
+  "status, no file": {
+   "answer": {
+    "approvalDialog": {
+     "$placeholder": "HOST_APPROVAL_DIALOG"
+    },
+    "approvalPending": false,
+    "browserApps": [],
+    "browserHosts": 0,
+    "browserPlugin": "(not installed)",
+    "browserPluginVersion": null,
+    "cliDaemon": "not running",
+    "codexApp": {
+     "$placeholder": "HOST_CODEX_APP"
+    },
+    "codexAppRunning": {
+     "$placeholder": "HOST_CODEX_RUNNING"
+    },
+    "cuaServiceApp": "{{WORK}}/manage-home/.codex-computer-use/vendor/macos/Codex Computer Use.app",
+    "launchAgent": "(not installed)",
+    "launchAgentLoaded": {
+     "$placeholder": "HOST_AGENT_LOADED"
+    },
+    "nodeRepl": null,
+    "policyError": null,
+    "policyMode": "allowlist",
+    "policyPath": "{{WORK}}/policy.json",
+    "screenshots": "image",
+    "socket": "{{WORK}}/manage-home/Library/Group Containers/2DC432GLL2.com.openai.sky.CUAService/IPC/computeruse.sock",
+    "socketConnectable": false,
+    "temporaryApprovalMinutes": 30,
+    "vendorCandidates": [],
+    "vendorDir": "(none)",
+    "vendorHome": "{{WORK}}/manage-home/.codex-computer-use/vendor/macos",
+    "version": "1.0.0"
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "status, refused": {
+   "answer": {
+    "approvalDialog": {
+     "$placeholder": "HOST_APPROVAL_DIALOG"
+    },
+    "approvalPending": false,
+    "browserApps": [],
+    "browserHosts": 0,
+    "browserPlugin": "(not installed)",
+    "browserPluginVersion": null,
+    "cliDaemon": "not running",
+    "codexApp": {
+     "$placeholder": "HOST_CODEX_APP"
+    },
+    "codexAppRunning": {
+     "$placeholder": "HOST_CODEX_RUNNING"
+    },
+    "cuaServiceApp": "{{WORK}}/manage-home/.codex-computer-use/vendor/macos/Codex Computer Use.app",
+    "launchAgent": "(not installed)",
+    "launchAgentLoaded": {
+     "$placeholder": "HOST_AGENT_LOADED"
+    },
+    "nodeRepl": null,
+    "policyError": "codex-computer-use: policy.mode must be allowlist|ask|open, got 'nope'",
+    "policyMode": "allowlist",
+    "policyPath": "{{WORK}}/policy.json",
+    "screenshots": "image",
+    "socket": "{{WORK}}/manage-home/Library/Group Containers/2DC432GLL2.com.openai.sky.CUAService/IPC/computeruse.sock",
+    "socketConnectable": false,
+    "temporaryApprovalMinutes": 30,
+    "vendorCandidates": [],
+    "vendorDir": "(none)",
+    "vendorHome": "{{WORK}}/manage-home/.codex-computer-use/vendor/macos",
+    "version": "1.0.0"
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"nope\"}"
+   },
+   "policy.tmp": false
+  },
+  "vendor, no runtime of its own": {
+   "answer": {
+    "arch": {
+     "$placeholder": "HOST_ARCH"
+    },
+    "candidates": [
+     {
+      "node": false,
+      "node_repl": false,
+      "path": "{{WORK}}/manage-home/.codex-computer-use/vendor/macos",
+      "service": false,
+      "usable": false
+     }
+    ],
+    "copySource": {
+     "$placeholder": "HOST_COPY_SOURCE"
+    },
+    "feed": "https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+    "home": "{{WORK}}/manage-home/.codex-computer-use/vendor/macos",
+    "inUse": null,
+    "previous": null,
+    "provenance": null,
+    "service": {
+     "build": null,
+     "name": null,
+     "path": null,
+     "version": null
+    },
+    "verified": [
+     "26.1120.50957",
+     "26.924.22138"
+    ]
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": null,
+   "policy.tmp": false
+  }
+ },
+ "--manage policy-get": {
+  "a file that may not be read": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "cannot read policy {{WORK}}/policy.json: [Errno 13] Permission denied: '{{WORK}}/policy.json'",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": null
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "a folder where the file would be": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": null,
+    "exists": false,
+    "path": "{{WORK}}/policy.json",
+    "policy": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "stored": {}
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "an empty one": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": null,
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "stored": {}
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{}"
+   },
+   "policy.tmp": false
+  },
+  "broken b''": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "cannot read policy {{WORK}}/policy.json: Expecting value: line 1 column 1 (char 0)",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": null
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": ""
+   },
+   "policy.tmp": false
+  },
+  "broken b'[1, 2'": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "cannot read policy {{WORK}}/policy.json: Expecting ',' delimiter: line 1 column 6 (char 5)",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": null
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "[1, 2"
+   },
+   "policy.tmp": false
+  },
+  "broken b'\\xef\\xbb\\xbf{}'": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "cannot read policy {{WORK}}/policy.json: Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": null
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "﻿{}"
+   },
+   "policy.tmp": false
+  },
+  "broken b'\\xff{}'": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "cannot read policy {{WORK}}/policy.json: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": null
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes",
+    "base64": "/3t9"
+   },
+   "policy.tmp": false
+  },
+  "broken b'{\"a\": \"\\\\u12\"}'": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "cannot read policy {{WORK}}/policy.json: Invalid \\uXXXX escape: line 1 column 9 (char 8)",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": null
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"a\": \"\\u12\"}"
+   },
+   "policy.tmp": false
+  },
+  "broken b'{\"a\": \"\\xe4\\xb8\"}'": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "cannot read policy {{WORK}}/policy.json: 'utf-8' codec can't decode bytes in position 7-8: invalid continuation byte",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": null
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes",
+    "base64": "eyJhIjogIuS4In0="
+   },
+   "policy.tmp": false
+  },
+  "broken b'{\"a\": 1,}'": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "cannot read policy {{WORK}}/policy.json: Expecting property name enclosed in double quotes: line 1 column 9 (char 8)",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": null
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"a\": 1,}"
+   },
+   "policy.tmp": false
+  },
+  "broken b'{\"mode\": \"ask\",\\r\\n \"allow\": [x]}'": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "cannot read policy {{WORK}}/policy.json: Expecting value: line 2 column 12 (char 27)",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": null
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"ask\",\r\n \"allow\": [x]}"
+   },
+   "policy.tmp": false
+  },
+  "broken b'{not json'": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "cannot read policy {{WORK}}/policy.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": null
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{not json"
+   },
+   "policy.tmp": false
+  },
+  "every kind of entry in a list": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": null,
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": {
+     "allow": [
+      "1",
+      "True",
+      "None",
+      "{'a': 1}",
+      "[1, 'x']",
+      "1.5",
+      "é",
+      "1e+16",
+      "​"
+     ],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "stored": {
+     "allow": [
+      1,
+      true,
+      null,
+      {
+       "a": 1
+      },
+      [
+       1,
+       "x"
+      ],
+      1.5,
+      "é",
+      1e+16,
+      "​"
+     ],
+     "deny": "Notes",
+     "screen_deny": 0,
+     "screenshots": 5
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"allow\": [1, true, null, {\"a\": 1}, [1, \"x\"], 1.5, \"\\u00e9\", 1e+16, \"\\u200b\"], \"deny\": \"Notes\", \"screen_deny\": 0, \"screenshots\": 5}"
+   },
+   "policy.tmp": false
+  },
+  "no file": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": null,
+    "exists": false,
+    "path": "{{WORK}}/policy.json",
+    "policy": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "stored": {}
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "not an object \"x\"": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "policy {{WORK}}/policy.json does not hold a JSON object",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": null
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "\"x\""
+   },
+   "policy.tmp": false
+  },
+  "not an object []": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "policy {{WORK}}/policy.json does not hold a JSON object",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": null
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "[]"
+   },
+   "policy.tmp": false
+  },
+  "not an object null": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "policy {{WORK}}/policy.json does not hold a JSON object",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": null
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "null"
+   },
+   "policy.tmp": false
+  },
+  "one written by hand": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": null,
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": {
+     "a": {
+      "c": 1.0
+     },
+     "allow": [
+      "TextEdit",
+      "com.apple.Notes"
+     ],
+     "approvals": {
+      "extra": [
+       1.5,
+       100000.0,
+       0
+      ],
+      "persist": false,
+      "temporary_minutes": 30,
+      "timeout": 30
+     },
+     "audit": {
+      "enabled": true,
+      "keep": 100.0,
+      "path": ""
+     },
+     "browser": {
+      "deny": [
+       "bank.example"
+      ],
+      "read": [
+       "github.com",
+       "example.org"
+      ],
+      "write": [
+       "*.internal"
+      ]
+     },
+     "deny": [],
+     "mode": "ask",
+     "note": "café 😀 \"q\"",
+     "screen_deny": [
+      "Mail"
+     ],
+     "screenshots": "image",
+     "screenshots_keep": 5,
+     "tiny": 1e-07
+    },
+    "stored": {
+     "a": {
+      "c": 1.0
+     },
+     "allow": [
+      "TextEdit",
+      "com.apple.Notes"
+     ],
+     "approvals": {
+      "extra": [
+       1.5,
+       100000.0,
+       0
+      ],
+      "persist": false,
+      "prompt": "terminal",
+      "timeout": 30
+     },
+     "audit": {
+      "enabled": true,
+      "keep": 100.0,
+      "path": ""
+     },
+     "browser": {
+      "deny": [
+       "bank.example",
+       "bank.example"
+      ],
+      "read": [
+       "GitHub.com",
+       "https://Example.org/a",
+       " "
+      ],
+      "write": [
+       "*.Internal"
+      ]
+     },
+     "deny": [],
+     "mode": "ASK",
+     "note": "café 😀 \"q\"",
+     "screen_deny": [
+      "Mail"
+     ],
+     "screenshots_keep": 5,
+     "tiny": 1e-07
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"note\": \"caf\\u00e9 😀 \\\"q\\\"\", \"screenshots_keep\": 5, \"allow\": [\"TextEdit\", \"com.apple.Notes\"], \"mode\": \"ASK\",\r\n \"approvals\": {\"timeout\": 30, \"prompt\": \"terminal\", \"persist\": false, \"extra\": [1.50, 1e5, -0]},\n \"audit\": {\"enabled\": true, \"path\": \"\", \"keep\": 1E2},\n \"browser\": {\"read\": [\"GitHub.com\", \"https://Example.org/a\", \" \"], \"write\": [\"*.Internal\"], \"deny\": [\"bank.example\", \"bank.example\"]},\n \"tiny\": 1e-7, \"deny\": [], \"screen_deny\": [\"Mail\"], \"a\": {\"b\": 1, \"a\": 2}, \"a\": {\"c\": 0.1e1}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": 5}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.approvals must be an object",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "approvals": 5
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"approvals\": 5}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": null}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.approvals must be an object",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "approvals": null
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"approvals\": null}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": {\"persist\": \"false\"}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.approvals.persist must be a boolean",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "approvals": {
+      "persist": "false"
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"approvals\": {\"persist\": \"false\"}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": {\"persist\": 0}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.approvals.persist must be a boolean",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "approvals": {
+      "persist": 0
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"approvals\": {\"persist\": 0}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": {\"persist\": null}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.approvals.persist must be a boolean",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "approvals": {
+      "persist": null
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"approvals\": {\"persist\": null}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": {\"temporary_minutes\": false}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.approvals.temporary_minutes must be a whole number",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "approvals": {
+      "temporary_minutes": false
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"approvals\": {\"temporary_minutes\": false}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": {\"timeout\": \"30\"}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.approvals.timeout must be a whole number",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "approvals": {
+      "timeout": "30"
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"approvals\": {\"timeout\": \"30\"}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": {\"timeout\": \"soon\"}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.approvals.timeout must be a whole number",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "approvals": {
+      "timeout": "soon"
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"approvals\": {\"timeout\": \"soon\"}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": {\"timeout\": 30.0}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.approvals.timeout must be a whole number",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "approvals": {
+      "timeout": 30.0
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"approvals\": {\"timeout\": 30.0}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": {\"timeout\": true}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.approvals.timeout must be a whole number",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "approvals": {
+      "timeout": true
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"approvals\": {\"timeout\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": 5}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.audit must be an object",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "audit": 5
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": 5}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": []}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.audit must be an object",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "audit": []
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": []}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": null}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.audit must be an object",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "audit": null
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": null}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": {\"enabled\": \"false\"}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.audit.enabled must be a boolean",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "audit": {
+      "enabled": "false"
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": {\"enabled\": \"false\"}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": {\"enabled\": 0}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.audit.enabled must be a boolean",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "audit": {
+      "enabled": 0
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": {\"enabled\": 0}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": {\"enabled\": null}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.audit.enabled must be a boolean",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "audit": {
+      "enabled": null
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": {\"enabled\": null}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": {\"path\": 7}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.audit.path must be a string",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "audit": {
+      "path": 7
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": {\"path\": 7}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": {\"path\": true}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.audit.path must be a string",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "audit": {
+      "path": true
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"audit\": {\"path\": true}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": []}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser must be an object with read/write/deny lists",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": []
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": []}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": null}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser must be an object with read/write/deny lists",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": null
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": null}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": \"\"}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.deny must be a list of host names",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "deny": ""
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"deny\": \"\"}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": \"x\"}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.deny must be a list of host names",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "deny": "x"
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"deny\": \"x\"}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": [\"*..x.example\"]}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.deny must contain host patterns or http(s) URLs, got '*..x.example'",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "deny": [
+       "*..x.example"
+      ]
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"deny\": [\"*..x.example\"]}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": [\".\"]}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.deny must contain host patterns or http(s) URLs, got '.'",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "deny": [
+       "."
+      ]
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"deny\": [\".\"]}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": [\"...\"]}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.deny must contain host patterns or http(s) URLs, got '...'",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "deny": [
+       "..."
+      ]
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"deny\": [\"...\"]}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": [\"\\uff42\\uff41\\uff4e\\uff4b.example\"]}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.deny must contain host patterns or http(s) URLs, got 'ｂａｎｋ.example'",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "deny": [
+       "ｂａｎｋ.example"
+      ]
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"deny\": [\"\\uff42\\uff41\\uff4e\\uff4b.example\"]}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": [\"github.com/x\"]}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.deny must contain host patterns or http(s) URLs, got 'github.com/x'",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "deny": [
+       "github.com/x"
+      ]
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"deny\": [\"github.com/x\"]}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": null}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.deny must be a list of host names",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "deny": null
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"deny\": null}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": {}}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.deny must be a list of host names",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "deny": {}
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"deny\": {}}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"read\": 0}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.read must be a list of host names",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "read": 0
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"read\": 0}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"read\": [\"*.\"]}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.read must contain host patterns or http(s) URLs, got '*.'",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "read": [
+       "*."
+      ]
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"read\": [\"*.\"]}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"read\": [\"http://[::1/\"]}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.read must contain host patterns or http(s) URLs, got 'http://[::1/'",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "read": [
+       "http://[::1/"
+      ]
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"read\": [\"http://[::1/\"]}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"write\": [\"localhost:3000\"]}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.write must contain host patterns or http(s) URLs, got 'localhost:3000'",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "write": [
+       "localhost:3000"
+      ]
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"write\": [\"localhost:3000\"]}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"write\": [5]}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.write must contain host patterns or http(s) URLs, got 5",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "write": [
+       5
+      ]
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"write\": [5]}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"write\": false}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.browser.write must be a list of host names",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "browser": {
+      "write": false
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"browser\": {\"write\": false}}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"mode\": \"anything\"}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.mode must be allowlist|ask|open, got 'anything'",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "mode": "anything"
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"anything\"}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"mode\": \"it's\"}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.mode must be allowlist|ask|open, got \"it's\"",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "mode": "it's"
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"it's\"}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"mode\": null}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.mode must be allowlist|ask|open, got 'none'",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "mode": null
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": null}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"screenshots_keep\": \"5\"}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.screenshots_keep must be a whole number of screenshots to keep (0 keeps all), got '5'",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "screenshots_keep": "5"
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"screenshots_keep\": \"5\"}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"screenshots_keep\": -1}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.screenshots_keep must be a whole number of screenshots to keep (0 keeps all), got -1",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "screenshots_keep": -1
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"screenshots_keep\": -1}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"screenshots_keep\": 2.5}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.screenshots_keep must be a whole number of screenshots to keep (0 keeps all), got 2.5",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "screenshots_keep": 2.5
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"screenshots_keep\": 2.5}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"screenshots_keep\": true}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.screenshots_keep must be a whole number of screenshots to keep (0 keeps all), got True",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "screenshots_keep": true
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"screenshots_keep\": true}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"screenshots_keep\": {\"b\": [1, \"x'\"], \"a\": null}}": {
+   "answer": {
+    "defaults": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    },
+    "error": "codex-computer-use: policy.screenshots_keep must be a whole number of screenshots to keep (0 keeps all), got {'b': [1, \"x'\"], 'a': None}",
+    "exists": true,
+    "path": "{{WORK}}/policy.json",
+    "policy": null,
+    "stored": {
+     "screenshots_keep": {
+      "a": null,
+      "b": [
+       1,
+       "x'"
+      ]
+     }
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"screenshots_keep\": {\"b\": [1, \"x'\"], \"a\": null}}"
+   },
+   "policy.tmp": false
+  }
+ },
+ "--manage policy-set": {
+  "a good one": {
+   "answer": {
+    "ok": true,
+    "policy": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [
+       "github.com"
+      ],
+      "write": []
+     },
+     "deny": [],
+     "mode": "open",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    }
+   },
+   "approvals": null,
+   "audit": [
+    {
+     "allow": 0,
+     "browser": {
+      "deny": 0,
+      "read": 1,
+      "write": 0
+     },
+     "deny": 0,
+     "event": "policy_written",
+     "mode": "open"
+    }
+   ],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"mode\": \"open\",\n  \"audit\": {\n    \"enabled\": true\n  },\n  \"browser\": {\n    \"read\": [\n      \"https://GitHub.com/x\"\n    ]\n  }\n}\n"
+   },
+   "policy.tmp": false
+  },
+  "an empty one": {
+   "answer": {
+    "ok": true,
+    "policy": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "allowlist",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    }
+   },
+   "approvals": null,
+   "audit": [
+    {
+     "allow": 0,
+     "browser": {
+      "deny": 0,
+      "read": 0,
+      "write": 0
+     },
+     "deny": 0,
+     "event": "policy_written",
+     "mode": "allowlist"
+    }
+   ],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{}\n"
+   },
+   "policy.tmp": false
+  },
+  "into a folder that may not be written": {
+   "answer": {
+    "error": "[Errno 13] Permission denied: '{{WORK}}/locked/policy.json.tmp'",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "into folders not there yet": {
+   "answer": {
+    "ok": true,
+    "policy": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "open",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    }
+   },
+   "approvals": null,
+   "audit": [
+    {
+     "allow": 0,
+     "browser": {
+      "deny": 0,
+      "read": 0,
+      "write": 0
+     },
+     "deny": 0,
+     "event": "policy_written",
+     "mode": "open"
+    }
+   ],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"mode\": \"open\"\n}\n"
+   },
+   "policy.tmp": false
+  },
+  "keys in any order, numbers as anyone writes them": {
+   "answer": {
+    "ok": true,
+    "policy": {
+     "allow": [
+      "备忘录",
+      "it's \"x\"\n\t\u0001"
+     ],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 10
+     },
+     "audit": {
+      "enabled": true,
+      "path": ""
+     },
+     "browser": {
+      "deny": [],
+      "read": [
+       "github.com"
+      ],
+      "write": []
+     },
+     "deny": [],
+     "mode": "ask",
+     "note": "y",
+     "screen_deny": [],
+     "screenshots": "text",
+     "screenshots_keep": 50,
+     "zeta": [
+      1.5,
+      100000.0,
+      0,
+      100.0,
+      1.0,
+      5e-324,
+      1e+16,
+      1.7976931348623157e+308
+     ]
+    }
+   },
+   "approvals": null,
+   "audit": [
+    {
+     "allow": 2,
+     "browser": {
+      "deny": 0,
+      "read": 1,
+      "write": 0
+     },
+     "deny": 0,
+     "event": "policy_written",
+     "mode": "ask"
+    }
+   ],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"mode\": \"ASK\",\n  \"allow\": [\n    \"备忘录\",\n    \"it's \\\"x\\\"\\n\\t\\u0001\"\n  ],\n  \"approvals\": {\n    \"prompt\": \"x\",\n    \"timeout\": 5\n  },\n  \"audit\": {\n    \"path\": \"\"\n  },\n  \"screenshots\": \"text\",\n  \"screen_deny\": [],\n  \"browser\": {\n    \"read\": [\n      \"https://GitHub.com/x\"\n    ]\n  },\n  \"zeta\": [\n    1.5,\n    100000.0,\n    0,\n    100.0,\n    1.0,\n    5e-324,\n    1e+16,\n    1.7976931348623157e+308\n  ],\n  \"note\": \"y\"\n}\n"
+   },
+   "policy.tmp": false
+  },
+  "not an object None": {
+   "answer": {
+    "error": "this operation reads a JSON object from stdin",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "not an object b'  \\n'": {
+   "answer": {
+    "error": "this operation reads a JSON object from stdin",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "not an object b'\"x\"'": {
+   "answer": {
+    "error": "this operation reads a JSON object from stdin",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "not an object b''": {
+   "answer": {
+    "error": "this operation reads a JSON object from stdin",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "not an object b'1'": {
+   "answer": {
+    "error": "this operation reads a JSON object from stdin",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "not an object b'[]'": {
+   "answer": {
+    "error": "this operation reads a JSON object from stdin",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "not an object b'\\xef\\xbb\\xbf{}'": {
+   "answer": {
+    "error": "Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "not an object b'\\xff'": {
+   "answer": {
+    "error": "Expecting value: line 1 column 1 (char 0)",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "not an object b'{\"a\": 1} x'": {
+   "answer": {
+    "error": "Extra data: line 1 column 10 (char 9)",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "not an object b'{'": {
+   "answer": {
+    "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "not an object b'{\\xe4\\xb8 1}'": {
+   "answer": {
+    "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "numbers past what an answer carries": {
+   "answer": true,
+   "approvals": null,
+   "audit": [
+    {
+     "allow": 0,
+     "browser": {
+      "deny": 0,
+      "read": 0,
+      "write": 0
+     },
+     "deny": 0,
+     "event": "policy_written",
+     "mode": "open"
+    }
+   ],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"mode\": \"open\",\n  \"big\": 123456789012345678901,\n  \"far\": [\n    Infinity,\n    -Infinity,\n    NaN\n  ]\n}\n"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"allow\": \"x\"}": {
+   "answer": {
+    "error": "codex-computer-use: policy.allow must be a list of app names or bundle identifiers",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"allow\": [1]}": {
+   "answer": {
+    "error": "codex-computer-use: policy.allow must be a list of app names or bundle identifiers",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": []}": {
+   "answer": {
+    "error": "codex-computer-use: policy.approvals must be an object",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": null}": {
+   "answer": {
+    "error": "codex-computer-use: policy.approvals must be an object",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": {\"persist\": \"false\"}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.approvals.persist must be a boolean",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": {\"persist\": 0}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.approvals.persist must be a boolean",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": {\"timeout\": \"30\"}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.approvals.timeout must be a whole number",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": {\"timeout\": \"soon\"}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.approvals.timeout must be a whole number",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": {\"timeout\": 30.0}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.approvals.timeout must be a whole number",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"approvals\": {\"timeout\": true}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.approvals.timeout must be a whole number",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": 5}": {
+   "answer": {
+    "error": "codex-computer-use: policy.audit must be an object",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": []}": {
+   "answer": {
+    "error": "codex-computer-use: policy.audit must be an object",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": null}": {
+   "answer": {
+    "error": "codex-computer-use: policy.audit must be an object",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": {\"enabled\": \"false\"}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.audit.enabled must be a boolean",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": {\"enabled\": 0}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.audit.enabled must be a boolean",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": {\"enabled\": null}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.audit.enabled must be a boolean",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"audit\": {\"path\": 7}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.audit.path must be a string",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": null}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser must be an object with read/write/deny lists",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": \"\"}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.deny must be a list of host names",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": [\"*..x.example\"]}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.deny must contain host patterns or http(s) URLs, got '*..x.example'",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": [\"...\"]}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.deny must contain host patterns or http(s) URLs, got '...'",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": [\"\\uff42\\uff41\\uff4e\\uff4b.example\"]}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.deny must contain host patterns or http(s) URLs, got 'ｂａｎｋ.example'",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": [\"github.com/x\"]}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.deny must contain host patterns or http(s) URLs, got 'github.com/x'",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": [null]}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.deny must contain host patterns or http(s) URLs, got None",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": null}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.deny must be a list of host names",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"deny\": {}}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.deny must be a list of host names",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"read\": \"x\"}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.read must be a list of host names",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"read\": 0}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.read must be a list of host names",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"read\": [\"*.\"]}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.read must contain host patterns or http(s) URLs, got '*.'",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"read\": [\"http://[::1/\"]}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.read must contain host patterns or http(s) URLs, got 'http://[::1/'",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"write\": [\"localhost:3000\"]}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.write must contain host patterns or http(s) URLs, got 'localhost:3000'",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"write\": [5]}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.write must contain host patterns or http(s) URLs, got 5",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"browser\": {\"write\": false}}": {
+   "answer": {
+    "error": "codex-computer-use: policy.browser.write must be a list of host names",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"deny\": null}": {
+   "answer": {
+    "error": "codex-computer-use: policy.deny must be a list of app names or bundle identifiers",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"mode\": \"anything\"}": {
+   "answer": {
+    "error": "codex-computer-use: policy.mode must be allowlist|ask|open, got 'anything'",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"screenshots\": \"TEXT\"}": {
+   "answer": {
+    "error": "codex-computer-use: policy.screenshots must be image|text|both|off, got 'TEXT'",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"screenshots\": \"video\"}": {
+   "answer": {
+    "error": "codex-computer-use: policy.screenshots must be image|text|both|off, got 'video'",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"screenshots\": 5}": {
+   "answer": {
+    "error": "codex-computer-use: policy.screenshots must be image|text|both|off, got 5",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "refused {\"screenshots_keep\": true}": {
+   "answer": {
+    "error": "codex-computer-use: policy.screenshots_keep must be a whole number of screenshots to keep (0 keeps all), got True",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+   },
+   "policy.tmp": false
+  },
+  "to an audit log of its own": {
+   "answer": {
+    "ok": true,
+    "policy": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": true,
+      "path": "{{WORK}}/custom-audit.jsonl"
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "ask",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    }
+   },
+   "approvals": null,
+   "audit": [
+    {
+     "allow": 0,
+     "browser": {
+      "deny": 0,
+      "read": 0,
+      "write": 0
+     },
+     "deny": 0,
+     "event": "policy_written",
+     "mode": "ask"
+    }
+   ],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"mode\": \"ask\",\n  \"audit\": {\n    \"path\": \"{{WORK}}/custom-audit.jsonl\"\n  }\n}\n"
+   },
+   "policy.tmp": false
+  },
+  "under a file": {
+   "answer": {
+    "error": "[Errno 20] Not a directory: '{{WORK}}/policy.json/deeper'",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": null,
+   "policy.tmp": false
+  },
+  "where the file is a folder": {
+   "answer": {
+    "error": "[Errno 21] Is a directory: '{{WORK}}/policy.json.tmp' -> '{{WORK}}/policy.json'",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": null,
+   "policy.tmp": true
+  },
+  "where the temporary file is a folder": {
+   "answer": {
+    "error": "[Errno 21] Is a directory: '{{WORK}}/policy.json.tmp'",
+    "ok": false
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": true
+  },
+  "with the audit log off": {
+   "answer": {
+    "ok": true,
+    "policy": {
+     "allow": [],
+     "approvals": {
+      "persist": true,
+      "temporary_minutes": 30,
+      "timeout": 120
+     },
+     "audit": {
+      "enabled": false,
+      "path": null
+     },
+     "browser": {
+      "deny": [],
+      "read": [],
+      "write": []
+     },
+     "deny": [],
+     "mode": "ask",
+     "screen_deny": [],
+     "screenshots": "image",
+     "screenshots_keep": 50
+    }
+   },
+   "approvals": null,
+   "audit": [],
+   "code": 0,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\n  \"mode\": \"ask\",\n  \"audit\": {\n    \"enabled\": false\n  }\n}\n"
+   },
+   "policy.tmp": false
+  }
+ },
+ "--remove-agent": [
+  {
+   "done": "LaunchAgent removed",
+   "steps": [
+    [
+     "bootout",
+     "gui/{{UID}}/com.codex-computer-use.bridge"
+    ]
+   ],
+   "words": []
+  },
+  {
+   "done": "LaunchAgent removed",
+   "steps": [
+    [
+     "bootout",
+     "gui/{{UID}}/com.codex-computer-use-mcp.bridge"
+    ],
+    [
+     "remove",
+     "{{WORK}}/agent-home/Library/LaunchAgents/com.codex-computer-use-mcp.bridge.plist"
+    ],
+    [
+     "bootout",
+     "gui/{{UID}}/com.codex-computer-use.bridge"
+    ]
+   ],
+   "words": [
+    [
+     "retired legacy LaunchAgent com.codex-computer-use-mcp.bridge",
+     null
+    ],
+    [
+     "could not remove legacy LaunchAgent {{WORK}}/agent-home/Library/LaunchAgents/com.codex-computer-use-mcp.bridge.plist: [Errno 13] Permission denied: \"/x/it's.plist\"",
+     null
+    ]
+   ]
+  },
+  {
+   "done": "LaunchAgent removed",
+   "steps": [
+    [
+     "bootout",
+     "gui/{{UID}}/com.codex-computer-use.bridge"
+    ],
+    [
+     "remove",
+     "{{WORK}}/agent-home/Library/LaunchAgents/com.codex-computer-use.bridge.plist"
+    ]
+   ],
+   "words": [
+    [
+     "removed {{WORK}}/agent-home/Library/LaunchAgents/com.codex-computer-use.bridge.plist",
+     null
+    ],
+    [
+     null,
+     "could not remove {{WORK}}/agent-home/Library/LaunchAgents/com.codex-computer-use.bridge.plist: [Errno 13] Permission denied: \"/x/it's.plist\""
+    ]
+   ]
+  },
+  {
+   "done": "LaunchAgent removed",
+   "steps": [
+    [
+     "bootout",
+     "gui/{{UID}}/com.codex-computer-use-mcp.bridge"
+    ],
+    [
+     "remove",
+     "{{WORK}}/agent-home/Library/LaunchAgents/com.codex-computer-use-mcp.bridge.plist"
+    ],
+    [
+     "bootout",
+     "gui/{{UID}}/com.codex-computer-use.bridge"
+    ],
+    [
+     "remove",
+     "{{WORK}}/agent-home/Library/LaunchAgents/com.codex-computer-use.bridge.plist"
+    ]
+   ],
+   "words": [
+    [
+     "retired legacy LaunchAgent com.codex-computer-use-mcp.bridge",
+     null
+    ],
+    [
+     "could not remove legacy LaunchAgent {{WORK}}/agent-home/Library/LaunchAgents/com.codex-computer-use-mcp.bridge.plist: [Errno 13] Permission denied: \"/x/it's.plist\"",
+     null
+    ],
+    [
+     "removed {{WORK}}/agent-home/Library/LaunchAgents/com.codex-computer-use.bridge.plist",
+     null
+    ],
+    [
+     null,
+     "could not remove {{WORK}}/agent-home/Library/LaunchAgents/com.codex-computer-use.bridge.plist: [Errno 13] Permission denied: \"/x/it's.plist\""
+    ]
+   ]
+  }
+ ],
+ "approval-revoke duplicate key": {
+  "answer": {
+   "ok": true,
+   "removed": [
+    "é"
+   ]
+  },
+  "approvals": {
+   "$type": "bytes_utf8",
+   "text": "{\n  \"b\": {\n    \"until\": true\n  },\n  \"browser::y.example\": {\n    \"until\": \"9999999999\"\n  },\n  \"browser:read\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:read:github.com\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"browser:write:x.example\": {\n    \"until\": {{NOW_MINUS_3600}}\n  },\n  \"com.apple.TextEdit\": {\n    \"until\": {{NOW_PLUS_3600}}\n  },\n  \"f\": {\n    \"until\": 15000000000.0\n  },\n  \"m\": {},\n  \"n\": {\n    \"until\": null\n  },\n  \"s\": {\n    \"until\": \"soon\"\n  },\n  \"u\": {\n    \"until\": \"1_0000000000\"\n  },\n  \"z\": {\n    \"until\": \" 9999999999 \"\n  }\n}"
+  },
+  "audit": [
+   {
+    "event": "approval_revoked",
+    "target": "é"
+   }
+  ],
+  "code": 0,
+  "policy": {
+   "$type": "bytes_utf8",
+   "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+  },
+  "policy.tmp": false
+ },
+ "approval-revoke refuses non-all": [
+  {
+   "answer": {
+    "error": "pass {\"keys\": [...]} or {\"all\": true}",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  {
+   "answer": {
+    "error": "pass {\"keys\": [...]} or {\"all\": true}",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  {
+   "answer": {
+    "error": "pass {\"keys\": [...]} or {\"all\": true}",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  {
+   "answer": {
+    "error": "pass {\"keys\": [...]} or {\"all\": true}",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  },
+  {
+   "answer": {
+    "error": "pass {\"keys\": [...]} or {\"all\": true}",
+    "ok": false
+   },
+   "approvals": {
+    "$type": "bytes_utf8",
+    "text": "{\n \"com.apple.TextEdit\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:read:github.com\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser:write:x.example\": {\n  \"until\": {{NOW_MINUS_3600}}\n },\n \"browser:read\": {\n  \"until\": {{NOW_PLUS_3600}}\n },\n \"browser::y.example\": {\n  \"until\": \"9999999999\"\n },\n \"old\": \"accepted\",\n \"five\": 5,\n \"z\": {\n  \"until\": \" 9999999999 \"\n },\n \"s\": {\n  \"until\": \"soon\"\n },\n \"n\": {\n  \"until\": null\n },\n \"m\": {},\n \"b\": {\n  \"until\": true\n },\n \"f\": {\n  \"until\": 15000000000.0\n },\n \"\\u00e9\": {\n  \"until\": {{NOW_PLUS_3600}},\n  \"by\": \"caf\\u00e9\"\n },\n \"u\": {\n  \"until\": \"1_0000000000\"\n },\n \"list\": [\n  1\n ]\n}"
+   },
+   "audit": [],
+   "code": 1,
+   "policy": {
+    "$type": "bytes_utf8",
+    "text": "{\"mode\": \"open\", \"audit\": {\"enabled\": true}}"
+   },
+   "policy.tmp": false
+  }
+ ],
+ "invalid audit, approvals and browser shapes": [
+  {
+   "get": {
+    "answer": {
+     "defaults": {
+      "allow": [],
+      "approvals": {
+       "persist": true,
+       "temporary_minutes": 30,
+       "timeout": 120
+      },
+      "audit": {
+       "enabled": true,
+       "path": null
+      },
+      "browser": {
+       "deny": [],
+       "read": [],
+       "write": []
+      },
+      "deny": [],
+      "mode": "allowlist",
+      "screen_deny": [],
+      "screenshots": "image",
+      "screenshots_keep": 50
+     },
+     "error": "codex-computer-use: policy.audit must be an object",
+     "exists": true,
+     "path": "{{WORK}}/policy.json",
+     "policy": null,
+     "stored": {
+      "audit": 5
+     }
+    },
+    "approvals": null,
+    "audit": [],
+    "code": 0,
+    "policy": {
+     "$type": "bytes_utf8",
+     "text": "{\"audit\": 5}"
+    },
+    "policy.tmp": false
+   },
+   "set": {
+    "answer": {
+     "error": "codex-computer-use: policy.audit must be an object",
+     "ok": false
+    },
+    "approvals": null,
+    "audit": [],
+    "code": 1,
+    "policy": {
+     "$type": "bytes_utf8",
+     "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+    },
+    "policy.tmp": false
+   },
+   "startup_refused": true
+  },
+  {
+   "get": {
+    "answer": {
+     "defaults": {
+      "allow": [],
+      "approvals": {
+       "persist": true,
+       "temporary_minutes": 30,
+       "timeout": 120
+      },
+      "audit": {
+       "enabled": true,
+       "path": null
+      },
+      "browser": {
+       "deny": [],
+       "read": [],
+       "write": []
+      },
+      "deny": [],
+      "mode": "allowlist",
+      "screen_deny": [],
+      "screenshots": "image",
+      "screenshots_keep": 50
+     },
+     "error": "codex-computer-use: policy.audit.path must be a string",
+     "exists": true,
+     "path": "{{WORK}}/policy.json",
+     "policy": null,
+     "stored": {
+      "audit": {
+       "path": 7
+      }
+     }
+    },
+    "approvals": null,
+    "audit": [],
+    "code": 0,
+    "policy": {
+     "$type": "bytes_utf8",
+     "text": "{\"audit\": {\"path\": 7}}"
+    },
+    "policy.tmp": false
+   },
+   "set": {
+    "answer": {
+     "error": "codex-computer-use: policy.audit.path must be a string",
+     "ok": false
+    },
+    "approvals": null,
+    "audit": [],
+    "code": 1,
+    "policy": {
+     "$type": "bytes_utf8",
+     "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+    },
+    "policy.tmp": false
+   },
+   "startup_refused": true
+  },
+  {
+   "get": {
+    "answer": {
+     "defaults": {
+      "allow": [],
+      "approvals": {
+       "persist": true,
+       "temporary_minutes": 30,
+       "timeout": 120
+      },
+      "audit": {
+       "enabled": true,
+       "path": null
+      },
+      "browser": {
+       "deny": [],
+       "read": [],
+       "write": []
+      },
+      "deny": [],
+      "mode": "allowlist",
+      "screen_deny": [],
+      "screenshots": "image",
+      "screenshots_keep": 50
+     },
+     "error": "codex-computer-use: policy.audit.enabled must be a boolean",
+     "exists": true,
+     "path": "{{WORK}}/policy.json",
+     "policy": null,
+     "stored": {
+      "audit": {
+       "enabled": "false"
+      }
+     }
+    },
+    "approvals": null,
+    "audit": [],
+    "code": 0,
+    "policy": {
+     "$type": "bytes_utf8",
+     "text": "{\"audit\": {\"enabled\": \"false\"}}"
+    },
+    "policy.tmp": false
+   },
+   "set": {
+    "answer": {
+     "error": "codex-computer-use: policy.audit.enabled must be a boolean",
+     "ok": false
+    },
+    "approvals": null,
+    "audit": [],
+    "code": 1,
+    "policy": {
+     "$type": "bytes_utf8",
+     "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+    },
+    "policy.tmp": false
+   },
+   "startup_refused": true
+  },
+  {
+   "get": {
+    "answer": {
+     "defaults": {
+      "allow": [],
+      "approvals": {
+       "persist": true,
+       "temporary_minutes": 30,
+       "timeout": 120
+      },
+      "audit": {
+       "enabled": true,
+       "path": null
+      },
+      "browser": {
+       "deny": [],
+       "read": [],
+       "write": []
+      },
+      "deny": [],
+      "mode": "allowlist",
+      "screen_deny": [],
+      "screenshots": "image",
+      "screenshots_keep": 50
+     },
+     "error": "codex-computer-use: policy.approvals.persist must be a boolean",
+     "exists": true,
+     "path": "{{WORK}}/policy.json",
+     "policy": null,
+     "stored": {
+      "approvals": {
+       "persist": "false"
+      }
+     }
+    },
+    "approvals": null,
+    "audit": [],
+    "code": 0,
+    "policy": {
+     "$type": "bytes_utf8",
+     "text": "{\"approvals\": {\"persist\": \"false\"}}"
+    },
+    "policy.tmp": false
+   },
+   "set": {
+    "answer": {
+     "error": "codex-computer-use: policy.approvals.persist must be a boolean",
+     "ok": false
+    },
+    "approvals": null,
+    "audit": [],
+    "code": 1,
+    "policy": {
+     "$type": "bytes_utf8",
+     "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+    },
+    "policy.tmp": false
+   },
+   "startup_refused": true
+  },
+  {
+   "get": {
+    "answer": {
+     "defaults": {
+      "allow": [],
+      "approvals": {
+       "persist": true,
+       "temporary_minutes": 30,
+       "timeout": 120
+      },
+      "audit": {
+       "enabled": true,
+       "path": null
+      },
+      "browser": {
+       "deny": [],
+       "read": [],
+       "write": []
+      },
+      "deny": [],
+      "mode": "allowlist",
+      "screen_deny": [],
+      "screenshots": "image",
+      "screenshots_keep": 50
+     },
+     "error": "codex-computer-use: policy.browser.deny must be a list of host names",
+     "exists": true,
+     "path": "{{WORK}}/policy.json",
+     "policy": null,
+     "stored": {
+      "browser": {
+       "deny": ""
+      }
+     }
+    },
+    "approvals": null,
+    "audit": [],
+    "code": 0,
+    "policy": {
+     "$type": "bytes_utf8",
+     "text": "{\"browser\": {\"deny\": \"\"}}"
+    },
+    "policy.tmp": false
+   },
+   "set": {
+    "answer": {
+     "error": "codex-computer-use: policy.browser.deny must be a list of host names",
+     "ok": false
+    },
+    "approvals": null,
+    "audit": [],
+    "code": 1,
+    "policy": {
+     "$type": "bytes_utf8",
+     "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+    },
+    "policy.tmp": false
+   },
+   "startup_refused": true
+  }
+ ],
+ "manage approvals combining": {
+  "answer": {
+   "approvals": [
+    {
+     "active": true,
+     "always": false,
+     "key": "browser:́read:a.example",
+     "kind": "browser",
+     "level": "́read",
+     "target": "a.example",
+     "until": {
+      "$placeholder": "NOW_PLUS_3600_INT"
+     }
+    },
+    {
+     "active": true,
+     "always": false,
+     "key": "browser:‍read:b.example",
+     "kind": "browser",
+     "level": "‍read",
+     "target": "b.example",
+     "until": {
+      "$placeholder": "NOW_PLUS_3600_INT"
+     }
+    }
+   ],
+   "path": "{{WORK}}//state/approvals.json"
+  },
+  "approvals": {
+   "$type": "bytes_utf8",
+   "text": "{\"browser:́read:a.example\": {\"until\": {{NOW_PLUS_3600}}}, \"browser:‍read:b.example\": {\"until\": {{NOW_PLUS_3600}}}}"
+  },
+  "audit": [],
+  "code": 0,
+  "policy": null,
+  "policy.tmp": false
+ },
+ "policy-set refuses an unreadable browser entry": {
+  "answer": {
+   "error": "codex-computer-use: policy.browser.deny must contain host patterns or http(s) URLs, got 'http://[::1/'",
+   "ok": false
+  },
+  "approvals": null,
+  "audit": [],
+  "code": 1,
+  "policy": {
+   "$type": "bytes_utf8",
+   "text": "{\"mode\": \"open\", \"allow\": [\"Notes\"]}"
+  },
+  "policy.tmp": false
+ },
+ "py-json": {
+  "errors": [
+   "[Errno 13] Permission denied: '/a/b'",
+   "[Errno 2] No such file or directory: \"/x/it's\"",
+   "[Errno 21] Is a directory: '/a.tmp' -> '/a'",
+   "[Errno 17] File exists: '/café \"q\" \\'r\\''",
+   "[Errno 1] Operation not permitted"
+  ],
+  "files": [
+   {
+    "error": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"
+   },
+   {
+    "error": "'utf-8' codec can't decode bytes in position 7-8: invalid continuation byte"
+   },
+   {
+    "dump": "{\n  \"a\": \"中x\"\n}",
+    "repr": "{'a': '中x'}",
+    "sorted": "{\n  \"a\": \"\\u4e2dx\"\n}",
+    "str": "{'a': '中x'}"
+   },
+   {
+    "error": "'utf-8' codec can't decode byte 0xed in position 0: invalid continuation byte"
+   },
+   {
+    "error": "'utf-8' codec can't decode bytes in position 0-2: unexpected end of data"
+   },
+   {
+    "error": "'utf-8' codec can't decode byte 0xf0 in position 0: invalid continuation byte"
+   },
+   {
+    "error": "'utf-8' codec can't decode byte 0xe0 in position 0: invalid continuation byte"
+   },
+   {
+    "error": "'utf-8' codec can't decode byte 0xc0 in position 0: invalid start byte"
+   },
+   {
+    "error": "Extra data: line 2 column 1 (char 9)"
+   },
+   {
+    "error": "Expecting value: line 3 column 8 (char 19)"
+   },
+   {
+    "error": "'utf-8' codec can't decode byte 0xf4 in position 0: invalid continuation byte"
+   },
+   {
+    "error": "'utf-8' codec can't decode byte 0xf5 in position 0: invalid start byte"
+   },
+   {
+    "error": "'utf-8' codec can't decode bytes in position 0-1: unexpected end of data"
+   },
+   {
+    "error": "'utf-8' codec can't decode byte 0xc3 in position 2: unexpected end of data"
+   }
+  ],
+  "floats": [
+   "9999999999.0",
+   "9999999999.0",
+   null,
+   "Infinity",
+   "-Infinity",
+   "NaN",
+   "10.0",
+   null,
+   null,
+   null,
+   "0.5",
+   "5.0",
+   null,
+   "100000.0",
+   "10000000000.0",
+   null,
+   "12.0",
+   "3.0",
+   null,
+   null,
+   null,
+   null,
+   "-0.5",
+   "Infinity",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "texts": [
+   {
+    "error": "Expecting property name enclosed in double quotes: line 1 column 8 (char 7)"
+   },
+   {
+    "error": "Expecting value: line 1 column 4 (char 3)"
+   },
+   {
+    "error": "Expecting ',' delimiter: line 1 column 5 (char 4)"
+   },
+   {
+    "error": "Expecting ':' delimiter: line 1 column 6 (char 5)"
+   },
+   {
+    "error": "Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+   },
+   {
+    "error": "Invalid \\escape: line 1 column 2 (char 1)"
+   },
+   {
+    "error": "Invalid control character at: line 1 column 3 (char 2)"
+   },
+   {
+    "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   },
+   {
+    "error": "Expecting value: line 1 column 2 (char 1)"
+   },
+   {
+    "error": "Expecting value: line 1 column 1 (char 0)"
+   },
+   {
+    "error": "Expecting value: line 1 column 2 (char 1)"
+   },
+   {
+    "error": "Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"
+   },
+   {
+    "error": "Extra data: line 1 column 4 (char 3)"
+   },
+   {
+    "error": "Expecting value: line 1 column 1 (char 0)"
+   },
+   {
+    "error": "Expecting value: line 1 column 1 (char 0)"
+   },
+   {
+    "error": "Extra data: line 1 column 2 (char 1)"
+   },
+   {
+    "error": "Extra data: line 1 column 2 (char 1)"
+   },
+   {
+    "error": "Extra data: line 1 column 2 (char 1)"
+   },
+   {
+    "error": "Expecting ',' delimiter: line 1 column 4 (char 3)"
+   },
+   {
+    "error": "Expecting value: line 1 column 6 (char 5)"
+   },
+   {
+    "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   },
+   {
+    "error": "Unterminated string starting at: line 1 column 1 (char 0)"
+   },
+   {
+    "dump": "\"😀\"",
+    "repr": "'😀'",
+    "sorted": "\"\\ud83d\\ude00\"",
+    "str": "😀"
+   },
+   {
+    "error": "Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+   },
+   {
+    "error": "Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+   },
+   {
+    "dump": "[\n  NaN,\n  -Infinity\n]",
+    "repr": "[nan, -inf]",
+    "sorted": "[\n  NaN,\n  -Infinity\n]",
+    "str": "[nan, -inf]"
+   },
+   {
+    "dump": "Infinity",
+    "repr": "inf",
+    "sorted": "Infinity",
+    "str": "inf"
+   },
+   {
+    "dump": "{\n  \"b\": 1,\n  \"a\": {\n    \"d\": [],\n    \"c\": {}\n  },\n  \"é\": \"​   \\u0001\"\n}",
+    "repr": "{'b': 1, 'a': {'d': [], 'c': {}}, 'é': '\\u200b\\xa0\\u2028 \\x01\\x7f'}",
+    "sorted": "{\n  \"a\": {\n    \"c\": {},\n    \"d\": []\n  },\n  \"b\": 1,\n  \"\\u00e9\": \"\\u200b\\u00a0\\u2028 \\u0001\\u007f\"\n}",
+    "str": "{'b': 1, 'a': {'d': [], 'c': {}}, 'é': '\\u200b\\xa0\\u2028 \\x01\\x7f'}"
+   },
+   {
+    "dump": "{\n  \"a\": 2,\n  \"b\": 3\n}",
+    "repr": "{'a': 2, 'b': 3}",
+    "sorted": "{\n  \"a\": 2,\n  \"b\": 3\n}",
+    "str": "{'a': 2, 'b': 3}"
+   },
+   {
+    "dump": "[\n  \"it's\",\n  \"say \\\"x\\\"\",\n  \"both ' \\\"\",\n  \"\\\\\",\n  \"/\"\n]",
+    "repr": "[\"it's\", 'say \"x\"', 'both \\' \"', '\\\\', '/']",
+    "sorted": "[\n  \"it's\",\n  \"say \\\"x\\\"\",\n  \"both ' \\\"\",\n  \"\\\\\",\n  \"/\"\n]",
+    "str": "[\"it's\", 'say \"x\"', 'both \\' \"', '\\\\', '/']"
+   },
+   {
+    "error": "Expecting value: line 4 column 5 (char 13)"
+   },
+   {
+    "error": "Expecting ',' delimiter: line 1 column 3 (char 2)"
+   },
+   {
+    "error": "Expecting ',' delimiter: line 1 column 3 (char 2)"
+   },
+   {
+    "error": "Expecting value: line 1 column 2 (char 1)"
+   },
+   {
+    "error": "Expecting ',' delimiter: line 1 column 9 (char 8)"
+   },
+   {
+    "error": "Expecting value: line 1 column 7 (char 6)"
+   },
+   {
+    "error": "Invalid control character at: line 1 column 5 (char 4)"
+   },
+   {
+    "dump": "{\n  \"\\u0000\": 0\n}",
+    "repr": "{'\\x00': 0}",
+    "sorted": "{\n  \"\\u0000\": 0\n}",
+    "str": "{'\\x00': 0}"
+   },
+   {
+    "dump": "[\n  true,\n  false,\n  null,\n  -3,\n  2.5\n]",
+    "repr": "[True, False, None, -3, 2.5]",
+    "sorted": "[\n  true,\n  false,\n  null,\n  -3,\n  2.5\n]",
+    "str": "[True, False, None, -3, 2.5]"
+   },
+   {
+    "error": "Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+   },
+   {
+    "dump": "1.5",
+    "repr": "1.5",
+    "sorted": "1.5",
+    "str": "1.5"
+   },
+   {
+    "dump": "100000.0",
+    "repr": "100000.0",
+    "sorted": "100000.0",
+    "str": "100000.0"
+   },
+   {
+    "dump": "0",
+    "repr": "0",
+    "sorted": "0",
+    "str": "0"
+   },
+   {
+    "dump": "-0.0",
+    "repr": "-0.0",
+    "sorted": "-0.0",
+    "str": "-0.0"
+   },
+   {
+    "dump": "Infinity",
+    "repr": "inf",
+    "sorted": "Infinity",
+    "str": "inf"
+   },
+   {
+    "dump": "-Infinity",
+    "repr": "-inf",
+    "sorted": "-Infinity",
+    "str": "-inf"
+   },
+   {
+    "dump": "0.0",
+    "repr": "0.0",
+    "sorted": "0.0",
+    "str": "0.0"
+   },
+   {
+    "dump": "5e-324",
+    "repr": "5e-324",
+    "sorted": "5e-324",
+    "str": "5e-324"
+   },
+   {
+    "dump": "1e+16",
+    "repr": "1e+16",
+    "sorted": "1e+16",
+    "str": "1e+16"
+   },
+   {
+    "dump": "1000000000000000.0",
+    "repr": "1000000000000000.0",
+    "sorted": "1000000000000000.0",
+    "str": "1000000000000000.0"
+   },
+   {
+    "dump": "1.5e-07",
+    "repr": "1.5e-07",
+    "sorted": "1.5e-07",
+    "str": "1.5e-07"
+   },
+   {
+    "dump": "100.0",
+    "repr": "100.0",
+    "sorted": "100.0",
+    "str": "100.0"
+   },
+   {
+    "dump": "0.1",
+    "repr": "0.1",
+    "sorted": "0.1",
+    "str": "0.1"
+   },
+   {
+    "dump": "0.0001",
+    "repr": "0.0001",
+    "sorted": "0.0001",
+    "str": "0.0001"
+   },
+   {
+    "dump": "1e-05",
+    "repr": "1e-05",
+    "sorted": "1e-05",
+    "str": "1e-05"
+   },
+   {
+    "dump": "1.0",
+    "repr": "1.0",
+    "sorted": "1.0",
+    "str": "1.0"
+   },
+   {
+    "dump": "1.2345678901234567e+19",
+    "repr": "1.2345678901234567e+19",
+    "sorted": "1.2345678901234567e+19",
+    "str": "1.2345678901234567e+19"
+   },
+   {
+    "dump": "123456789012345678901",
+    "repr": "123456789012345678901",
+    "sorted": "123456789012345678901",
+    "str": "123456789012345678901"
+   },
+   {
+    "dump": "2.2250738585072014e-308",
+    "repr": "2.2250738585072014e-308",
+    "sorted": "2.2250738585072014e-308",
+    "str": "2.2250738585072014e-308"
+   },
+   {
+    "dump": "0.30000000000000004",
+    "repr": "0.30000000000000004",
+    "sorted": "0.30000000000000004",
+    "str": "0.30000000000000004"
+   },
+   {
+    "dump": "1.7976931348623157e+308",
+    "repr": "1.7976931348623157e+308",
+    "sorted": "1.7976931348623157e+308",
+    "str": "1.7976931348623157e+308"
+   }
+  ]
+ },
+ "unknown --manage operation": [
+  {
+   "$type": "tuple",
+   "items": [
+    2,
+    {
+     "$type": "bytes_utf8",
+     "text": "error: argument --manage: invalid choice: 'nope' (choose from 'paths', 'status', 'policy-get', 'policy-set', 'approvals', 'approval-revoke', 'vendor', 'vendor-feed')"
+    }
+   ]
+  },
+  {
+   "$type": "tuple",
+   "items": [
+    2,
+    {
+     "$type": "bytes_utf8",
+     "text": "error: argument --manage: expected one argument"
+    }
+   ]
+  }
+ ]
+}

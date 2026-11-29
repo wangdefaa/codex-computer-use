@@ -1,0 +1,46 @@
+#!/bin/sh
+# Launcher for the skill folder: runs the `cua` binary in CUA Console.app
+# (or $CUA_BIN), keeping the skill folder text-only.
+
+if [ -n "${CUA_BIN-}" ]; then
+    # A name without a slash is a file here, not a command for exec to look up on PATH.
+    case $CUA_BIN in
+        */*) _cua_bin=$CUA_BIN ;;
+        *)   _cua_bin=./$CUA_BIN ;;
+    esac
+    if [ -f "$_cua_bin" ] && [ -x "$_cua_bin" ]; then
+        exec "$_cua_bin" "$@"
+    fi
+    printf '%s\n' "codex-computer-use: CUA_BIN is not an executable file: $CUA_BIN" >&2
+    exit 127
+fi
+
+case $0 in
+    */*) _cua_dir=${0%/*}; [ -n "$_cua_dir" ] || _cua_dir=/ ;;
+    *)   _cua_dir=. ;;
+esac
+_cua_dir=$(CDPATH= cd -P -- "$_cua_dir" 2>/dev/null && pwd -P)
+case $_cua_dir in
+    *.app/Contents/Resources/skill/codex-computer-use/bin)
+        _cua_bin="${_cua_dir%/Contents/Resources/skill/codex-computer-use/bin}/Contents/MacOS/cua"
+        if [ -f "$_cua_bin" ] && [ -x "$_cua_bin" ]; then
+            unset _cua_dir
+            exec "$_cua_bin" "$@"
+        fi
+        ;;
+esac
+unset _cua_dir
+
+if [ -n "${HOME-}" ]; then
+    _cua_bin="$HOME/Applications/CUA Console.app/Contents/MacOS/cua"
+    if [ -f "$_cua_bin" ] && [ -x "$_cua_bin" ]; then
+        exec "$_cua_bin" "$@"
+    fi
+fi
+if [ -f "/Applications/CUA Console.app/Contents/MacOS/cua" ] && [ -x "/Applications/CUA Console.app/Contents/MacOS/cua" ]; then
+    unset _cua_bin
+    exec "/Applications/CUA Console.app/Contents/MacOS/cua" "$@"
+fi
+
+printf '%s\n' "codex-computer-use: CUA Console.app is not installed (looked in ~/Applications and /Applications). Install it, or set CUA_BIN to a cua binary." >&2
+exit 127

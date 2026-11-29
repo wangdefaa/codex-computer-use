@@ -1,0 +1,8503 @@
+{
+ "browser tools: a browser that is not there, or fails": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      "no Chrome extension host is running. Start Chrome (or another supported Chromium browser) with the Codex/ChatGPT extension installed and open its side panel, then retry."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "node_repl is not running"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "backend": null,
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "hint": "no Chrome extension host is running. Start Chrome (or another supported Chromium browser) with the Codex/ChatGPT extension installed and open its side panel, then retry.",
+       "plugin": "{{WORK_REAL}}/homes/tools/.codex/plugins/cache/openai/chrome/26.1120",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "allowlist",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "node_repl eval error: boom"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "backend": {
+        "family": "chromium",
+        "name": "Chrome",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "{{WORK_REAL}}/homes/tools/.codex/plugins/cache/openai/chrome/26.1120",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "allowlist",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "the tab did not return readable text"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 0,
+       "tabs": [
+        {
+         "id": 1,
+         "lastOpened": "2026-11-27T10:00:00Z",
+         "tabGroup": {
+          "id": 4,
+          "title": "Work"
+         },
+         "title": "Repo",
+         "url": "https://github.com/a/b?token=secret"
+        }
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "turnEnded: lost"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "released": [
+        "x"
+       ]
+      }
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no Chrome extension host is running. Start Chrome (or another supported Chromium browser) with the Codex/ChatGPT extension installed and open its side panel, then retry.",
+     "tool": "browser_tabs"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "node_repl is not running",
+     "tool": "browser_tabs"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "node_repl eval error: boom",
+     "tool": "browser_status"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "the tab did not return readable text",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "turnEnded: lost",
+     "tool": "browser_release"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    }
+   ]
+  ]
+ },
+ "browser tools: a click, and what the page said of it": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "a.more",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "a.more",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "a.more",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "a.more",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": "Next"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "found": false,
+       "held": false,
+       "id": 7
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "error": "the page moved to another site before the click",
+       "found": false,
+       "held": false,
+       "id": 7
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "id": 7
+      }
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    }
+   ]
+  ]
+ },
+ "browser tools: a tab list that is not one": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "hidden": 0,
+       "tabs": []
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "no open browser tab has that id; call browser_tabs for current ids"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 0,
+       "tabs": []
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 0,
+       "tabs": []
+      }
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no open browser tab has that id; call browser_tabs for current ids",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    }
+   ]
+  ]
+ },
+ "browser tools: a tab that moved to another site before it was read": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "words",
+       "title": "Moved",
+       "truncated": false,
+       "url": "https://github.com/elsewhere"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "words",
+       "title": "Moved",
+       "truncated": false,
+       "url": "https://gist.github.com/"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "words",
+       "title": "Moved",
+       "truncated": false,
+       "url": "http://example.org/now"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: news.example.com is not on the browser read list.\n  Add 'news.example.com' to \"browser\" -> \"read\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": true,
+       "text": "words",
+       "title": "Moved",
+       "truncated": false,
+       "url": "https://github.com/a"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 7,
+       "hint": "7 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": [
+        {
+         "id": 1,
+         "lastOpened": "2026-11-27T10:00:00Z",
+         "tabGroup": {
+          "id": 4,
+          "title": "Work"
+         },
+         "title": "Repo",
+         "url": "https://github.com/a/b?token=secret"
+        },
+        {
+         "id": 2,
+         "title": "Gist",
+         "url": "https://Gist.GitHub.com/x"
+        },
+        {
+         "id": 7,
+         "title": "Example",
+         "url": "http://Example.org:8080/path?q=1"
+        },
+        {
+         "id": "nine",
+         "url": "https://github.com/nine"
+        }
+       ]
+      }
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: news.example.com is not on the browser read list.\n  Add 'news.example.com' to \"browser\" -> \"read\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    }
+   ]
+  ]
+ },
+ "browser tools: approvals that are remembered, to write and to read": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://Example.org:8080/path?q=1"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "#go",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      8,
+      "https://news.example.com/"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://news.example.com/"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Computer Use could not show an approval dialog here, so it may not click and navigate on news.example.com. Add it to the allow lists in {{WORK}}/policy.json instead."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Computer Use could not show an approval dialog here, so it may not read pages on github.com. Add it to the allow lists in {{WORK}}/policy.json instead."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 9,
+       "hint": "9 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": [
+        {
+         "id": 7,
+         "title": "Example",
+         "url": "http://Example.org:8080/path?q=1"
+        },
+        {
+         "id": 8,
+         "title": "News",
+         "url": "https://news.example.com/"
+        }
+       ]
+      }
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "news.example.com",
+     "tab": 8,
+     "tool": "browser_tab_context"
+    },
+    {
+     "answer": "unavailable",
+     "event": "approval",
+     "target": "browser:write:news.example.com"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Computer Use could not show an approval dialog here, so it may not click and navigate on news.example.com. Add it to the allow lists in {{WORK}}/policy.json instead.",
+     "tool": "browser_click"
+    },
+    {
+     "answer": "unavailable",
+     "event": "approval",
+     "target": "browser:read:github.com"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Computer Use could not show an approval dialog here, so it may not read pages on github.com. Add it to the allow lists in {{WORK}}/policy.json instead.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    }
+   ]
+  ]
+ },
+ "browser tools: ask mode with no dialog to show": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      2,
+      "https://Gist.GitHub.com/x"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://Example.org:8080/path?q=1"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      "nine",
+      "https://github.com/nine"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "#go",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      5,
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      false,
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://example.org/next"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "https://Sub.Example.org/x"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      4,
+      "http://example.org/from-blank"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7
+     ],
+     "op": "claim_tab"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://Example.org:8080/path?q=1"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "#go",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "(not installed)",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "ask",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 7,
+       "hint": "7 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": [
+        {
+         "id": 1,
+         "lastOpened": "2026-11-27T10:00:00Z",
+         "tabGroup": {
+          "id": 4,
+          "title": "Work"
+         },
+         "title": "Repo",
+         "url": "https://github.com/a/b?token=secret"
+        },
+        {
+         "id": 2,
+         "title": "Gist",
+         "url": "https://Gist.GitHub.com/x"
+        },
+        {
+         "id": 7,
+         "title": "Example",
+         "url": "http://Example.org:8080/path?q=1"
+        },
+        {
+         "id": "nine",
+         "url": "https://github.com/nine"
+        }
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://github.com/a/b?token=secret"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://Gist.GitHub.com/x"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "docs.internal is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Computer Use could not show an approval dialog here, so it may not read pages on news.example.com. Add it to the allow lists in {{WORK}}/policy.json instead."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://github.com/nine"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "no open browser tab has that id; call browser_tabs for current ids"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Computer Use could not show an approval dialog here, so it may not click and navigate on github.com. Add it to the allow lists in {{WORK}}/policy.json instead."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "selector is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "selector is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 7,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "http://example.org/next"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 7,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "https://Sub.Example.org/x"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Computer Use could not show an approval dialog here, so it may not click and navigate on github.com. Add it to the allow lists in {{WORK}}/policy.json instead."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Computer Use could not show an approval dialog here, so it may not click and navigate on github.com. Add it to the allow lists in {{WORK}}/policy.json instead."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 4,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "http://example.org/from-blank"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Computer Use could not show an approval dialog here, so it may not click and navigate on github.com. Add it to the allow lists in {{WORK}}/policy.json instead."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "no open browser tab has that id; call browser_tabs for current ids"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": true,
+       "heldTabs": [
+        7
+       ],
+       "id": 7,
+       "title": "Example",
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Computer Use could not show an approval dialog here, so it may not click and navigate on github.com. Add it to the allow lists in {{WORK}}/policy.json instead."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": true,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": true,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [
+        7
+       ],
+       "plugin": "(not installed)",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "ask",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "released": [
+        7
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "released": []
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "(not installed)",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "ask",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 7,
+       "hint": "7 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": [
+        {
+         "id": 1,
+         "lastOpened": "2026-11-27T10:00:00Z",
+         "tabGroup": {
+          "id": 4,
+          "title": "Work"
+         },
+         "title": "Repo",
+         "url": "https://github.com/a/b?token=secret"
+        },
+        {
+         "id": 2,
+         "title": "Gist",
+         "url": "https://Gist.GitHub.com/x"
+        },
+        {
+         "id": 7,
+         "title": "Example",
+         "url": "http://Example.org:8080/path?q=1"
+        },
+        {
+         "id": "nine",
+         "url": "https://github.com/nine"
+        }
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "arguments must be an object"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "gist.github.com",
+     "tab": 2,
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "docs.internal is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_tab_context"
+    },
+    {
+     "answer": "unavailable",
+     "event": "approval",
+     "target": "browser:read:news.example.com"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Computer Use could not show an approval dialog here, so it may not read pages on news.example.com. Add it to the allow lists in {{WORK}}/policy.json instead.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": "nine",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no open browser tab has that id; call browser_tabs for current ids",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "answer": "unavailable",
+     "event": "approval",
+     "target": "browser:write:github.com"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Computer Use could not show an approval dialog here, so it may not click and navigate on github.com. Add it to the allow lists in {{WORK}}/policy.json instead.",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "selector is required",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "selector is required",
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "sub.example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "answer": "unavailable",
+     "event": "approval",
+     "target": "browser:write:github.com"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Computer Use could not show an approval dialog here, so it may not click and navigate on github.com. Add it to the allow lists in {{WORK}}/policy.json instead.",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "answer": "unavailable",
+     "event": "approval",
+     "target": "browser:write:github.com"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Computer Use could not show an approval dialog here, so it may not click and navigate on github.com. Add it to the allow lists in {{WORK}}/policy.json instead.",
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 4,
+     "tool": "browser_navigate"
+    },
+    {
+     "answer": "unavailable",
+     "event": "approval",
+     "target": "browser:write:github.com"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Computer Use could not show an approval dialog here, so it may not click and navigate on github.com. Add it to the allow lists in {{WORK}}/policy.json instead.",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no open browser tab has that id; call browser_tabs for current ids",
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_claim_tab"
+    },
+    {
+     "answer": "unavailable",
+     "event": "approval",
+     "target": "browser:write:github.com"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Computer Use could not show an approval dialog here, so it may not click and navigate on github.com. Add it to the allow lists in {{WORK}}/policy.json instead.",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    }
+   ]
+  ]
+ },
+ "browser tools: deny bank.example stops trailing-dot and uppercase-port navigation": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    }
+   ]
+  ]
+ },
+ "browser tools: every site denied": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "(not installed)",
+       "policy": {
+        "deny": [
+         "*"
+        ],
+        "enabled": true,
+        "mode": "open",
+        "read": [],
+        "write": []
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 11,
+       "hint": "11 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": []
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "github.com is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "gist.github.com is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      " is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      " is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "docs.internal is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "example.org is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "news.example.com is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "github.com is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "no open browser tab has that id; call browser_tabs for current ids"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      " is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "example.org is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "github.com is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      " is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "selector is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "selector is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "example.org is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "example.org is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "example.org is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "example.org is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "example.org is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "example.org is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "github.com is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "example.org is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "github.com is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "no open browser tab has that id; call browser_tabs for current ids"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "example.org is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "github.com is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "example.org is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "example.org is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "(not installed)",
+       "policy": {
+        "deny": [
+         "*"
+        ],
+        "enabled": true,
+        "mode": "open",
+        "read": [],
+        "write": []
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "released": []
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "released": []
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "(not installed)",
+       "policy": {
+        "deny": [
+         "*"
+        ],
+        "enabled": true,
+        "mode": "open",
+        "read": [],
+        "write": []
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 11,
+       "hint": "11 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": []
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "arguments must be an object"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "github.com is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "gist.github.com is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": " is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": " is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "docs.internal is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "example.org is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "news.example.com is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "github.com is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no open browser tab has that id; call browser_tabs for current ids",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": " is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "example.org is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "github.com is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": " is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "selector is required",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "selector is required",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "example.org is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "example.org is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "example.org is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "example.org is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "example.org is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "example.org is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "github.com is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "example.org is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "github.com is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no open browser tab has that id; call browser_tabs for current ids",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "example.org is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "github.com is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "example.org is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "example.org is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    }
+   ]
+  ]
+ },
+ "browser tools: navigation that lands on a site that may not be read": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://example.org/next"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://example.org/next"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://example.org/next"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://example.org/next"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://example.org/next"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://example.org/next"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://example.org/next"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 7,
+       "readyState": "complete",
+       "title": "Arrived",
+       "url": "http://example.org/next"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 7,
+       "readyState": "complete",
+       "title": "Arrived",
+       "url": "https://github.com/login"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "hint": "It landed on a page the browser policy does not let you read, so only its site is shown; the user can allow that site under \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "host": "elsewhere.example",
+       "id": 7,
+       "readyState": "complete"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "hint": "It landed on a page the browser policy does not let you read, so only its site is shown; the user can allow that site under \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "host": "bank.example",
+       "id": 7,
+       "readyState": "complete"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "hint": "It landed on a page the browser policy does not let you read, so only its site is shown; the user can allow that site under \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "host": "",
+       "id": 7,
+       "readyState": "complete"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "hint": "It landed on a page the browser policy does not let you read, so only its site is shown; the user can allow that site under \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "host": "",
+       "id": 7,
+       "readyState": "complete"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hint": "It landed on a page the browser policy does not let you read, so only its site is shown; the user can allow that site under \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "host": "",
+       "id": 7
+      }
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    }
+   ]
+  ]
+ },
+ "browser tools: open mode: everything but what is denied": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      2,
+      "https://Gist.GitHub.com/x"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      4,
+      "about:blank"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      5,
+      "chrome://settings/"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://Example.org:8080/path?q=1"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      8,
+      "https://news.example.com/"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      "nine",
+      "https://github.com/nine"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "#go",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "#go",
+      "github.com"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      4,
+      "#go",
+      ""
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      5,
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      false,
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://example.org/next"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "https://Sub.Example.org/x"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "https://github.com/"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "http://example.org/"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      4,
+      "http://example.org/from-blank"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      5,
+      "https://github.com/from-settings"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7
+     ],
+     "op": "claim_tab"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1
+     ],
+     "op": "claim_tab"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://Example.org:8080/path?q=1"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "#go",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "{{WORK_REAL}}/homes/tools/.codex/plugins/cache/openai/chrome/26.1120",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "open",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 2,
+       "hint": "2 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": [
+        {
+         "id": 1,
+         "lastOpened": "2026-11-27T10:00:00Z",
+         "tabGroup": {
+          "id": 4,
+          "title": "Work"
+         },
+         "title": "Repo",
+         "url": "https://github.com/a/b?token=secret"
+        },
+        {
+         "id": 2,
+         "title": "Gist",
+         "url": "https://Gist.GitHub.com/x"
+        },
+        {
+         "id": 4,
+         "title": "",
+         "url": "about:blank"
+        },
+        {
+         "id": 5,
+         "title": "Settings",
+         "url": "chrome://settings/"
+        },
+        {
+         "id": 7,
+         "title": "Example",
+         "url": "http://Example.org:8080/path?q=1"
+        },
+        {
+         "id": 8,
+         "title": "News",
+         "url": "https://news.example.com/"
+        },
+        {
+         "id": "nine",
+         "url": "https://github.com/nine"
+        },
+        {
+         "title": "no id or url"
+        }
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://github.com/a/b?token=secret"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://Gist.GitHub.com/x"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "about:blank"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "chrome://settings/"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "docs.internal is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://news.example.com/"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://github.com/nine"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "no open browser tab has that id; call browser_tabs for current ids"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Computer Use failed: 'id'"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 1,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 4,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "selector is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "selector is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 7,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "http://example.org/next"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 7,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "https://Sub.Example.org/x"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 7,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "https://github.com/"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 1,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "http://example.org/"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 4,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "http://example.org/from-blank"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 5,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "https://github.com/from-settings"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "no open browser tab has that id; call browser_tabs for current ids"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": true,
+       "heldTabs": [
+        7
+       ],
+       "id": 7,
+       "title": "Example",
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": true,
+       "heldTabs": [
+        1,
+        7
+       ],
+       "id": 1,
+       "title": "Repo",
+       "url": "https://github.com/a/b?token=secret"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": true,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": true,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [
+        1,
+        7
+       ],
+       "plugin": "{{WORK_REAL}}/homes/tools/.codex/plugins/cache/openai/chrome/26.1120",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "open",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "released": [
+        1,
+        7
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "released": []
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "{{WORK_REAL}}/homes/tools/.codex/plugins/cache/openai/chrome/26.1120",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "open",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 2,
+       "hint": "2 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": [
+        {
+         "id": 1,
+         "lastOpened": "2026-11-27T10:00:00Z",
+         "tabGroup": {
+          "id": 4,
+          "title": "Work"
+         },
+         "title": "Repo",
+         "url": "https://github.com/a/b?token=secret"
+        },
+        {
+         "id": 2,
+         "title": "Gist",
+         "url": "https://Gist.GitHub.com/x"
+        },
+        {
+         "id": 4,
+         "title": "",
+         "url": "about:blank"
+        },
+        {
+         "id": 5,
+         "title": "Settings",
+         "url": "chrome://settings/"
+        },
+        {
+         "id": 7,
+         "title": "Example",
+         "url": "http://Example.org:8080/path?q=1"
+        },
+        {
+         "id": 8,
+         "title": "News",
+         "url": "https://news.example.com/"
+        },
+        {
+         "id": "nine",
+         "url": "https://github.com/nine"
+        },
+        {
+         "title": "no id or url"
+        }
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "arguments must be an object"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "gist.github.com",
+     "tab": 2,
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "",
+     "tab": 4,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "",
+     "tab": 5,
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "docs.internal is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "news.example.com",
+     "tab": 8,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": "nine",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no open browser tab has that id; call browser_tabs for current ids",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "KeyError('id')",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "",
+     "tab": 4,
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "selector is required",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "selector is required",
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "sub.example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 1,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 4,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 5,
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no open browser tab has that id; call browser_tabs for current ids",
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_claim_tab"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    }
+   ]
+  ]
+ },
+ "browser tools: sites to read, to write and denied": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      2,
+      "https://Gist.GitHub.com/x"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://Example.org:8080/path?q=1"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      "nine",
+      "https://github.com/nine"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "#go",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      5,
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      false,
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://example.org/next"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "https://Sub.Example.org/x"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      4,
+      "http://example.org/from-blank"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7
+     ],
+     "op": "claim_tab"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://Example.org:8080/path?q=1"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "#go",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "{{WORK_REAL}}/homes/tools/.codex/plugins/cache/openai/chrome/26.1120",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "allowlist",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 7,
+       "hint": "7 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": [
+        {
+         "id": 1,
+         "lastOpened": "2026-11-27T10:00:00Z",
+         "tabGroup": {
+          "id": 4,
+          "title": "Work"
+         },
+         "title": "Repo",
+         "url": "https://github.com/a/b?token=secret"
+        },
+        {
+         "id": 2,
+         "title": "Gist",
+         "url": "https://Gist.GitHub.com/x"
+        },
+        {
+         "id": 7,
+         "title": "Example",
+         "url": "http://Example.org:8080/path?q=1"
+        },
+        {
+         "id": "nine",
+         "url": "https://github.com/nine"
+        }
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://github.com/a/b?token=secret"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://Gist.GitHub.com/x"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "docs.internal is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: news.example.com is not on the browser read list.\n  Add 'news.example.com' to \"browser\" -> \"read\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://github.com/nine"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "no open browser tab has that id; call browser_tabs for current ids"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "selector is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "selector is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 7,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "http://example.org/next"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 7,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "https://Sub.Example.org/x"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 4,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "http://example.org/from-blank"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "no open browser tab has that id; call browser_tabs for current ids"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": true,
+       "heldTabs": [
+        7
+       ],
+       "id": 7,
+       "title": "Example",
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": true,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": true,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [
+        7
+       ],
+       "plugin": "{{WORK_REAL}}/homes/tools/.codex/plugins/cache/openai/chrome/26.1120",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "allowlist",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "released": [
+        7
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "released": []
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "{{WORK_REAL}}/homes/tools/.codex/plugins/cache/openai/chrome/26.1120",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "allowlist",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 7,
+       "hint": "7 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": [
+        {
+         "id": 1,
+         "lastOpened": "2026-11-27T10:00:00Z",
+         "tabGroup": {
+          "id": 4,
+          "title": "Work"
+         },
+         "title": "Repo",
+         "url": "https://github.com/a/b?token=secret"
+        },
+        {
+         "id": 2,
+         "title": "Gist",
+         "url": "https://Gist.GitHub.com/x"
+        },
+        {
+         "id": 7,
+         "title": "Example",
+         "url": "http://Example.org:8080/path?q=1"
+        },
+        {
+         "id": "nine",
+         "url": "https://github.com/nine"
+        }
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "arguments must be an object"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "gist.github.com",
+     "tab": 2,
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "docs.internal is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: news.example.com is not on the browser read list.\n  Add 'news.example.com' to \"browser\" -> \"read\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": "nine",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no open browser tab has that id; call browser_tabs for current ids",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time.",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "selector is required",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "selector is required",
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "sub.example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time.",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time.",
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 4,
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time.",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no open browser tab has that id; call browser_tabs for current ids",
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time.",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    }
+   ]
+  ]
+ },
+ "browser tools: tabs held, and let go of when the server stops": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7
+     ],
+     "op": "claim_tab"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1
+     ],
+     "op": "claim_tab"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [
+      1,
+      7
+     ],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "held": true,
+       "heldTabs": [
+        7
+       ],
+       "id": 7,
+       "title": "Example",
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": true,
+       "heldTabs": [
+        1,
+        7
+       ],
+       "id": 1,
+       "title": "Repo",
+       "url": "https://github.com/a/b?token=secret"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [
+        1,
+        7
+       ],
+       "plugin": "(not installed)",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "open",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": true,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://github.com/a/b?token=secret"
+      }
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_claim_tab"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_tab_context"
+    }
+   ]
+  ]
+ },
+ "browser tools: the browser switched off by the deny list": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "plugin": "{{WORK_REAL}}/homes/tools/.codex/plugins/cache/openai/chrome/26.1120",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": false,
+        "mode": "open",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "selector is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "selector is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "plugin": "{{WORK_REAL}}/homes/tools/.codex/plugins/cache/openai/chrome/26.1120",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": false,
+        "mode": "open",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "released": []
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "released": []
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "plugin": "{{WORK_REAL}}/homes/tools/.codex/plugins/cache/openai/chrome/26.1120",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": false,
+        "mode": "open",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "The browser is on the local deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "arguments must be an object"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tabs"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "selector is required",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "selector is required",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "The browser is on the local deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tabs"
+    }
+   ]
+  ]
+ },
+ "browser tools: the same from the command line, where no tab can be held": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      2,
+      "https://Gist.GitHub.com/x"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://Example.org:8080/path?q=1"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      "nine",
+      "https://github.com/nine"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "#go",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      5,
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      false,
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://example.org/next"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "https://Sub.Example.org/x"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      4,
+      "http://example.org/from-blank"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://Example.org:8080/path?q=1"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "#go",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "{{WORK_REAL}}/homes/tools/.codex/plugins/cache/openai/chrome/26.1120",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "allowlist",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 7,
+       "hint": "7 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": [
+        {
+         "id": 1,
+         "lastOpened": "2026-11-27T10:00:00Z",
+         "tabGroup": {
+          "id": 4,
+          "title": "Work"
+         },
+         "title": "Repo",
+         "url": "https://github.com/a/b?token=secret"
+        },
+        {
+         "id": 2,
+         "title": "Gist",
+         "url": "https://Gist.GitHub.com/x"
+        },
+        {
+         "id": 7,
+         "title": "Example",
+         "url": "http://Example.org:8080/path?q=1"
+        },
+        {
+         "id": "nine",
+         "url": "https://github.com/nine"
+        }
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://github.com/a/b?token=secret"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://Gist.GitHub.com/x"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "docs.internal is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: news.example.com is not on the browser read list.\n  Add 'news.example.com' to \"browser\" -> \"read\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://github.com/nine"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "no open browser tab has that id; call browser_tabs for current ids"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "selector is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "selector is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 7,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "http://example.org/next"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 7,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "https://Sub.Example.org/x"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 4,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "http://example.org/from-blank"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "no open browser tab has that id; call browser_tabs for current ids"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "browser_claim_tab needs a long-running MCP server: a CLI call exits right away and has to release the tab again. Use browser_navigate / browser_click, which claim and release within one call."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "browser_claim_tab needs a long-running MCP server: a CLI call exits right away and has to release the tab again. Use browser_navigate / browser_click, which claim and release within one call."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "browser_claim_tab needs a long-running MCP server: a CLI call exits right away and has to release the tab again. Use browser_navigate / browser_click, which claim and release within one call."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "{{WORK_REAL}}/homes/tools/.codex/plugins/cache/openai/chrome/26.1120",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "allowlist",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "released": []
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "released": []
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "{{WORK_REAL}}/homes/tools/.codex/plugins/cache/openai/chrome/26.1120",
+       "policy": {
+        "deny": [
+         "bank.example",
+         "*.internal"
+        ],
+        "enabled": true,
+        "mode": "allowlist",
+        "read": [
+         "github.com"
+        ],
+        "write": [
+         "example.org"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 7,
+       "hint": "7 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": [
+        {
+         "id": 1,
+         "lastOpened": "2026-11-27T10:00:00Z",
+         "tabGroup": {
+          "id": 4,
+          "title": "Work"
+         },
+         "title": "Repo",
+         "url": "https://github.com/a/b?token=secret"
+        },
+        {
+         "id": 2,
+         "title": "Gist",
+         "url": "https://Gist.GitHub.com/x"
+        },
+        {
+         "id": 7,
+         "title": "Example",
+         "url": "http://Example.org:8080/path?q=1"
+        },
+        {
+         "id": "nine",
+         "url": "https://github.com/nine"
+        }
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "arguments must be an object"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "gist.github.com",
+     "tab": 2,
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "docs.internal is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: news.example.com is not on the browser read list.\n  Add 'news.example.com' to \"browser\" -> \"read\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": "nine",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no open browser tab has that id; call browser_tabs for current ids",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time.",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "selector is required",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "selector is required",
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "sub.example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time.",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time.",
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 4,
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: github.com is not on the browser write list.\n  Add 'github.com' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time.",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no open browser tab has that id; call browser_tabs for current ids",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "browser_claim_tab needs a long-running MCP server: a CLI call exits right away and has to release the tab again. Use browser_navigate / browser_click, which claim and release within one call.",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "browser_claim_tab needs a long-running MCP server: a CLI call exits right away and has to release the tab again. Use browser_navigate / browser_click, which claim and release within one call.",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "browser_claim_tab needs a long-running MCP server: a CLI call exits right away and has to release the tab again. Use browser_navigate / browser_click, which claim and release within one call.",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    }
+   ]
+  ]
+ },
+ "browser tools: the same in open mode and in ask mode": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "words",
+       "title": "Moved",
+       "truncated": false,
+       "url": "https://news.example.com/now"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "words",
+       "title": "Moved",
+       "truncated": false,
+       "url": "about:blank"
+      }
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_tab_context"
+    }
+   ]
+  ]
+ },
+ "browser tools: url differentials do not open browser_navigate": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      "Browser access is not allowed: bank.example is not on the browser write list.\n  Add 'bank.example' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: bank.example is not on the browser write list.\n  Add 'bank.example' to \"browser\" -> \"write\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time.",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    }
+   ]
+  ]
+ },
+ "browser tools: wildcard hosts are refused for every browser tool and hidden from tabs": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "hidden": 2,
+       "hint": "2 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": [
+        {
+         "id": 3,
+         "title": "Blank",
+         "url": "about:blank"
+        },
+        {
+         "id": 4,
+         "title": "Ok",
+         "url": "https://ok.example/"
+        }
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "no open browser tab has that id; call browser_tabs for current ids"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven.",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven.",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven.",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven.",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven.",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven.",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven.",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no open browser tab has that id; call browser_tabs for current ids",
+     "tool": "browser_tab_context"
+    }
+   ]
+  ]
+ },
+ "browser tools: wildcards and subdomains": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "https://github.com/a/b?token=secret"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      6,
+      "https://docs.internal/page"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://Example.org:8080/path?q=1"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      8,
+      "https://news.example.com/"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      "nine",
+      "https://github.com/nine"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "#go",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "#go",
+      "github.com"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      5,
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      false,
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://example.org/next"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "https://Sub.Example.org/x"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "https://github.com/"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1,
+      "http://example.org/"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      4,
+      "http://example.org/from-blank"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      5,
+      "https://github.com/from-settings"
+     ],
+     "op": "navigate"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7
+     ],
+     "op": "claim_tab"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      1
+     ],
+     "op": "claim_tab"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "http://Example.org:8080/path?q=1"
+     ],
+     "op": "tab_context"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [
+      7,
+      "#go",
+      "example.org"
+     ],
+     "op": "click"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "release"
+    },
+    {
+     "args": [],
+     "op": "info"
+    },
+    {
+     "args": [],
+     "op": "tabs"
+    },
+    {
+     "args": [],
+     "op": "close"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "(not installed)",
+       "policy": {
+        "deny": [
+         "*.bank.example",
+         "gist.github.com"
+        ],
+        "enabled": true,
+        "mode": "allowlist",
+        "read": [
+         "*.github.com",
+         "example.com"
+        ],
+        "write": [
+         "*"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 6,
+       "hint": "6 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": [
+        {
+         "id": 1,
+         "lastOpened": "2026-11-27T10:00:00Z",
+         "tabGroup": {
+          "id": 4,
+          "title": "Work"
+         },
+         "title": "Repo",
+         "url": "https://github.com/a/b?token=secret"
+        },
+        {
+         "id": 6,
+         "title": "Wiki",
+         "url": "https://docs.internal/page"
+        },
+        {
+         "id": 7,
+         "title": "Example",
+         "url": "http://Example.org:8080/path?q=1"
+        },
+        {
+         "id": 8,
+         "title": "News",
+         "url": "https://news.example.com/"
+        },
+        {
+         "id": "nine",
+         "url": "https://github.com/nine"
+        }
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://github.com/a/b?token=secret"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "gist.github.com is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://docs.internal/page"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://news.example.com/"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "https://github.com/nine"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "no open browser tab has that id; call browser_tabs for current ids"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 1,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "selector is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "selector is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": false,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 7,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "http://example.org/next"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 7,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "https://Sub.Example.org/x"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 7,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "https://github.com/"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "bank.example is on the browser deny list ({{WORK}}/policy.json)."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 1,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "http://example.org/"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 4,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "http://example.org/from-blank"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": false,
+       "id": 5,
+       "readyState": "complete",
+       "title": "Landed",
+       "url": "https://github.com/from-settings"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url must be an absolute http(s) URL"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "url is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "no open browser tab has that id; call browser_tabs for current ids"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": true,
+       "heldTabs": [
+        7
+       ],
+       "id": 7,
+       "title": "Example",
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "held": true,
+       "heldTabs": [
+        1,
+        7
+       ],
+       "id": 1,
+       "title": "Repo",
+       "url": "https://github.com/a/b?token=secret"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "tab_id is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "held": true,
+       "text": "Text",
+       "title": "Title",
+       "truncated": false,
+       "url": "http://Example.org:8080/path?q=1"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "found": true,
+       "held": true,
+       "id": 7,
+       "tag": "A",
+       "text": ""
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [
+        1,
+        7
+       ],
+       "plugin": "(not installed)",
+       "policy": {
+        "deny": [
+         "*.bank.example",
+         "gist.github.com"
+        ],
+        "enabled": true,
+        "mode": "allowlist",
+        "read": [
+         "*.github.com",
+         "example.com"
+        ],
+        "write": [
+         "*"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "released": [
+        1,
+        7
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "released": []
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "backend": {
+        "name": "Listed",
+        "type": "extension"
+       },
+       "extensionHosts": [
+        "second.sock"
+       ],
+       "heldTabs": [],
+       "plugin": "(not installed)",
+       "policy": {
+        "deny": [
+         "*.bank.example",
+         "gist.github.com"
+        ],
+        "enabled": true,
+        "mode": "allowlist",
+        "read": [
+         "*.github.com",
+         "example.com"
+        ],
+        "write": [
+         "*"
+        ]
+       }
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "hidden": 6,
+       "hint": "6 tab(s) are on sites the browser policy does not let you read; the user can add those sites to \"browser\" -> \"read\" in {{WORK}}/policy.json.",
+       "tabs": [
+        {
+         "id": 1,
+         "lastOpened": "2026-11-27T10:00:00Z",
+         "tabGroup": {
+          "id": 4,
+          "title": "Work"
+         },
+         "title": "Repo",
+         "url": "https://github.com/a/b?token=secret"
+        },
+        {
+         "id": 6,
+         "title": "Wiki",
+         "url": "https://docs.internal/page"
+        },
+        {
+         "id": 7,
+         "title": "Example",
+         "url": "http://Example.org:8080/path?q=1"
+        },
+        {
+         "id": 8,
+         "title": "News",
+         "url": "https://news.example.com/"
+        },
+        {
+         "id": "nine",
+         "url": "https://github.com/nine"
+        }
+       ]
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "arguments must be an object"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "gist.github.com is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "docs.internal",
+     "tab": 6,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "news.example.com",
+     "tab": 8,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": "nine",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no open browser tab has that id; call browser_tabs for current ids",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_tab_context"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "Browser access to this tab is not allowed: it is not an http(s) page, so only \"mode\": \"open\" in {{WORK}}/policy.json permits it.",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "selector is required",
+     "tool": "browser_click"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "selector is required",
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "sub.example.org",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 7,
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "bank.example is on the browser deny list ({{WORK}}/policy.json).",
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 1,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 4,
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 5,
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url must be an absolute http(s) URL",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "url is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_navigate"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "no open browser tab has that id; call browser_tabs for current ids",
+     "tool": "browser_navigate"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_claim_tab"
+    },
+    {
+     "event": "browser_action",
+     "host": "github.com",
+     "tab": 1,
+     "tool": "browser_claim_tab"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "tab_id is required",
+     "tool": "browser_claim_tab"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_tab_context"
+    },
+    {
+     "event": "browser_action",
+     "host": "example.org",
+     "tab": 7,
+     "tool": "browser_click"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_release"
+    },
+    {
+     "event": "browser_action",
+     "host": null,
+     "tab": null,
+     "tool": "browser_tabs"
+    }
+   ]
+  ]
+ }
+}

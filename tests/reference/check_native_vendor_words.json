@@ -1,0 +1,475 @@
+{
+ "archiveDir with CUA_FETCH_ARCHIVE_DIR": "{{WORK}}/kept archives",
+ "constants": {
+  "appName": "ChatGPT.app",
+  "arch": {
+   "$placeholder": "HOST_ARCH"
+  },
+  "archiveDir": "{{TMPDIR}}/codex-computer-use-archives",
+  "bundleID": "com.openai.codex",
+  "chunk": 1048576,
+  "codesign": "/usr/bin/codesign",
+  "cuaRel": "Contents/Resources/cua_node",
+  "ditto": "/usr/bin/ditto",
+  "entry": "<entry>",
+  "feed": "https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+  "hint": "No runtime is installed.\n  Download one from OpenAI's distribution feed:\n    <entry> --fetch-vendor\n  or copy it from an installed Codex app:\n    <entry> --install-vendor",
+  "home": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos",
+  "machine": {
+   "$placeholder": "HOST_MACHINE"
+  },
+  "missing": "codex-computer-use: the runtime (the signed `node_repl`) is not installed.\n  Download it:               <entry> --fetch-vendor\n  or copy it from Codex.app: <entry> --install-vendor",
+  "namespace": "http://www.andymatuschak.org/xml-namespaces/sparkle",
+  "previousSuffix": ".previous",
+  "pubkey": "mNfr1v9t63BfgDtlw4C8lRvSY6uMggIXABDOCi3tS6k=",
+  "serviceIdentifier": "com.openai.sky.CUAService",
+  "serviceName": "Codex Computer Use.app",
+  "serviceRel": "Contents/Resources/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
+  "stagingSuffix": ".staging",
+  "startHint": "No runtime is installed.\n  Download one from OpenAI's distribution feed:\n    <entry> --fetch-vendor\n  or copy it from an installed Codex app:\n    <entry> --install-vendor",
+  "team": "2DC432GLL2",
+  "tempDir": "{{TMPDIR}}",
+  "unzip": "/usr/bin/unzip",
+  "userAgent": "codex-computer-use/1.0.0 (vendor fetcher)",
+  "verified": [
+   {
+    "build": "30866",
+    "note": "macOS 27.2, arm64; service 26.1119.1002056",
+    "version": "26.1120.50957"
+   },
+   {
+    "build": "11645",
+    "note": "earlier baseline (macOS 27.0, arm64); no longer on the feed",
+    "version": "26.924.22138"
+   }
+  ],
+  "verifiedNewestFirst": [
+   "26.1120.50957",
+   "26.924.22138"
+  ]
+ },
+ "vendor-base64": [
+  "414243",
+  "4142",
+  "41",
+  "414243",
+  null,
+  null,
+  null,
+  "41",
+  null,
+  "414243",
+  "414243",
+  "",
+  "",
+  null,
+  null,
+  "41424344",
+  null,
+  null,
+  "98d7ebd6ff6deb705f803b65c380bc951bd263ab8c8202170010ce0a2ded4ba9",
+  "41"
+ ],
+ "vendor-dates": [
+  1795198931,
+  1795198931,
+  1795198931,
+  1795193520,
+  1795198931,
+  1795216931,
+  1795198931,
+  1795198931,
+  1795198920,
+  1795198931,
+  1795198931,
+  1795170131,
+  1784260800,
+  1784260800,
+  null,
+  1795285271,
+  null,
+  1709251199,
+  null,
+  0,
+  -1,
+  -31536000,
+  3092601600,
+  978307200,
+  253402300799,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  1795198931,
+  null,
+  1795224131
+ ],
+ "vendor-paths": [
+  {
+   "abspath": "{{CWD}}",
+   "basename": "",
+   "dirname": "",
+   "int": null,
+   "normpath": ".",
+   "previous": "{{CWD}}.previous",
+   "realpath": "{{CWD_REAL}}",
+   "repr": "''"
+  },
+  {
+   "abspath": "{{CWD}}",
+   "basename": ".",
+   "dirname": "",
+   "int": null,
+   "normpath": ".",
+   "previous": "{{CWD}}.previous",
+   "realpath": "{{CWD_REAL}}",
+   "repr": "'.'"
+  },
+  {
+   "abspath": "{{CWD_PARENT}}",
+   "basename": "..",
+   "dirname": "",
+   "int": null,
+   "normpath": "..",
+   "previous": "{{CWD_PARENT}}.previous",
+   "realpath": "{{CWD_PARENT_REAL}}",
+   "repr": "'..'"
+  },
+  {
+   "abspath": "/",
+   "basename": "",
+   "dirname": "/",
+   "int": null,
+   "normpath": "/",
+   "previous": ".previous",
+   "realpath": "/",
+   "repr": "'/'"
+  },
+  {
+   "abspath": "//",
+   "basename": "",
+   "dirname": "//",
+   "int": null,
+   "normpath": "//",
+   "previous": ".previous",
+   "realpath": "/",
+   "repr": "'//'"
+  },
+  {
+   "abspath": "/",
+   "basename": "",
+   "dirname": "///",
+   "int": null,
+   "normpath": "/",
+   "previous": ".previous",
+   "realpath": "/",
+   "repr": "'///'"
+  },
+  {
+   "abspath": "//a/b",
+   "basename": "",
+   "dirname": "//a//b",
+   "int": null,
+   "normpath": "//a/b",
+   "previous": "//a/b.previous",
+   "realpath": "/a/b",
+   "repr": "'//a//b/'"
+  },
+  {
+   "abspath": "/a/c",
+   "basename": "c",
+   "dirname": "/a/./b/..",
+   "int": null,
+   "normpath": "/a/c",
+   "previous": "/a/c.previous",
+   "realpath": "/a/c",
+   "repr": "'/a/./b/../c'"
+  },
+  {
+   "abspath": "{{CWD_PARENT}}",
+   "basename": "..",
+   "dirname": "a/b/../..",
+   "int": null,
+   "normpath": "..",
+   "previous": "{{CWD_PARENT}}.previous",
+   "realpath": "{{CWD_PARENT_REAL}}",
+   "repr": "'a/b/../../..'"
+  },
+  {
+   "abspath": "{{CWD_PARENT}}/x",
+   "basename": "x",
+   "dirname": "..",
+   "int": null,
+   "normpath": "../x",
+   "previous": "{{CWD_PARENT}}/x.previous",
+   "realpath": "{{CWD_PARENT_REAL}}/x",
+   "repr": "'../x'"
+  },
+  {
+   "abspath": "/",
+   "basename": "..",
+   "dirname": "/",
+   "int": null,
+   "normpath": "/",
+   "previous": ".previous",
+   "realpath": "/",
+   "repr": "'/..'"
+  },
+  {
+   "abspath": "/a/b",
+   "basename": "",
+   "dirname": "/a/b",
+   "int": null,
+   "normpath": "/a/b",
+   "previous": "/a/b.previous",
+   "realpath": "/a/b",
+   "repr": "'/a/b/'"
+  },
+  {
+   "abspath": "{{CWD}}/~",
+   "basename": "~",
+   "dirname": "",
+   "int": null,
+   "normpath": "~",
+   "previous": "{{WORK}}/vendor-home.previous",
+   "realpath": "{{CWD_REAL}}/~",
+   "repr": "'~'"
+  },
+  {
+   "abspath": "{{CWD}}/~/y",
+   "basename": "y",
+   "dirname": "~/x/..",
+   "int": null,
+   "normpath": "~/y",
+   "previous": "{{WORK}}/vendor-home/y.previous",
+   "realpath": "{{CWD_REAL}}/~/y",
+   "repr": "'~/x/../y'"
+  },
+  {
+   "abspath": "/tmp/x y/é",
+   "basename": "é",
+   "dirname": "/tmp/x y",
+   "int": null,
+   "normpath": "/tmp/x y/é",
+   "previous": "/tmp/x y/é.previous",
+   "realpath": "/private/tmp/x y/é",
+   "repr": "'/tmp/x y/é'"
+  },
+  {
+   "abspath": "{{CWD}}/a'b",
+   "basename": "a'b",
+   "dirname": "",
+   "int": null,
+   "normpath": "a'b",
+   "previous": "{{CWD}}/a'b.previous",
+   "realpath": "{{CWD_REAL}}/a'b",
+   "repr": "\"a'b\""
+  },
+  {
+   "abspath": "{{CWD}}/a\"b",
+   "basename": "a\"b",
+   "dirname": "",
+   "int": null,
+   "normpath": "a\"b",
+   "previous": "{{CWD}}/a\"b.previous",
+   "realpath": "{{CWD_REAL}}/a\"b",
+   "repr": "'a\"b'"
+  },
+  {
+   "abspath": "{{CWD}}/a'\"b",
+   "basename": "a'\"b",
+   "dirname": "",
+   "int": null,
+   "normpath": "a'\"b",
+   "previous": "{{CWD}}/a'\"b.previous",
+   "realpath": "{{CWD_REAL}}/a'\"b",
+   "repr": "'a\\'\"b'"
+  },
+  {
+   "abspath": "{{CWD}}/tab\there",
+   "basename": "tab\there",
+   "dirname": "",
+   "int": null,
+   "normpath": "tab\there",
+   "previous": "{{CWD}}/tab\there.previous",
+   "realpath": "{{CWD_REAL}}/tab\there",
+   "repr": "'tab\\there'"
+  },
+  {
+   "abspath": "{{CWD}}/line\nbreak",
+   "basename": "line\nbreak",
+   "dirname": "",
+   "int": null,
+   "normpath": "line\nbreak",
+   "previous": "{{CWD}}/line\nbreak.previous",
+   "realpath": "{{CWD_REAL}}/line\nbreak",
+   "repr": "'line\\nbreak'"
+  },
+  {
+   "abspath": "{{CWD}}/back\\slash",
+   "basename": "back\\slash",
+   "dirname": "",
+   "int": null,
+   "normpath": "back\\slash",
+   "previous": "{{CWD}}/back\\slash.previous",
+   "realpath": "{{CWD_REAL}}/back\\slash",
+   "repr": "'back\\\\slash'"
+  },
+  {
+   "abspath": "{{CWD}}/ 42 ",
+   "basename": " 42 ",
+   "dirname": "",
+   "int": 42,
+   "normpath": " 42 ",
+   "previous": "{{CWD}}/ 42 .previous",
+   "realpath": "{{CWD_REAL}}/ 42 ",
+   "repr": "' 42 '"
+  },
+  {
+   "abspath": "{{CWD}}/+7",
+   "basename": "+7",
+   "dirname": "",
+   "int": 7,
+   "normpath": "+7",
+   "previous": "{{CWD}}/+7.previous",
+   "realpath": "{{CWD_REAL}}/+7",
+   "repr": "'+7'"
+  },
+  {
+   "abspath": "{{CWD}}/-1_000",
+   "basename": "-1_000",
+   "dirname": "",
+   "int": -1000,
+   "normpath": "-1_000",
+   "previous": "{{CWD}}/-1_000.previous",
+   "realpath": "{{CWD_REAL}}/-1_000",
+   "repr": "'-1_000'"
+  },
+  {
+   "abspath": "{{CWD}}/1__0",
+   "basename": "1__0",
+   "dirname": "",
+   "int": null,
+   "normpath": "1__0",
+   "previous": "{{CWD}}/1__0.previous",
+   "realpath": "{{CWD_REAL}}/1__0",
+   "repr": "'1__0'"
+  },
+  {
+   "abspath": "{{CWD}}/_1",
+   "basename": "_1",
+   "dirname": "",
+   "int": null,
+   "normpath": "_1",
+   "previous": "{{CWD}}/_1.previous",
+   "realpath": "{{CWD_REAL}}/_1",
+   "repr": "'_1'"
+  },
+  {
+   "abspath": "{{CWD}}/0x10",
+   "basename": "0x10",
+   "dirname": "",
+   "int": null,
+   "normpath": "0x10",
+   "previous": "{{CWD}}/0x10.previous",
+   "realpath": "{{CWD_REAL}}/0x10",
+   "repr": "'0x10'"
+  },
+  {
+   "abspath": "{{CWD}}/12abc",
+   "basename": "12abc",
+   "dirname": "",
+   "int": null,
+   "normpath": "12abc",
+   "previous": "{{CWD}}/12abc.previous",
+   "realpath": "{{CWD_REAL}}/12abc",
+   "repr": "'12abc'"
+  },
+  {
+   "abspath": "{{CWD}}/4.5",
+   "basename": "4.5",
+   "dirname": "",
+   "int": null,
+   "normpath": "4.5",
+   "previous": "{{CWD}}/4.5.previous",
+   "realpath": "{{CWD_REAL}}/4.5",
+   "repr": "'4.5'"
+  },
+  {
+   "abspath": "{{CWD}}/- 3",
+   "basename": "- 3",
+   "dirname": "",
+   "int": null,
+   "normpath": "- 3",
+   "previous": "{{CWD}}/- 3.previous",
+   "realpath": "{{CWD_REAL}}/- 3",
+   "repr": "'- 3'"
+  },
+  {
+   "abspath": "{{CWD}}/",
+   "basename": "",
+   "dirname": "",
+   "int": null,
+   "normpath": "",
+   "previous": "{{CWD}}/.previous",
+   "realpath": "{{CWD_REAL}}/",
+   "repr": "'\\x7f'"
+  },
+  {
+   "abspath": "{{WORK}}/link/inner",
+   "basename": "inner",
+   "dirname": "{{WORK}}/link/inner/..",
+   "int": null,
+   "normpath": "{{WORK}}/link/inner",
+   "previous": "{{WORK}}/link/inner.previous",
+   "realpath": "{{WORK_REAL}}/real/inner",
+   "repr": "'{{WORK}}/link/inner/../inner'"
+  },
+  {
+   "abspath": "{{WORK}}/link/missing",
+   "basename": "..",
+   "dirname": "{{WORK}}/link/missing/x",
+   "int": null,
+   "normpath": "{{WORK}}/link/missing",
+   "previous": "{{WORK}}/link/missing.previous",
+   "realpath": "{{WORK_REAL}}/real/missing",
+   "repr": "'{{WORK}}/link/missing/x/..'"
+  },
+  {
+   "abspath": "{{WORK}}/link",
+   "basename": "",
+   "dirname": "{{WORK}}/real/../link",
+   "int": null,
+   "normpath": "{{WORK}}/link",
+   "previous": "{{WORK}}/link.previous",
+   "realpath": "{{WORK_REAL}}/real",
+   "repr": "'{{WORK}}/real/../link/'"
+  },
+  {
+   "abspath": "{{WORK}}/loop-a/x",
+   "basename": "x",
+   "dirname": "{{WORK}}/loop-a",
+   "int": null,
+   "normpath": "{{WORK}}/loop-a/x",
+   "previous": "{{WORK}}/loop-a/x.previous",
+   "realpath": "{{WORK_REAL}}/loop-a/x",
+   "repr": "'{{WORK}}/loop-a/x'"
+  },
+  {
+   "abspath": "{{WORK}}/link",
+   "basename": "link",
+   "dirname": "{{WORK}}/nothing/..",
+   "int": null,
+   "normpath": "{{WORK}}/link",
+   "previous": "{{WORK}}/link.previous",
+   "realpath": "{{WORK_REAL}}/real",
+   "repr": "'{{WORK}}/nothing/../link'"
+  }
+ ]
+}

@@ -1,0 +1,160 @@
+{
+ "file: again": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [
+     "resuming at 0 MB",
+     "server ignored the range request; restarting the download",
+     "downloading again.zip (0 MB)",
+     "downloaded 0 MB to <folder>/again.zip"
+    ],
+    "size": 5375
+   },
+   {
+    "$placeholder": "ARCHIVE_BYTES"
+   },
+   null
+  ]
+ },
+ "file: gone": {
+  "$type": "tuple",
+  "items": [
+   true,
+   true,
+   null,
+   null
+  ]
+ },
+ "file: short": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "fetch-vendor: size mismatch: got 5375 bytes, the feed declared 5376.\n  The download looks truncated; try again.",
+    "log": [
+     "downloading short.zip (0 MB)"
+    ]
+   },
+   null,
+   {
+    "$placeholder": "ARCHIVE_BYTES"
+   }
+  ]
+ },
+ "file: whole": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [
+     "downloading whole.zip (0 MB)",
+     "downloaded 0 MB to <folder>/whole.zip"
+    ],
+    "size": 5375
+   },
+   {
+    "$placeholder": "ARCHIVE_BYTES"
+   },
+   null
+  ]
+ },
+ "http: beyond": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "fetch-vendor: size mismatch: got 5379 bytes, the feed declared 5375.\n  The download looks truncated; try again.",
+    "log": [
+     "resuming at 0 MB",
+     "downloading beyond.zip (0 MB)"
+    ]
+   },
+   null,
+   {
+    "$placeholder": "ARCHIVE_BYTES_PLUS_MORE"
+   }
+  ]
+ },
+ "http: ignored": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [
+     "resuming at 0 MB",
+     "server ignored the range request; restarting the download",
+     "downloading ignored.zip (0 MB)",
+     "downloaded 0 MB to <folder>/ignored.zip"
+    ],
+    "size": 5375
+   },
+   {
+    "$placeholder": "ARCHIVE_BYTES"
+   },
+   null
+  ]
+ },
+ "http: missing": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "fetch-vendor: download failed: HTTP 404 for http://127.0.0.1:{{PORT}}/gone",
+    "log": []
+   },
+   null,
+   null
+  ]
+ },
+ "http: plain": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [
+     "downloading http.zip (0 MB)",
+     "downloaded 0 MB to <folder>/http.zip"
+    ],
+    "size": 5375
+   },
+   {
+    "$placeholder": "ARCHIVE_BYTES"
+   },
+   null
+  ]
+ },
+ "http: resumed": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [
+     "resuming at 0 MB",
+     "downloading resumed.zip (0 MB)",
+     "downloaded 0 MB to <folder>/resumed.zip"
+    ],
+    "size": 5375
+   },
+   {
+    "$placeholder": "ARCHIVE_BYTES"
+   },
+   null
+  ]
+ },
+ "http: unsized": {
+  "$type": "tuple",
+  "items": [
+   {
+    "log": [
+     "downloading unsized.zip (0 MB)",
+     "downloaded 0 MB to <folder>/unsized.zip"
+    ],
+    "size": 5375
+   },
+   {
+    "$placeholder": "ARCHIVE_BYTES"
+   },
+   null
+  ]
+ },
+ "http: user_agent": {
+  "$type": "set",
+  "items": [
+   "codex-computer-use/1.0.0 (vendor fetcher)"
+  ]
+ }
+}

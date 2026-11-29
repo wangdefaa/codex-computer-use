@@ -16,8 +16,8 @@ enum Py {
     // MARK: JSON in
 
     /// `json.loads(text)`: the value, with every number spelled as Python writes it again.
-    static func loads(_ text: String) throws -> OrderedJSON {
-        var reader = Reader(Array(text.unicodeScalars))
+    static func loads(_ text: String, allowNaN: Bool = true) throws -> OrderedJSON {
+        var reader = Reader(Array(text.unicodeScalars), allowNaN: allowNaN)
         return try reader.document()
     }
 
@@ -90,16 +90,25 @@ enum Py {
             }
             return (length, nil)
         }
-        while at < bytes.count {
-            let (length, reason) = sequence()
-            if let reason {
-                guard escaping else {
+        if !escaping {
+            while at < bytes.count {
+                let (length, reason) = sequence()
+                if let reason {
                     let message = length == 1
                         ? String(format: "'utf-8' codec can't decode byte 0x%02x in position %d: ", bytes[at], at)
                         : "'utf-8' codec can't decode bytes in position \(at)-\(at + length - 1): "
                     throw Failure(message: message + reason)
                 }
+                at += length
+            }
+            return String(decoding: bytes, as: UTF8.self)
+        }
+        while at < bytes.count {
+            let (length, reason) = sequence()
+            if reason != nil {
                 for _ in 0..<length { out.append("\u{FFFD}") }
+            } else if length == 1 {
+                out.append(Unicode.Scalar(bytes[at]))
             } else {
                 out += String(decoding: bytes[at..<(at + length)], as: UTF8.self).unicodeScalars
             }
@@ -111,9 +120,13 @@ enum Py {
     /// The scanner, on code points as Python indexes a string.
     private struct Reader {
         let text: [Unicode.Scalar]
+        let allowNaN: Bool
         var depth = 0
 
-        init(_ text: [Unicode.Scalar]) { self.text = text }
+        init(_ text: [Unicode.Scalar], allowNaN: Bool = true) {
+            self.text = text
+            self.allowNaN = allowNaN
+        }
 
         /// Where a value was expected and none begins (Python's StopIteration).
         struct Stop: Error { let at: Int }
@@ -167,9 +180,9 @@ enum Py {
             case "n" where matches("null", at: at): return (.null, at + 4)
             case "t" where matches("true", at: at): return (.bool(true), at + 4)
             case "f" where matches("false", at: at): return (.bool(false), at + 5)
-            case "N" where matches("NaN", at: at): return (.number("NaN"), at + 3)
-            case "I" where matches("Infinity", at: at): return (.number("Infinity"), at + 8)
-            case "-" where matches("-Infinity", at: at): return (.number("-Infinity"), at + 9)
+            case "N" where allowNaN && matches("NaN", at: at): return (.number("NaN"), at + 3)
+            case "I" where allowNaN && matches("Infinity", at: at): return (.number("Infinity"), at + 8)
+            case "-" where allowNaN && matches("-Infinity", at: at): return (.number("-Infinity"), at + 9)
             default: return try number(at)
             }
         }

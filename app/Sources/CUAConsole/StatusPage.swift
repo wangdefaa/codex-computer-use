@@ -57,10 +57,46 @@ struct StatusView: View {
         switch store.engine?.location.source {
         case "bundled": return L("本 app 内置", "Inside this app")
         case "environment": return L("环境变量 CUA_CONSOLE_ENGINE 指定（开发用）", "Named by CUA_CONSOLE_ENGINE (development)")
-        case "service": return L("服务正在用的那一份（本 app 没有内置引擎）", "The copy the service uses (this app carries none)")
-        case "skill": return L("技能目录里的那一份（本 app 没有内置引擎）", "The copy in a skill folder (this app carries none)")
+        case "development": return L("开发构建（本 app 未打包）", "Development build (unbundled)")
         default: return "—"
         }
+    }
+
+    private var httpInstalled: Bool { store.http?.installed ?? false }
+
+    private var httpSwitch: Binding<Bool> {
+        Binding(
+            get: { httpInstalled },
+            set: { wanted in
+                guard wanted != httpInstalled else { return }
+                store.toggleHTTP(wanted)
+            }
+        )
+    }
+
+    private var httpAddress: String {
+        guard let url = store.http?.url, !url.isEmpty else { return "—" }
+        return url
+    }
+
+    private var httpTokenFile: String {
+        guard let report = store.http, report.tokenPresent, !report.tokenFile.isEmpty else { return "—" }
+        return report.tokenFile
+    }
+
+    /// Wording and tint for the HTTP panel's State row across the four report shapes.
+    static func httpState(_ report: HTTPStatus?) -> (state: String, tint: Color) {
+        guard let report, report.installed else {
+            return (L("未安装", "Not installed"), Theme.faint)
+        }
+        guard report.loaded else {
+            return (L("已安装，未加载", "Installed, not loaded"), Theme.amber)
+        }
+        if let pid = report.pid {
+            return (L("运行中 · pid \(pid)", "Running · pid \(pid)"), Theme.green)
+        }
+        return (L("已加载，未运行（端口被占用？见 http.log）",
+                  "Loaded, not running (port in use? see http.log)"), Theme.amber)
     }
 
     var body: some View {
@@ -70,7 +106,7 @@ struct StatusView: View {
             }
             Panel(title: L("引擎", "Engine")) {
                 Button(L("在访达中显示", "Show in Finder")) {
-                    NSWorkspace.shared.selectFile(store.engine?.location.script, inFileViewerRootedAtPath: "")
+                    NSWorkspace.shared.selectFile(store.engine?.location.binary, inFileViewerRootedAtPath: "")
                 }
                 .buttonStyle(.quiet)
                 .disabled(store.engine == nil)
@@ -79,9 +115,7 @@ struct StatusView: View {
                     Text(engineSource).font(.system(size: 12)).foregroundStyle(Theme.text2)
                 }
                 RowDivider()
-                InfoRow(L("位置", "Location"), store.engine?.location.script ?? "—")
-                RowDivider()
-                InfoRow(L("解释器", "Interpreter"), store.engine?.location.python ?? "—")
+                InfoRow(L("位置", "Location"), store.engine?.location.binary ?? "—")
                 RowDivider()
                 InfoRow(L("版本", "Version"), store.engineVersion.isEmpty ? "—" : store.engineVersion)
                 RowDivider()
@@ -117,6 +151,27 @@ struct StatusView: View {
                               : store.drawsApprovals ? L("由本 app 显示", "Shown by this app")
                                                      : L("由系统对话框显示", "Shown by a system dialog"),
                          tint: store.approvalPending ? Theme.amber : store.drawsApprovals ? Theme.green : Theme.faint)
+            }
+            let http = Self.httpState(store.http)
+            Panel(title: L("HTTP 接入", "HTTP Access"),
+                  note: L("给按网址登记的客户端用，默认关闭。",
+                          "For clients that register a server by URL. Off by default.")) {
+                SettingRow(
+                    L("常驻监听", "Resident listener"),
+                    httpInstalled
+                        ? L("关闭会删除令牌，客户端要重新登记。",
+                            "Turning it off deletes the token; clients must be registered again.")
+                        : ""
+                ) {
+                    Segmented(httpSwitch, [(false, L("关闭", "Off")), (true, L("开启", "On"))])
+                        .disabled(store.engine == nil || store.commandRunning)
+                }
+                RowDivider()
+                StateRow(L("状态", "State"), state: http.state, tint: http.tint)
+                RowDivider()
+                InfoRow(L("地址", "Address"), httpAddress)
+                RowDivider()
+                InfoRow(L("令牌文件", "Token file"), httpTokenFile)
             }
             Panel(title: L("浏览器", "Browser"),
                   note: L("需要浏览器里的 ChatGPT 扩展（仅 Chromium 内核）和 Codex 的本机组件。", "Needs the ChatGPT extension in the browser (Chromium browsers only) and Codex's local component.")) {

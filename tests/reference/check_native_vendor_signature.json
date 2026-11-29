@@ -1,0 +1,141 @@
+{
+ "authenticate :: no signature": {
+  "died": "fetch-vendor: the feed entry for ChatGPT-darwin-arm64-26.1120.50957.zip carries no edSignature; refusing to use it",
+  "log": []
+ },
+ "authenticate :: not a signature": {
+  "died": "fetch-vendor: Ed25519 verification FAILED for ChatGPT-darwin-arm64-26.1120.50957.zip.\n  The archive does not match OpenAI's signature. Do not use it.\n  If OpenAI rotated the Sparkle key, compare\n    /usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' /Applications/ChatGPT.app/Contents/Info.plist\n  against SPARKLE_PUBKEY_B64 in lib/vendor_fetch.py.",
+  "log": []
+ },
+ "authenticate :: not base64": {
+  "died": "fetch-vendor: Ed25519 verification FAILED for ChatGPT-darwin-arm64-26.1120.50957.zip.\n  The archive does not match OpenAI's signature. Do not use it.\n  If OpenAI rotated the Sparkle key, compare\n    /usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' /Applications/ChatGPT.app/Contents/Info.plist\n  against SPARKLE_PUBKEY_B64 in lib/vendor_fetch.py.",
+  "log": []
+ },
+ "authenticate :: valid, but under a key made here": {
+  "died": "fetch-vendor: Ed25519 verification FAILED for ChatGPT-darwin-arm64-26.1120.50957.zip.\n  The archive does not match OpenAI's signature. Do not use it.\n  If OpenAI rotated the Sparkle key, compare\n    /usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' /Applications/ChatGPT.app/Contents/Info.plist\n  against SPARKLE_PUBKEY_B64 in lib/vendor_fetch.py.",
+  "log": [
+   "hashing ChatGPT-darwin-arm64-26.1120.50957.zip (2 MB)",
+   "verifying Ed25519 signature"
+  ]
+ },
+ "ed25519 :: RFC 8032 test 1": {
+  "log": [
+   "hashing rfc-0 (0 MB)",
+   "verifying Ed25519 signature"
+  ],
+  "valid": true
+ },
+ "ed25519 :: RFC 8032 test 2": {
+  "log": [
+   "hashing rfc-1 (0 MB)",
+   "verifying Ed25519 signature"
+  ],
+  "valid": true
+ },
+ "ed25519 :: RFC 8032 test 3": {
+  "log": [
+   "hashing rfc-2 (0 MB)",
+   "verifying Ed25519 signature"
+  ],
+  "valid": true
+ },
+ "ed25519 :: a file of 2.5 MB under a key made here": {
+  "log": [
+   "hashing ChatGPT-darwin-arm64-26.1120.50957.zip (2 MB)",
+   "verifying Ed25519 signature"
+  ],
+  "valid": true
+ },
+ "ed25519 :: a file that is not there": {
+  "log": [],
+  "valid": false
+ },
+ "ed25519 :: a key a byte long": {
+  "log": [],
+  "valid": false
+ },
+ "ed25519 :: a key a byte short": {
+  "log": [],
+  "valid": false
+ },
+ "ed25519 :: a key that is not a point on the curve": {
+  "log": [
+   "hashing ChatGPT-darwin-arm64-26.1120.50957.zip (2 MB)",
+   "verifying Ed25519 signature"
+  ],
+  "valid": false
+ },
+ "ed25519 :: a signature a byte long": {
+  "log": [],
+  "valid": false
+ },
+ "ed25519 :: a signature a byte short": {
+  "log": [],
+  "valid": false
+ },
+ "ed25519 :: a signature that is not base64": {
+  "log": [],
+  "valid": false
+ },
+ "ed25519 :: a signature with its padding cut off": {
+  "log": [],
+  "valid": false
+ },
+ "ed25519 :: another key's signature": {
+  "log": [
+   "hashing ChatGPT-darwin-arm64-26.1120.50957.zip (2 MB)",
+   "verifying Ed25519 signature"
+  ],
+  "valid": false
+ },
+ "ed25519 :: line breaks inside the base64": {
+  "log": [
+   "hashing ChatGPT-darwin-arm64-26.1120.50957.zip (2 MB)",
+   "verifying Ed25519 signature"
+  ],
+  "valid": true
+ },
+ "ed25519 :: no key": {
+  "log": [],
+  "valid": false
+ },
+ "ed25519 :: no signature": {
+  "log": [],
+  "valid": false
+ },
+ "ed25519 :: one bit of the signature changed": {
+  "log": [
+   "hashing ChatGPT-darwin-arm64-26.1120.50957.zip (2 MB)",
+   "verifying Ed25519 signature"
+  ],
+  "valid": false
+ },
+ "ed25519 :: one byte added to the file": {
+  "log": [
+   "hashing longer (2 MB)",
+   "verifying Ed25519 signature"
+  ],
+  "valid": false
+ },
+ "ed25519 :: one byte of the file changed": {
+  "log": [
+   "hashing changed (2 MB)",
+   "verifying Ed25519 signature"
+  ],
+  "valid": false
+ },
+ "ed25519 :: the pinned key, somebody else's signature": {
+  "log": [
+   "hashing ChatGPT-darwin-arm64-26.1120.50957.zip (2 MB)",
+   "verifying Ed25519 signature"
+  ],
+  "valid": false
+ },
+ "ed25519 :: the s half pushed past the group order": {
+  "log": [
+   "hashing ChatGPT-darwin-arm64-26.1120.50957.zip (2 MB)",
+   "verifying Ed25519 signature"
+  ],
+  "valid": false
+ }
+}

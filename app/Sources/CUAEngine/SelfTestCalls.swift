@@ -272,7 +272,8 @@ extension SelfTest {
         let until = (Approvals.load()[key]?["until"] as? Int) ?? 0
         let expected = Int(Date().timeIntervalSince1970) + held.temporaryMinutes * 60
         check("\"allow for a while\" grants, and is kept in approvals.json until it runs out",
-              granted == textEdit.appPath && asks == 1 && abs(until - expected) <= 5, "\(until) against \(expected)")
+              granted == textEdit.appPath && asks == 1 && abs(until - expected) <= 5
+                && !FileManager.default.fileExists(atPath: Config.policyPath()), "\(until) against \(expected)")
         var later = policy()
         check("so the next process does not ask again", grant(&later) != nil && asks == 1)
         try? FileManager.default.removeItem(atPath: Config.approvalsPath())
@@ -294,6 +295,9 @@ extension SelfTest {
               always != nil && file["allow"] as? [String] == [key] && keen.allow == [key]
                 && file["note"] as? String == "mine" && grant(&keen) != nil && asks == 1,
               Files.text(Config.policyPath()) ?? "(no file)")
+        check("nothing is added to the remembered approvals for it",
+              Approvals.load()[key] == nil && keen.sessionApprovals.isEmpty,
+              JSON.dumps(Approvals.load()))
         let noted = events(log).map { event -> String in
             var event = event
             event["ts"] = nil
@@ -311,13 +315,14 @@ extension SelfTest {
         var stuck = policy()
         let once = grant(&stuck), twice = grant(&stuck)
         setenv("CUA_MCP_POLICY", scratch + "/state/policy.json", 1)
+        try? FileManager.default.removeItem(atPath: Config.policyPath())
         var unkept = policy(["approvals": ["persist": false]])
-        let unwritten = Files.text(Config.policyPath())
         check("an \"always\" that cannot go on the list lasts as long as the process that asked",
               once != nil && twice != nil && asks == 1 && stuck.allow.isEmpty
                 && stuck.sessionApprovals[key] as? String == "accepted"
                 && grant(&unkept) != nil && grant(&unkept) != nil && asks == 2
-                && Files.text(Config.policyPath()) == unwritten)
+                && unkept.allow.isEmpty && unkept.sessionApprovals[key] as? String == "accepted"
+                && !FileManager.default.fileExists(atPath: Config.policyPath()))
         let places = ["com.apple.TextEdit", "browser:read:github.com", "browser:write:a.b:8080", "browser:other:x",
                       "browser:read:"].map { key -> String in
             guard let place = Authorization.list(for: key) else { return "none" }

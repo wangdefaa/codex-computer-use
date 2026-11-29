@@ -21,9 +21,9 @@ Codex 桌面应用里的 Computer Use，真正干活的是 `SkyComputerUseServic
 
 ```
 MCP 宿主（Claude Code / Cursor / Codex…）或 shell
-   │  stdio MCP，或 --call 一次性 CLI
+   │  stdio MCP · --call 命令行 · 127.0.0.1 上的 HTTP MCP（要自己打开，见第 3 节末）
    ▼
-cua.py        工具与参数校验 · 本地授权与审计 · 服务守卫
+cua           工具与参数校验 · 本地授权与审计 · 服务守卫
    │  驱动 node_repl 的 js 工具，注入 bridge.js
    ▼
 node_repl     OpenAI 签名 + app-group 授权，服务唯一接受的现成对端
@@ -32,19 +32,25 @@ node_repl     OpenAI 签名 + app-group 授权，服务唯一接受的现成对�
 computeruse.sock → SkyComputerUseService（LaunchAgent）→ 无障碍 / 截图 / 输入 → 你的 Mac
                         │  spawn `codex app-server --listen stdio://`（从服务自己的 PATH 找）
                         ▼
-                  cua.py 充当的 app-server shim（取代 codex CLI，不碰凭据）
+                  `cua app-server`：同一个二进制当替身（取代 codex CLI，不碰凭据）
 ```
 
-| 部分            | 源码                                  | 职责                                                                       |
-| --------------- | ------------------------------------- | -------------------------------------------------------------------------- |
-| MCP / CLI 入口  | `engine/server.py`                         | 工具表、参数校验、动作映射、截图回传                                       |
-| 服务守卫        | `engine/lib/guard.py`                      | 安装 / 刷新 LaunchAgent、生成`codex` 包装脚本、`-10005` 自愈、找运行时 |
-| node_repl 桥    | `engine/lib/repl.py` + `engine/lib/bridge.js`   | 起内核、注入 socket 桥、断线重连                                           |
-| 授权层          | `engine/lib/policy.py` + `engine/lib/dialog.py` | 服务端策略 → 本地 allow / deny / ask（弹窗）；浏览器按网站判定            |
-| app-server shim | `engine/lib/appserver_shim.py`             | 应答服务调用的那几个方法                                                   |
-| 浏览器客户端    | `engine/lib/browser.py`                    | 直连 Chrome 扩展的 native host                                             |
-| CLI 常驻进程    | `engine/lib/daemon.py`                     | 替 `--call` 留着 node_repl 桥，连续的 CLI 调用不必每次重启服务           |
-| 管理界面        | `app/`（Swift）                     | 给人用的窗口：改策略、看日志、管审批、换运行时、画授权弹窗、画中画；内置一份 `cua.py`，策略和运行时的读写都经它 |
+`cua` 是 Swift 写的一个可执行文件，装在 `CUA Console.app/Contents/MacOS/` 里；库是 `app/Sources/CUAEngine`。
+`bridge.js` 跑在 OpenAI 签名的 `node_repl` 里，换不成 Swift，编进了二进制。
+
+| 部分            | 源码（`app/Sources/CUAEngine/`）                    | 职责                                                                       |
+| --------------- | --------------------------------------------------- | -------------------------------------------------------------------------- |
+| 命令行、工具    | `CommandLine`、`Tools`、`Service`、`StateText`      | 工具表、参数校验、动作映射、截图回传、树的整理                             |
+| MCP             | `MCP`（分发和 stdio）、`HTTP`、`HTTPServer`         | 两种传输走同一份分发                                                       |
+| 服务守卫        | `Guard`                                             | 安装 / 刷新 LaunchAgent、生成 `codex` 包装脚本、`-10005` 自愈、找运行时    |
+| node_repl 桥    | `NodeRepl` + `bridge.js`                            | 起内核、注入 socket 桥、断线重连                                           |
+| 授权层          | `Policy`、`Dialog`、`BrowserPolicy`                 | 服务端策略 → 本地 allow / deny / ask（弹窗）；浏览器按网站判定             |
+| app-server 替身 | `AppServerShim`                                     | 应答服务调用的那几个方法                                                   |
+| 浏览器          | `Browser`、`BrowserClient`、`BrowserTools`          | 直连 Chrome 扩展的 native host                                             |
+| CLI 常驻进程    | `Daemon`                                            | 替 `--call` 留着 node_repl 桥，连续的 CLI 调用不必每次重启服务             |
+| 运行时          | `Vendor*`                                           | 发布源、下载、验签、换入、恢复                                             |
+| 管理接口        | `Manage`                                            | 策略、审批、状态的读写：`cua --manage` 和 CUA Console 走的同一段代码       |
+| 管理界面        | `app/Sources/CUAConsole`                            | 给人用的窗口：链接这个库，改策略、看日志、管审批、换运行时、画授权弹窗、画中画 |
 
 ## 3. 一次调用怎么走完（以 `click` 为例）
 
@@ -60,7 +66,7 @@ computeruse.sock → SkyComputerUseService（LaunchAgent）→ 无障碍 / 截�
    状态一并返回。`get_app_state` 的截图作为图片块回传，CLI 模式落盘成文件路径，只留最近 `screenshots_keep` 张。
    无障碍树回传前把值里的换行转成 `\n`，保证一行一个节点。
 
-**CLI 的常驻进程**（`engine/lib/daemon.py`）。`--call` 先连 `<state>/daemon.sock`，把工具名和参数交过去；没有人监听就用
+**CLI 的常驻进程**（`Daemon`）。`--call` 先连 `<state>/daemon.sock`，把工具名和参数交过去；没有人监听就用
 `--daemon` 起一个自己，再交。常驻进程里跑的是同一套第 4–6 步，所以它只省掉第 2、3 步的启动开销（首次 1–2 秒，之后
 约 0.1 秒）。为了不让它变成绕开授权的口子：
 
@@ -71,6 +77,19 @@ computeruse.sock → SkyComputerUseService（LaunchAgent）→ 无障碍 / 截�
   审批锁文件；
 - 空闲 10 分钟（`CUA_DAEMON_IDLE`）或程序文件变了就退出，`0` 表示不用它。
 
+**HTTP 传输**（`cua --http`，默认关）。给只会按网址登记 MCP server 的客户端：一个常驻的 `cua` 在 `127.0.0.1:47318` 上应答
+`POST /mcp`，和 stdio 走同一份分发，授权、弹窗、审计都在这个进程里。`cua --install-http` 把它装成 LaunchAgent
+（`com.codex-computer-use.http`），`--remove-http` 卸掉并删令牌。它是通到「能点能打字」的一扇新门，所以开得很窄：
+
+- 只绑 IPv4 的 `127.0.0.1`；`Host` 必须恰好是 `127.0.0.1:<端口>`，带 `Origin` 的请求一律拒绝（浏览器发的都带），
+  从不回 `Access-Control-*`；
+- 每个请求都要 `Authorization: Bearer <令牌>`。令牌是 `<state>/http-token` 里的 32 字节随机数，文件 0600，不进
+  plist、参数、环境变量和日志；
+- 一个连接一个请求，10 秒内交不完就关；最多 16 个连接、8 个排队；到引擎的请求一次一个；
+- 被拒的请求只在审计里留计数，不留内容。
+
+它挡不住的写在 [SECURITY.md](SECURITY.md)：服务端不向客户端证明自己，没在跑的时候端口可以被别人占。
+
 ## 4. app-server shim
 
 服务每个阶段都会新起一个 `codex app-server`，而且只调用 5 个方法：`initialize`、`getAuthStatus`、`account/read`、
@@ -78,7 +97,7 @@ computeruse.sock → SkyComputerUseService（LaunchAgent）→ 无障碍 / 截�
 
 - 替身按真实 CLI 的响应形状应答这 5 个：`getAuthStatus` 回空 token，`account/read` 回没有账号。代码里没有读
   `~/.codex/auth.json` 的地方。
-- 包装脚本生成在 `<state>/bin/codex`，它 exec 的是 `engine/lib/appserver_shim.py`。
+- 包装脚本生成在 `<state>/bin/codex`，它 exec 的是 `cua` 自己（第一个参数是 `app-server` 时就是替身）。
 - 只有 LaunchAgent 的 `EnvironmentVariables` 能把 PATH 传进服务（`open --env`、`launchctl setenv` 都无效）。
   PATH 的基础部分是固定的，所以无论谁来调用，写出的 plist 都一样，不会反复重启服务。
 
@@ -87,7 +106,7 @@ computeruse.sock → SkyComputerUseService（LaunchAgent）→ 无障碍 / 截�
 Computer Use 服务里没有任何浏览器请求，浏览器能力来自 Codex / ChatGPT 的 Chrome 扩展：
 
 ```
-cua.py → node_repl → /tmp/codex-browser-use/<uuid>.sock（extension host：浏览器拉起的 native messaging 进程）
+cua → node_repl → /tmp/codex-browser-use/<uuid>.sock（extension host：浏览器拉起的 native messaging 进程）
        → 浏览器扩展 → 你的标签页
 ```
 
@@ -114,14 +133,14 @@ cua.py → node_repl → /tmp/codex-browser-use/<uuid>.sock（extension host：�
 mode：open 放 · ask 弹窗问用户 · allowlist 拒，并告诉你怎么放行
 ```
 
-**`ask` 的弹窗**（`engine/lib/dialog.py`）：
+**`ask` 的弹窗**（`Dialog`）：
 
 - 按钮是「拒绝 / 允许 30 分钟 / 始终允许」。默认按钮是「拒绝」，回车、Esc、超时（默认 120 秒）都算拒绝。
 - 窗口由 CUA Console 画：`CUAConsole --approve`，问题走 stdin，回答是 stdout 上的一行 JSON。没装它，或者它没给出四种
   回答之一（起不来、崩了、输出不认识），就回落到 `osascript` 的系统对话框。画窗口的进程不做决定，也不写文件。
 - 「始终允许」写进策略文件的名单，和手写进去的没有区别；「允许 N 分钟」记进 `approvals.json`，带到期时间，各个进程
   共用。`approvals.persist` 关着或策略文件改不了时，只记在当前进程的内存里。
-- 弹窗期间有一个锁文件，**所有** cua.py 进程在授权这一步直接拒绝，所以 agent 没法用本项目的工具去点自己的审批。
+- 弹窗期间有一个锁文件，**所有** `cua` 进程在授权这一步直接拒绝，所以 agent 没法用本项目的工具去点自己的审批。
 
 **浏览器**（服务端不管浏览器）：取标签页**自己的 URL** 的域名，依次对照 `browser.deny` → `write` / `read` → 已记住的
 审批 → `mode`。`write` 包含 `read`；跳转要求当前站点和目标站点都可写。判定之后还会复核：读到的页面已经换了站点就重新
@@ -137,22 +156,24 @@ mode：open 放 · ask 弹窗问用户 · allowlist 拒，并告诉你怎么放�
 **策略随改随生效**：命令行每次调用都重读策略文件；MCP 会话在每次工具调用前比对策略文件和 `approvals.json` 的修改时间，
 变了就重读，读不了就停用全部工具，直到文件修好。
 
-**管理界面（CUA Console，`app/`）**是这些文件的图形编辑器，不是第二个引擎。它的包里带着整个技能目录，用的就是里面
-那份 `cua.py`：
+**管理界面（CUA Console，`app/`）**是这些文件的图形编辑器，不是第二个引擎。它链接同一个库，读写在自己的进程里做；
+要装 LaunchAgent、要起服务的事，交给包里那个 `cua`：
 
 ```
-CUA Console ──▶ cua.py --manage paths | status | policy-get | policy-set | approvals | approval-revoke
-                   │                 | vendor | vendor-feed
+CUA Console ──▶ Manage.run（进程内）  paths | status | policy-get | policy-set | approvals | approval-revoke
+                   │                  | vendor | vendor-feed
                    │  policy-set 先按启动时的同一套规则校验，再原子写入；写坏的存不进去
                    ▼
               policy.json · approvals.json            （日志和截图 app 直接只读）
 
-CUA Console ──▶ cua.py --fetch-vendor <版本> --force | --install-vendor --force | --restore-vendor
-                   │  下载、验签、替换都在引擎里；app 只显示 stderr 上的进度
+CUA Console ──▶ Vendor.fetch / install / restore（进程内）
+                   │  下载、验签、替换都是引擎的代码；app 只显示进度
                    ▼
               ~/.codex-computer-use/vendor/macos      （被替换的一份留作 macos.previous）
 
-cua.py ──▶ CUAConsole --approve        （ask 模式的弹窗；问题走 stdin，回答走 stdout）
+CUA Console ──▶ 包里的 cua  --preflight | --stop-daemon | --install-agent | --install-http | --remove-http
+
+cua ──▶ CUAConsole --approve        （ask 模式的弹窗；问题走 stdin，回答走 stdout）
 
 audit.jsonl ──▶ CUA Console ──▶ ScreenCaptureKit ──▶ 画中画浮窗
               （只读：正在操作哪个应用）   （采那个应用的窗口，画面不落盘）
@@ -164,7 +185,7 @@ audit.jsonl ──▶ CUA Console ──▶ ScreenCaptureKit ──▶ 画中画
 点几下这个窗口就能给自己放行。授权弹窗是同一个可执行文件、同一个 bundle id，也在这条拒绝之内。
 
 **所有东西在一个目录里**：`~/.codex-computer-use/`——`policy.json`、`approvals.json`、`audit.jsonl`、`screenshots/`、
-日志、`bin/codex` 包装脚本、常驻进程的 socket，`vendor/` 下面是运行时。没有放在 `~/.config`，是因为运行时是两百兆
+日志、`bin/codex` 包装脚本、常驻进程的 socket、HTTP 的令牌，`vendor/` 下面是运行时。没有放在 `~/.config`，是因为运行时是两百兆
 OpenAI 的二进制，不该混在会被同步、会被提交的 dotfiles 里。
 
 ## 7. 运行时从哪来、怎么验
@@ -174,11 +195,11 @@ OpenAI 的二进制，不该混在会被同步、会被提交的 dotfiles 里。
 与路径无关。
 
 - `--fetch-vendor` 从 OpenAI 的 Sparkle 分发源下载 `ChatGPT-darwin-arm64-<版本>.zip`，**先**用 app 内嵌的
-  `SUPublicEDKey` 对归档字节做 Ed25519 验签（macOS 自带的 LibreSSL 没有 Ed25519，项目自带实现），再解包。
+  `SUPublicEDKey` 对归档字节做 Ed25519 验签（CryptoKit），再解包。
 - `--fetch-vendor` 与 `--install-vendor` 都要求每个组件通过 `codesign --verify --strict`，且 TeamIdentifier 为
   `2DC432GLL2`；结果写进 `provenance.json`。
 - 易踩点：官网下载页的 `ChatGPT.dmg` 是 ChatGPT 应用，不含这些组件；分发源目前只发布 arm64，只保留近期的构建。
-- 归档的 Ed25519 验签没有跳过的开关，发布源条目不带签名就拒绝；公钥钉在 `engine/lib/vendor_fetch.py` 里。
+- 归档的 Ed25519 验签没有跳过的开关，发布源条目不带签名就拒绝；公钥钉在 `Vendor.swift` 里。
 - 运行时只在 `~/.codex-computer-use/vendor/macos` 找。替换时旧的一份改名留在旁边的 `macos.previous`，
   `--restore-vendor` 把两份对调。
 
@@ -194,14 +215,16 @@ codesign -dv --verbose=2 "$V/bin/node_repl"        # TeamIdentifier 应为 2DC43
 
 ## 8. 发行形态
 
-没有构建步骤。`skill/codex-computer-use/` 这个目录就是程序：`bin/cua.py` 是入口（二十来行，把 `engine/` 加进
-`sys.path`），`engine/server.py` 和 `engine/lib/` 是全部源码，`SKILL.md` 和 `reference/` 是给 agent 的说明。
+一个 app 和一个文本目录：
 
-- **当技能用**：克隆仓库后直接跑，软链进 `~/.claude/skills`，或者只把这个目录拷走，三种都行。
-- **当 app 用**：`tools/build-app.sh` 把同一个目录原样拷进 `CUA Console.app/Contents/Resources/skill/`，app 运行的就是
-  那一份。包是签了名的（临时签名；`CUA_SIGN_IDENTITY` 可以换成自己的身份），所以引擎的三个入口都关掉了字节码缓存，运行时不往目录里写任何东西。
-- **CI**（`.github/workflows/`）：推送和 PR 时用系统自带的 Python 3.9 做语法检查、跑 `tests/smoke.py --offline`
-  （不需要运行时和服务的那部分）、构建 app 并跑它的自检；推 `v*` 标签时把 app 打包发到 Release。
+- **`CUA Console.app`**：`Contents/MacOS/` 里是界面 `CUAConsole` 和引擎 `cua`，都由 `tools/build-app.sh` 从 `app/` 这个
+  Swift 包构建；`Contents/Resources/skill/` 里是下面那个目录的拷贝。包是签了名的（临时签名；`CUA_SIGN_IDENTITY` 可以换成
+  自己的身份），不带 OpenAI 的任何组件。
+- **`skill/codex-computer-use/`**：给 agent 的 `SKILL.md`、`reference/`，和一个十来行的 `bin/cua`（`sh`）。它不是引擎，
+  只负责找到引擎再 `exec`：`$CUA_BIN` → 自己所在的 app 包 → `~/Applications` → `/Applications`。所以目录里没有二进制，
+  可以软链进 `~/.claude/skills`、可以同步，但要用它得先装 app。
+- **CI**（`.github/workflows/`）：推送和 PR 时构建 app，跑 `cua --selftest`、`tests/smoke.py --offline`（不需要运行时和
+  服务的那部分）和界面的自检；推 `v*` 标签时把 app 打包发到 Release。
 
 ## 9. 能力边界
 
@@ -217,28 +240,23 @@ codesign -dv --verbose=2 "$V/bin/node_repl"        # TeamIdentifier 应为 2DC43
 | 虚拟光标                  | 管不了     | 是服务自己画的窗口，排在目标窗口正上方：目标在后台、被别的窗口盖住时就看不见             |
 | 画中画                    | 界面自己做 | 服务里那套要由 Codex 桌面版经 XPC 来画，用不上；CUA Console 拿屏幕录制权限自己采，默认关 |
 
-## 10. 两个引擎
+## 10. 从 Python 到 Swift
 
-Python 引擎（`skill/codex-computer-use/engine/`）是现在人和宿主用的。Swift 引擎（`app/Sources/CUAEngine`，命令 `cua`）
-在分阶段替它，目标是去掉对 Python 的依赖，再让 CUA Console 直接调库、MCP 走 HTTP。链路不变：
+引擎原来是 Python 写的（`skill/…/engine/`，入口 `cua.py`），分四个阶段换成了 Swift，为的是去掉对 Python 的依赖、
+让界面直接调库、能加 HTTP 传输。链路一直没变（第 2 节）。
 
-```
-cua（Swift）→ node_repl（签名跳板，照旧）→ unix socket → SkyComputerUseService
-SkyComputerUseService → PATH 上的 codex → `cua app-server`（同一个二进制当替身）
-```
+| 阶段 | 内容 |
+| --- | --- |
+| 1 | 拆成库 + 命令行；守卫、替身、桥接、策略判定、审计；`--preflight`、`--status`、`get_app_state`、`list_apps` |
+| 2 | 审批弹窗（含改写策略文件）、其余 app 工具、MCP stdio、`--call` 的常驻进程 |
+| 3 | 浏览器、运行时下载与验签、`--manage`；CUA Console 改调库 |
+| 4 | 录下 Python 引擎的回答，删掉它；`cua` 进 app 包；HTTP 传输 |
 
-`bridge.js` 留着：它跑在 OpenAI 签名的 `node_repl` 里，换不成 Swift。
+两个引擎并存的那段时间，它们写同一个 LaunchAgent、同一份审计日志和审批文件、认同一把审批锁，所以逐项对照过：常量、
+plist 字节、`bridge.js`、策略文件怎么读怎么改写、放行还是拒绝及措辞、弹窗文案、替身的应答、树的整理、工具目录、每个工具
+对着同一份假服务发出的请求 / 回答 / 审计、一整段 MCP 会话、常驻进程互相让位、站点判定、浏览器工具对着假 host、
+`--manage` 的回答和写出的文件、运行时的挑选 / 验签 / 换入。
 
-| 阶段 | 内容 | 状态 |
-| --- | --- | --- |
-| 1 | 拆成库 + 命令行；守卫、替身、桥接、策略判定、审计；`--preflight`、`--status`、`get_app_state`、`list_apps` | 做完，和 Python 对照一致 |
-| 2 | 审批弹窗（含改写策略文件）、其余 app 工具、MCP stdio、`--call` 的常驻进程 | 做完，和 Python 对照一致 |
-| 3 | 浏览器、运行时下载与验签、`--manage`；CUA Console 改调库 | 做完，和 Python 对照一致 |
-| 4 | 删 Python，改写不变量和文档，加 HTTP 传输 | 没做 |
-
-替完之前两个引擎并存，写同一个 LaunchAgent、同一份审计日志和审批文件、认同一把审批锁，所以这些必须一字不差；
-`tests/smoke.py --native` 逐项对照（常量、plist 字节、`bridge.js`、策略文件怎么读怎么改写、放行还是拒绝及措辞、弹窗的
-文案、替身的应答、树的整理、工具目录、每个工具对着同一份假服务发出的请求 / 回答 / 审计、一整段 MCP 会话、两边常驻进程
-互相让位、站点判定和名单条目、浏览器工具对着假 host、`--manage` 的回答和写出的文件、运行时的挑选 / 验签 / 换入），再让
-Swift 引擎经真实服务过一遍 Python 引擎过的那些检查。Python 有的 Swift 现在都有；`cua` 命令仍不登记、不进 app 包，
-库已经编进 CUA Console：策略、审批、状态、运行时替换在它自己的进程里做，状态页三个服务按钮和「说明」页还调 `cua.py`。
+删 Python 之前，这些对照里 Python 那一侧的回答录进了 `tests/reference/*.json`（22 个文件，一万六千多个值）。
+`tests/smoke.py --offline` 现在拿 Swift 引擎和这份记录比：行为变了它就红。是有意改的，读过差异后用 `--bless` 把记录
+换成新的回答。所以代码里还留着 `PyJSON`、`PythonText` 这样的名字：磁盘上那些文件的格式，当初是照 CPython 的写法定的。

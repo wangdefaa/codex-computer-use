@@ -1,4 +1,5 @@
 import AppKit
+import CUAEngine
 import Foundation
 
 /// The settings of a policy this app edits. Keys it does not know stay in the file.
@@ -481,5 +482,54 @@ enum RiskHint {
             ? L("AI 会以你在这个网站上的登录身份点击和跳转。",
                 "The agent clicks and navigates as whoever you are signed in as on this site.")
             : nil
+    }
+}
+
+// MARK: HTTP transport
+
+/// Read-only status of the HTTP LaunchAgent and token file, as `HTTP.status()`
+/// reports it. Never reads or carries the token itself.
+struct HTTPStatus: Equatable, Sendable {
+    static let defaultURL = "http://127.0.0.1:\(HTTP.defaultPort)/mcp"
+    static let defaultTokenFile = "~/.codex-computer-use/http-token"
+
+    var installed = false
+    var loaded = false
+    var state: String?
+    var pid: Int?
+    var port = HTTP.defaultPort
+    var url = HTTPStatus.defaultURL
+    var tokenFile = ""
+    var tokenPresent = false
+
+    init(installed: Bool = false, loaded: Bool = false, state: String? = nil, pid: Int? = nil,
+         port: Int = HTTP.defaultPort, url: String = HTTPStatus.defaultURL,
+         tokenFile: String = "", tokenPresent: Bool = false) {
+        self.installed = installed
+        self.loaded = loaded
+        self.state = state
+        self.pid = pid
+        self.port = port
+        self.url = url
+        self.tokenFile = tokenFile
+        self.tokenPresent = tokenPresent
+    }
+
+    init(_ object: [String: Any]) {
+        installed = object["installed"] as? Bool ?? false
+        loaded = object["loaded"] as? Bool ?? false
+        state = object["state"] as? String
+        pid = object["pid"] as? Int
+        port = object["port"] as? Int ?? HTTP.defaultPort
+        url = object["url"] as? String ?? "http://127.0.0.1:\(port)/mcp"
+        tokenFile = object["tokenFile"] as? String ?? ""
+        tokenPresent = object["tokenPresent"] as? Bool ?? false
+    }
+
+    /// One-line `claude mcp add` command for MCP over HTTP. The shell reads the token
+    /// file when the user runs the command; the token itself never appears here.
+    static func command(url: String, tokenFile: String) -> String {
+        "claude mcp add --transport http --scope user codex-computer-use \(Engine.quoted(url)) "
+            + "--header \"Authorization: Bearer $(cat \(Engine.quoted(tokenFile)))\""
     }
 }

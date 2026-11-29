@@ -1,0 +1,19 @@
+{
+ "00: root allow (com.apple.TextEdit)": "{\n  \"mode\": \"ask\",\n  \"allow\": [\n    \"Notes\",\n    \"com.apple.TextEdit\"\n  ],\n  \"deny\": [],\n  \"browser\": {\n    \"deny\": [\n      \"bank.example\"\n    ]\n  },\n  \"note\": \"mine\"\n}\n",
+ "01: root allow (com.apple.TextEdit)": "{\n  \"allow\": [\n    \"com.apple.TextEdit\"\n  ]\n}\n",
+ "02: root allow (TEXTEDIT)": "",
+ "03: root allow (备忘录)": "{\n  \"allow\": [\n    \"备忘录\"\n  ],\n  \"approvals\": {\n    \"timeout\": 30,\n    \"persist\": false\n  },\n  \"screenshots_keep\": 5,\n  \"note\": \"café 😀\"\n}\n",
+ "04: browser read (github.com)": "{\n  \"mode\": \"open\",\n  \"browser\": {\n    \"read\": [\n      \"a.example\",\n      \"github.com\"\n    ],\n    \"deny\": []\n  }\n}\n",
+ "05: browser write (github.com)": "{\n  \"mode\": \"ask\",\n  \"browser\": {\n    \"write\": [\n      \"github.com\"\n    ]\n  }\n}\n",
+ "06: browser write (github.com)": "",
+ "07: root allow (é)": "{\n  \"allow\": [\n    \"é\",\n    \"é\"\n  ]\n}\n",
+ "08: root allow (οδος)": "",
+ "09: root allow (TextEdit)": null,
+ "10: root allow (TextEdit)": null,
+ "11: root allow (TextEdit)": null,
+ "12: root allow (TextEdit)": null,
+ "13: browser read (github.com)": null,
+ "14: browser read (github.com)": null,
+ "15: root allow (TextEdit)": null,
+ "16: root allow (TextEdit)": null
+}

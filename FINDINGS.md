@@ -580,3 +580,95 @@
   `computer_use_status` 和 `get_app_state` 都调通，后者回文字和图片两个块，模型从截图里读出了文稿最后一行；不在名单里
   的应用回 `is_error: true` 和拒绝的原话，审计各有一条（`app_authorised`、`refused`），那个应用没被启动。
 - **没测的**：真的从网上下载运行时；`ci.yml` 还是没在 GitHub 上跑过。
+
+第四阶段（删 Python 引擎、启动脚本、HTTP 传输）做完时量到的：
+
+- **Python 引擎的回答录成了基准**：`tests/reference/` 22 个 JSON、16738 个叶子值，约 1.1 MB。删引擎之前在 3.9 下重录一遍，
+  逐字节相同（没有随运行变的东西漏进去）。3.9 和 3.14 录出来差 5 个输入：`{"a": 1,}` 和 `[1,]` 的报错措辞（3.13 起）、
+  代理对后面没收尾的字符串（3.10 起）、填充后面还有数据的 base64（3.14 拒绝）。记录按 3.9。
+- **回放确实在看它录的东西**：随机改一个叶子值再回放，改了 175 处，175 处都红；反过来改引擎六处（措辞、顺序、默认值），
+  红 35 项。删掉 Python 之后又抽了一轮（见下）。
+- **只属于 Python 的 43 项检查删之前逐项对过**：每项在 `cua --selftest` 或回放里有对应的，19 处单行变异都能让对应的那项红。
+  对出一个盲点：「不落盘的始终允许」那项，策略文件里碰巧已经有同一个 app，守卫去掉了也不红。补了三项、收紧两项。
+- **启动脚本**（`skill/…/bin/cua`，POSIX sh）：`$CUA_BIN`（设了但不能执行就报错退出 127，不往下找）→ 自己所在的 app 包 →
+  `~/Applications` → `/Applications`，找到就 `exec`。`sh`、`dash`、`bash`、`zsh` 下一样。`exec` 之后引擎就是宿主起的那个进程
+  （pid 相同），信号直接到引擎。交付时有一个毛病：`CUA_BIN=mycua` 不带斜杠时，检查的是当前目录的文件，`exec` 却按 `PATH`
+  去找——实测跑到了 `PATH` 上另一个同名程序，`CUA_BIN=-n` 被当成 `exec` 的选项。现在不带斜杠的一律当成 `./名字`。
+  给脚本本身建符号链接（不是给目录）时它认不出自己在包里，会落到 `~/Applications` 那份。
+- **`Config.entry` 是解析过符号链接的路径**，按 Foundation 的规矩去掉开头的 `/private`（`/private/var/…` 报成 `/var/…`）。
+  经启动脚本起的引擎，LaunchAgent 和 `<state>/bin/codex` 里写的都是二进制本身，不是脚本。
+- **包里的引擎和构建目录里的有两处不一样**：路径带空格，`<state>/bin/codex` 里是 `exec '…/CUA Console.app/Contents/MacOS/cua' "$@"`；
+  弹窗先找自己所在的包。回放两种都认（包里的那份 `--no-http` 187 项全过），CI 测的是包里的。
+- **回放原来会碰真实的审批锁**：锁在 `~/Library/Caches/codex-computer-use/approval.lock`，回放只换了状态目录、`HOME` 是真的，
+  引擎每「询问」一次就占一下真锁。那一刻本机别的引擎一律回「有弹窗在等用户」；真弹窗开着时回放也红；三个 smoke 并排跑，
+  每轮每个都红一到两项。回放换成自己的 `HOME` 之后并排四轮全过，真实的锁目录的修改时间没再变。
+- **`pgrep -f <原文>` 会找到另一个正问同一句话的 `pgrep`**：两份状态报告同时跑，`codexAppRunning` 是真、`servicePids` 里多一个
+  pid。前者让 `heal()` 和 `restartService()` 拒绝动服务，后者让 `stopService()` 去杀那个 `pgrep`。匹配式现在逐字转义、
+  第一个字符放进方括号（`Guard.processPattern`），自检里起一个命令行带着这个匹配式的进程，确认找不到它。
+- **删掉 Python 之后回放还在看基准**：再抽 88 处改动（每个文件 4 处），88 处都红。
+- **秒数太大会崩**：`CUA_HTTP_IDLE=1e300` 在 `Int(seconds)` 上 SIGTRAP，`CUA_DAEMON_IDLE` 早就一样。现在夹到 10⁹ 秒。
+- **离线检查一遍 23 秒**（`smoke.py --offline`，224 项，含 HTTP 的 37 项）；`cua --selftest` 436 项；`CUAConsole --selftest` 47 项
+  （空的 `HOME` 下 48 项，多一项运行时的提示）。
+- **只剩一个引擎之后经真实服务跑过**（2026-11-29，拼音输入法，TextEdit 在后台、临时文稿）：构建目录里的 `cua`
+  `smoke.py --state --paste --type com.apple.TextEdit` 302 项全过；包里的那份 `--state` 243 项全过，服务按带引号的
+  `<state>/bin/codex` 找到了路径带空格的 `cua`。
+- **装好的那份走过一遍**（2026-11-29）：`build-app.sh --install` 之后，经技能目录的启动脚本（`~/.claude/skills/…/bin/cua`）在默认
+  状态目录 `--preflight` 通过，`approvalDialog` 是装好的 `CUAConsole`，启动代理的 plist 和换引擎之前逐字节相同。
+- **没测的**：GitHub 上的 `ci.yml` / `release.yml`（本机照它的步骤跑过：包里的 `cua` 自检、回放、界面自检、验签名）；
+  ABC 键盘下的 `type_text` 这次没重跑。
+
+## HTTP 传输
+
+`cua --http`（`HTTP.swift`、`HTTPServer.swift`）。stdio 仍是默认，HTTP 要自己打开。
+
+- **形状**：`POST http://127.0.0.1:<端口>/mcp`（默认 47318；`--port` 先于 `CUA_HTTP_PORT`），一个连接一个请求。有 `method` 和 `id`
+  的回 200 和一个 JSON；通知和应答回 202、没有内容；不发 SSE，不发会话 id。和 stdio 走同一份分发（`MCP.dispatch`）：
+  `initialize` / `tools/list` / `ping` / 不认识的方法，两边的应答逐字相同（实测）。
+- **进门的顺序**，先坏的那条定结果：头部 ≤ 16384 字节、≤ 64 行（431）→ 请求行、只认 CRLF、没有控制字符（400；别的
+  `HTTP/d.d` 是 505）→ 头的写法、不许折行（400）→ `Host` 恰好一个（400），等于 `127.0.0.1:<端口>`（403）→ 没有
+  `Origin`，值是什么都不行（403）→ `Authorization: Bearer <令牌>` 恰好一个（401）→ 路径是 `/mcp`（404）→ `POST`（405）→
+  没有 `Transfer-Encoding`（400）→ `Content-Length` 有（411）、恰好一个、1–9 位数字（400）、≤ 8 MiB（413）→
+  `Content-Type: application/json`（415）→ 内容是 UTF-8 的 JSON（400，`-32700`）→ 是个对象（400，`-32600`）→
+  `MCP-Protocol-Version` 有的话是认识的（400）。每个应答都带 `Connection: close`、`Cache-Control: no-store`、
+  `X-Content-Type-Options: nosniff`，从不带 `Access-Control-*`，请求里的东西一个字不回显。
+- **`localhost` 不认**：服务只绑 IPv4。它开着时别的进程照样绑得上 `[::1]` 的同一个端口（实测），按 `localhost` 连的客户端
+  先连 `::1`，令牌在请求头里，就这样给了出去。所以 `Host` 只认 `127.0.0.1:<端口>`：`localhost` 的网址压根用不了，没人会留着。
+- **令牌**：`<state>/http-token`，32 字节随机数写成 64 位小写十六进制，用 `O_EXCL | O_NOFOLLOW`、0600 建。已有的文件必须是
+  普通文件、属主是自己、组和其他人一位权限都没有、内容恰好 64 位，否则不启动（符号链接、0640、0644、多一行、大写、FIFO
+  都实测被拒；报错只说路径和毛病）。比较是定长的 64 字节。`--install-http` 沿用已有的令牌，只有 `--remove-http` 删它，
+  换令牌就是先删再装。
+- **日志**：`http.log` 里只有监听、停止和引擎自己的行，每行压成一行、最多 300 个字符（引擎的行里可能有调用方写的 app 名）。
+  处理出错时不记方法名：一开始记了，拿着令牌的客户端就能往日志里写任意多行（实测，已改）。
+- **拒绝进审计**：第一次立刻写一行，之后每 10 分钟最多一行，`{"event": "http_refused", "counts": {原因: 次数}}`，停止时把
+  没写的写掉。被拒不需要令牌，本机谁都能触发；按原因每分钟一行的话，一天就能把只留 1 MB 的审计滚掉、把工具调用挤出去。
+- **并发**：最多 16 个连接，第 17 个直接关掉；10 秒内交不完请求的关掉、不回；到引擎的请求一次一个、按到达的先后，最多 8 个
+  等着，再来回 503 和 `Retry-After: 1`。等过的请求轮到时对方已经断开就不执行：宿主等不及会重发，不然同一下点两次。
+  应答 30 秒写不动就放弃这个连接。空闲 `CUA_HTTP_IDLE` 秒（默认 600，0 是不放）后放掉桥和浏览器连接，继续监听。
+- **大请求**：8 MiB 的 JSON 一开始要解 90 秒（`Py.decodeUTF8` 逐个序列拼字符串），改成先整段校验再一次解码后不到 0.01 秒。
+  嵌套 900 层以上回 400，不崩。16 个并发的 8 MiB 请求时内存到过约 900 MB，随后回落。
+- **信号**：SIGTERM 退出码 143，SIGINT 130，端口立刻放开。
+- **和 stdio 不一样的地方**：没有 `id` 的 `tools/call`，stdio 执行、不回，HTTP 回 202、不执行；`method` 是空串或不是字符串，
+  stdio 跳过，HTTP 回 400；`NaN` / `Infinity` 和开头的 BOM，HTTP 当解析错误。
+- **Claude Code 怎么登记**（2.1.332 的 `claude mcp add --help`）：
+  `claude mcp add --transport http --scope user codex-computer-use http://127.0.0.1:47318/mcp --header "Authorization: Bearer $(cat ~/.codex-computer-use/http-token)"`。
+  令牌由 shell 展开后存进客户端的配置，多一份明文。
+- **一个测试文件名**：`tests/http.py` 会在跑 `tests/smoke.py` 时顶掉标准库的 `http` 包（`tests/` 在 `sys.path` 最前），所以叫
+  `tests/http_transport.py`。
+- **真装过**（2026-11-29，包里的 `cua`，临时状态目录，随机的空闲端口）：`--install-http` 之后 0.2–1.0 秒 launchd 起好、端口在听；
+  plist 里是 `cua --http --port N` 和转进去的 `CUA_MCP_STATE_DIR` / `CUA_MCP_POLICY`，plist、进程参数、进程环境、`--http-status`、
+  `http.log`、审计里都没有令牌。launchd 给的环境只有它自己那几个变量，`list_apps`、`get_app_state`（TextEdit）照样经服务读回来，
+  管理界面按路径指名照样回 `never drives it`。没带令牌、令牌不对、`Host: localhost`、带 `Origin`、`GET` 分别是
+  401 / 401 / 403 / 403 / 405，审计里合成一行 `http_refused`。
+- **Claude Code 经 HTTP 当宿主跑过**（2.1.332，`claude -p … --mcp-config <临时文件> --strict-mcp-config`，配置里是
+  `{"type": "http", "url": …, "headers": {"Authorization": "Bearer …"}}`）：调通 `computer_use_status`，`~/.claude.json` 里没多出登记。
+- **`bootout` 回来时 job 还没走完**：`--remove-http` 一返回，`launchctl print` 还查得到它；紧接着 `--install-http`，
+  `bootstrap` 报 `Bootstrap failed: 5: Input/output error`（三轮里撞上一轮）。CUA Console 的开关关了马上再开就是这个时序。
+  现在卸载要等到 `print` 查不到（最多 5 秒）才返回，`bootstrap` 遇到这一种报错每 0.1 秒重试、同样最多 5 秒，别的报错立刻报。
+  改完装、再装、卸连做三轮，每一步都成，最后什么都不留。
+- **再装一次就是重启**：`--install-http` 每次都先卸再装，令牌沿用。app 更新之后常驻的还是旧进程，跑一次它才换成新的；
+  在 CUA Console 里关了再开也行，但那样令牌会换。
+- **CUA Console 里**：「状态」页的开关跑包里的 `cua --install-http` / `--remove-http`，报告在进程内读 `HTTP.status()`；「说明」页的
+  登记命令把令牌文件的路径按 shell 的规矩加引号、放在 `$(cat …)` 里。38 种路径（空格、单双引号、`$`、反引号、`;`、`*`、
+  `~`、中文……）乘 4 个 shell（`sh`、`dash`、`bash`、`zsh`），假的 `claude` 收到的参数每次都对，没有一个路径被当成命令执行。
+  开关真点一下没测过：agent 点不了管理界面（不变量 13），自检里对着的是一个假引擎脚本。
+- **没测的**：从 LaunchAgent 起的 `cua --http` 弹授权弹窗（测试不许弹，也不许替用户点）；登录后自动起来；默认端口 47318 上的安装。

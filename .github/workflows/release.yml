@@ -16,23 +16,42 @@ jobs:
 
       - name: The tag names the engine's version
         run: |
-          version="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' skill/codex-computer-use/engine/lib/config.py)"
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "tag $GITHUB_REF_NAME, but config.VERSION is $version" >&2
+          config="app/Sources/CUAEngine/Config.swift"
+          version="$(sed -n 's/^[[:space:]]*public static let version = "\([^"]*\)"[[:space:]]*$/\1/p' "$config" | head -n 1)"
+          if [ -z "$version" ] || [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME, but Config.version is ${version:-<missing>}" >&2
             exit 1
           fi
 
-      - name: Offline checks
-        run: /usr/bin/python3 tests/smoke.py --offline
+      - name: Syntax under the system Python
+        run: |
+          /usr/bin/python3 --version
+          /usr/bin/python3 -B - tests/*.py <<'PY'
+          import ast, sys
+          for path in sys.argv[1:]:
+              ast.parse(open(path, encoding="utf-8").read(), path)
+          print("%d files parse" % len(sys.argv[1:]))
+          PY
 
       # Refuses to bundle if the skill folder holds a binary: no OpenAI component ships.
       - name: Build the app
         run: tools/build-app.sh
 
+      # The engine as it ships: the one inside the bundle, at a path with a space in it.
+      - name: Engine self-test and offline checks
+        run: |
+          cua="$PWD/app/build/CUA Console.app/Contents/MacOS/cua"
+          state="$(mktemp -d)"
+          CUA_MCP_STATE_DIR="$state" CUA_MCP_POLICY="$state/policy.json" "$cua" --selftest
+          /usr/bin/python3 -B tests/smoke.py --offline --cua "$cua"
+
       - name: Round trip through the bundled engine
         run: |
           CUA_MCP_STATE_DIR="$(mktemp -d)" \
             "app/build/CUA Console.app/Contents/MacOS/CUAConsole" --selftest
+
+      - name: The bundle is still as it was signed
+        run: codesign --verify --deep --strict "app/build/CUA Console.app"
 
       - name: Pack
         run: |

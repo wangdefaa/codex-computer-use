@@ -1,0 +1,4478 @@
+{
+ "tools: a denied site is remembered until another page shows": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "click": {
+        "at": {
+         "elementID": {
+          "_0": "1"
+         }
+        },
+        "clickCount": 1,
+        "mouseButton": 0
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      "TextEdit is showing www.bank.example, which is on the browser deny list ({{WORK}}/policy.json), so its window is not read. Ask the user to move to another page, then call get_app_state again."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "TextEdit was last seen showing www.bank.example, which is on the browser deny list ({{WORK}}/policy.json). Nothing is done in it until get_app_state finds another page in front."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "click"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "TextEdit is showing www.bank.example, which is on the browser deny list ({{WORK}}/policy.json), so its window is not read. Ask the user to move to another page, then call get_app_state again.",
+     "tool": "get_app_state"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "TextEdit was last seen showing www.bank.example, which is on the browser deny list ({{WORK}}/policy.json). Nothing is done in it until get_app_state finds another page in front.",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "click": {
+       "at": {
+        "elementID": {
+         "_0": "1"
+        }
+       },
+       "clickCount": 1,
+       "mouseButton": 0
+      }
+     },
+     "event": "action",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    }
+   ]
+  ]
+ },
+ "tools: a paste the app did not pick up is typed": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "a, b!"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "type": {
+        "_0": "a, b!"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "c, d!"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "fallback_from": "paste",
+       "method": "keys",
+       "ok": true,
+       "tool": "type_text"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "method": "paste",
+       "ok": true,
+       "tool": "type_text"
+      }
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 25,
+      "redacted": true
+     },
+     "event": "action",
+     "fallback_from": "paste",
+     "method": "keys",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 25,
+      "redacted": true
+     },
+     "event": "action",
+     "method": "paste",
+     "tool": "type_text"
+    }
+   ]
+  ]
+ },
+ "tools: a service that went away under an open session is asked again, once": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "click": {
+        "at": {
+         "elementID": {
+          "_0": "1"
+         }
+        },
+        "clickCount": 1,
+        "mouseButton": 0
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "click"
+      }
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "click": {
+       "at": {
+        "elementID": {
+         "_0": "1"
+        }
+       },
+       "clickCount": 1,
+       "mouseButton": 0
+      }
+     },
+     "event": "action",
+     "tool": "click"
+    }
+   ]
+  ]
+ },
+ "tools: a state that cannot be read after an action": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "pressKey": {
+        "_0": "a"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "press_key"
+      },
+      "[state unavailable: boom]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "boom"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "pressKey": {
+       "_0": "a"
+      }
+     },
+     "event": "action",
+     "tool": "press_key"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "boom",
+     "tool": "get_app_state"
+    }
+   ]
+  ]
+ },
+ "tools: an action before any state opens a session first": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "click": {
+        "at": {
+         "elementID": {
+          "_0": "5"
+         }
+        },
+        "clickCount": 1,
+        "mouseButton": 0
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "click": {
+        "at": {
+         "elementID": {
+          "_0": "5"
+         }
+        },
+        "clickCount": 1,
+        "mouseButton": 0
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "pressKey": {
+        "_0": "a"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "click"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "press_key"
+      }
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "click": {
+       "at": {
+        "elementID": {
+         "_0": "5"
+        }
+       },
+       "clickCount": 1,
+       "mouseButton": 0
+      }
+     },
+     "event": "action",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "pressKey": {
+       "_0": "a"
+      }
+     },
+     "event": "action",
+     "tool": "press_key"
+    }
+   ]
+  ]
+ },
+ "tools: an action the service refuses is refused": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "click": {
+        "at": {
+         "elementID": {
+          "_0": "5"
+         }
+        },
+        "clickCount": 1,
+        "mouseButton": 0
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "type": {
+        "_0": "hello"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      "element 5 is gone"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "element 5 is gone"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "element 5 is gone",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "element 5 is gone",
+     "tool": "type_text"
+    }
+   ]
+  ]
+ },
+ "tools: an app on screen_deny gets no screenshot": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello"
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    }
+   ]
+  ]
+ },
+ "tools: and when it stays away the call fails, having asked twice": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {},
+     "type": "ComputerUseIPCListAppsRequest"
+    },
+    {
+     "payload": {},
+     "type": "ComputerUseIPCListAppsRequest"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      "Computer Use service could not resolve app 'TextEdit': cua connect failed: connect ECONNREFUSED /x/computeruse.sock"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "cua connect failed: connect ECONNREFUSED /x/computeruse.sock"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "Computer Use service could not resolve app 'TextEdit': cua connect failed: connect ECONNREFUSED /x/computeruse.sock",
+     "tool": "get_app_state"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "cua connect failed: connect ECONNREFUSED /x/computeruse.sock",
+     "tool": "list_apps"
+    }
+   ]
+  ]
+ },
+ "tools: every tool, on a plain keyboard": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app",
+      "disableDiff": true
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "click": {
+        "at": {
+         "elementID": {
+          "_0": "5"
+         }
+        },
+        "clickCount": 1,
+        "mouseButton": 0
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "click": {
+        "at": {
+         "elementID": {
+          "_0": "7"
+         }
+        },
+        "clickCount": 2,
+        "mouseButton": 1
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "click": {
+        "at": {
+         "coordinate": {
+          "_0": [
+           10.0,
+           20.5
+          ]
+         }
+        },
+        "clickCount": 1,
+        "mouseButton": 2
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "type": {
+        "_0": "hello world"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "type": {
+        "_0": "a, b!"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "你好"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "pressKey": {
+        "_0": "Return"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "世界"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "pressKey": {
+        "_0": "Return"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "pressKey": {
+        "_0": "Return"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "!"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "hello"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "type": {
+        "_0": "one\ntwo"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "html",
+        "text": "<b>x</b>"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "hello"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "nope"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "pressKey": {
+        "_0": "super+c"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "scroll": {
+        "at": {
+         "elementID": {
+          "_0": "3"
+         }
+        },
+        "direction": "down",
+        "pages": 2.0
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "scroll": {
+        "at": {
+         "elementID": {
+          "_0": "3"
+         }
+        },
+        "direction": "up",
+        "pages": 1.0
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "scroll": {
+        "at": {
+         "coordinate": {
+          "_0": [
+           5.0,
+           6.0
+          ]
+         }
+        },
+        "direction": "left",
+        "pages": 1.0
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "drag": {
+        "from": [
+         1.0,
+         2.0
+        ],
+        "to": [
+         3.5,
+         4.0
+        ]
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "setValue": {
+        "elementID": "1",
+        "value": "hello"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "setValue": {
+        "elementID": "1",
+        "value": "other"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "setValue": {
+        "elementID": "2",
+        "value": "hello"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "selectText": {
+        "elementID": "1",
+        "prefix": "h",
+        "selection": "cursor_after",
+        "text": "ell"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "selectText": {
+        "elementID": "1",
+        "selection": "text",
+        "suffix": "o",
+        "text": "ell"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "performSecondaryAction": {
+        "action": "Raise",
+        "elementID": "0"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {},
+     "type": "ComputerUseIPCFrontmostWindowRequest"
+    },
+    {
+     "payload": {},
+     "type": "ComputerUseIPCListAppsRequest"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "app is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "app is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "click"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "click"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "click"
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "element_index, or both x and y, is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "mouse_button must be left, right, middle, l, r, or m"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "element_index, or both x and y, is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "method": "keys",
+       "ok": true,
+       "tool": "type_text"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "method": "keys",
+       "ok": true,
+       "tool": "type_text"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "method": "paste",
+       "ok": true,
+       "tool": "type_text"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "method": "paste",
+       "ok": true,
+       "tool": "type_text",
+       "verified": true
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "method must be auto, keys, or paste"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "text is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "method": "keys",
+       "ok": true,
+       "tool": "type_text"
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "paste"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "paste",
+       "verified": true
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "paste",
+       "verified": false
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "format must be text, md, or html"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "text is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "press_key"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "key is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "key is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "scroll"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "scroll"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "direction must be up, down, left, or right"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "pages must be > 0"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "scroll"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "drag"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "to_y must be a finite number"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "from_x must be a finite number"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "set_value",
+       "verified": true
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "set_value",
+       "verified": false
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "element_index is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "set_value"
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "select_text"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "select_text"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "selection must be text, cursor_before, or cursor_after"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "perform_secondary_action"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "action is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "bundleIdentifier": "com.apple.TextEdit",
+       "name": "TextEdit",
+       "windowTitle": "doc.txt"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      [
+       {
+        "appPath": null,
+        "displayName": "TextEdit",
+        "id": "com.apple.TextEdit",
+        "isFrontmost": null,
+        "isRunning": true,
+        "lastUsedDate": null,
+        "useCount": 3
+       },
+       {
+        "appPath": null,
+        "displayName": "Nameless",
+        "id": "Nameless",
+        "isFrontmost": null,
+        "isRunning": null,
+        "lastUsedDate": null,
+        "useCount": null
+       },
+       {
+        "appPath": null,
+        "displayName": null,
+        "id": "unknown",
+        "isFrontmost": null,
+        "isRunning": null,
+        "lastUsedDate": null,
+        "useCount": null
+       }
+      ]
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "unknown tool: nope"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "arguments must be an object"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "app is required"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "  ",
+     "event": "refused",
+     "reason": "app is required",
+     "tool": "get_app_state"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "app is required",
+     "tool": "get_app_state"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "click": {
+       "at": {
+        "elementID": {
+         "_0": "5"
+        }
+       },
+       "clickCount": 1,
+       "mouseButton": 0
+      }
+     },
+     "event": "action",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "click": {
+       "at": {
+        "elementID": {
+         "_0": "7"
+        }
+       },
+       "clickCount": 2,
+       "mouseButton": 1
+      }
+     },
+     "event": "action",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "click": {
+       "at": {
+        "coordinate": {
+         "_0": [
+          10.0,
+          20.5
+         ]
+        }
+       },
+       "clickCount": 1,
+       "mouseButton": 2
+      }
+     },
+     "event": "action",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "element_index, or both x and y, is required",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "mouse_button must be left, right, middle, l, r, or m",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "element_index, or both x and y, is required",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 31,
+      "redacted": true
+     },
+     "event": "action",
+     "method": "keys",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 25,
+      "redacted": true
+     },
+     "event": "action",
+     "method": "keys",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 53,
+      "redacted": true
+     },
+     "event": "action",
+     "method": "paste",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 25,
+      "redacted": true
+     },
+     "event": "action",
+     "method": "paste",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "method must be auto, keys, or paste",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "text is required",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 28,
+      "redacted": true
+     },
+     "event": "action",
+     "method": "keys",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 49,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "paste"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 46,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "paste"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 45,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "paste"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "format must be text, md, or html",
+     "tool": "paste"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "text is required",
+     "tool": "paste"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "pressKey": {
+       "_0": "super+c"
+      }
+     },
+     "event": "action",
+     "tool": "press_key"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "key is required",
+     "tool": "press_key"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "key is required",
+     "tool": "press_key"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "scroll": {
+       "at": {
+        "elementID": {
+         "_0": "3"
+        }
+       },
+       "direction": "down",
+       "pages": 2.0
+      }
+     },
+     "event": "action",
+     "tool": "scroll"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "scroll": {
+       "at": {
+        "elementID": {
+         "_0": "3"
+        }
+       },
+       "direction": "up",
+       "pages": 1.0
+      }
+     },
+     "event": "action",
+     "tool": "scroll"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "direction must be up, down, left, or right",
+     "tool": "scroll"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "pages must be > 0",
+     "tool": "scroll"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "scroll": {
+       "at": {
+        "coordinate": {
+         "_0": [
+          5.0,
+          6.0
+         ]
+        }
+       },
+       "direction": "left",
+       "pages": 1.0
+      }
+     },
+     "event": "action",
+     "tool": "scroll"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "drag": {
+       "from": [
+        1.0,
+        2.0
+       ],
+       "to": [
+        3.5,
+        4.0
+       ]
+      }
+     },
+     "event": "action",
+     "tool": "drag"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "to_y must be a finite number",
+     "tool": "drag"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "from_x must be a finite number",
+     "tool": "drag"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 50,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "set_value"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 50,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "set_value"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "element_index is required",
+     "tool": "set_value"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 50,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "set_value"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 93,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "select_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 85,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "select_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "selection must be text, cursor_before, or cursor_after",
+     "tool": "select_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "performSecondaryAction": {
+       "action": "Raise",
+       "elementID": "0"
+      }
+     },
+     "event": "action",
+     "tool": "perform_secondary_action"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "action is required",
+     "tool": "perform_secondary_action"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "event": "frontmost_window"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "app is required",
+     "tool": "click"
+    }
+   ]
+  ]
+ },
+ "tools: every tool, under an input method": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app",
+      "disableDiff": true
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "click": {
+        "at": {
+         "elementID": {
+          "_0": "5"
+         }
+        },
+        "clickCount": 1,
+        "mouseButton": 0
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "click": {
+        "at": {
+         "elementID": {
+          "_0": "7"
+         }
+        },
+        "clickCount": 2,
+        "mouseButton": 1
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "click": {
+        "at": {
+         "coordinate": {
+          "_0": [
+           10.0,
+           20.5
+          ]
+         }
+        },
+        "clickCount": 1,
+        "mouseButton": 2
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "type": {
+        "_0": "hello world"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "a, b!"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "你好"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "pressKey": {
+        "_0": "Return"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "世界"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "pressKey": {
+        "_0": "Return"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "pressKey": {
+        "_0": "Return"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "!"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "hello"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "type": {
+        "_0": "one\ntwo"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "html",
+        "text": "<b>x</b>"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "hello"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "nope"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "pressKey": {
+        "_0": "super+c"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "scroll": {
+        "at": {
+         "elementID": {
+          "_0": "3"
+         }
+        },
+        "direction": "down",
+        "pages": 2.0
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "scroll": {
+        "at": {
+         "elementID": {
+          "_0": "3"
+         }
+        },
+        "direction": "up",
+        "pages": 1.0
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "scroll": {
+        "at": {
+         "coordinate": {
+          "_0": [
+           5.0,
+           6.0
+          ]
+         }
+        },
+        "direction": "left",
+        "pages": 1.0
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "drag": {
+        "from": [
+         1.0,
+         2.0
+        ],
+        "to": [
+         3.5,
+         4.0
+        ]
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "setValue": {
+        "elementID": "1",
+        "value": "hello"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "setValue": {
+        "elementID": "1",
+        "value": "other"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "setValue": {
+        "elementID": "2",
+        "value": "hello"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppGetSkyshotRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "selectText": {
+        "elementID": "1",
+        "prefix": "h",
+        "selection": "cursor_after",
+        "text": "ell"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "selectText": {
+        "elementID": "1",
+        "selection": "text",
+        "suffix": "o",
+        "text": "ell"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "performSecondaryAction": {
+        "action": "Raise",
+        "elementID": "0"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {},
+     "type": "ComputerUseIPCFrontmostWindowRequest"
+    },
+    {
+     "payload": {},
+     "type": "ComputerUseIPCListAppsRequest"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "app is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "app is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "click"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "click"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "click"
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "element_index, or both x and y, is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "mouse_button must be left, right, middle, l, r, or m"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "element_index, or both x and y, is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "method": "keys",
+       "ok": true,
+       "tool": "type_text"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "method": "paste",
+       "ok": true,
+       "tool": "type_text"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "method": "paste",
+       "ok": true,
+       "tool": "type_text"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "method": "paste",
+       "ok": true,
+       "tool": "type_text",
+       "verified": true
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "method must be auto, keys, or paste"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "text is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "method": "keys",
+       "ok": true,
+       "tool": "type_text"
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "paste"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "paste",
+       "verified": true
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "paste",
+       "verified": false
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "format must be text, md, or html"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "text is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "press_key"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "key is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "key is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "scroll"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "scroll"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "direction must be up, down, left, or right"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "pages must be > 0"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "scroll"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "drag"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "to_y must be a finite number"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "from_x must be a finite number"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "set_value",
+       "verified": true
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "set_value",
+       "verified": false
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "element_index is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "set_value"
+      },
+      "0 window\n\t1 text area Value: hello\n\nThe focused UI element is 1 text area Value: hello",
+      "[screenshot: file:///tmp/x.png]"
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "select_text"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "select_text"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "selection must be text, cursor_before, or cursor_after"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "ok": true,
+       "tool": "perform_secondary_action"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "action is required"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "bundleIdentifier": "com.apple.TextEdit",
+       "name": "TextEdit",
+       "windowTitle": "doc.txt"
+      }
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      [
+       {
+        "appPath": null,
+        "displayName": "TextEdit",
+        "id": "com.apple.TextEdit",
+        "isFrontmost": null,
+        "isRunning": true,
+        "lastUsedDate": null,
+        "useCount": 3
+       },
+       {
+        "appPath": null,
+        "displayName": "Nameless",
+        "id": "Nameless",
+        "isFrontmost": null,
+        "isRunning": null,
+        "lastUsedDate": null,
+        "useCount": null
+       },
+       {
+        "appPath": null,
+        "displayName": null,
+        "id": "unknown",
+        "isFrontmost": null,
+        "isRunning": null,
+        "lastUsedDate": null,
+        "useCount": null
+       }
+      ]
+     ],
+     "isError": false
+    },
+    {
+     "blocks": [
+      "unknown tool: nope"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "arguments must be an object"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "app is required"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "  ",
+     "event": "refused",
+     "reason": "app is required",
+     "tool": "get_app_state"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "app is required",
+     "tool": "get_app_state"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "click": {
+       "at": {
+        "elementID": {
+         "_0": "5"
+        }
+       },
+       "clickCount": 1,
+       "mouseButton": 0
+      }
+     },
+     "event": "action",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "click": {
+       "at": {
+        "elementID": {
+         "_0": "7"
+        }
+       },
+       "clickCount": 2,
+       "mouseButton": 1
+      }
+     },
+     "event": "action",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "click": {
+       "at": {
+        "coordinate": {
+         "_0": [
+          10.0,
+          20.5
+         ]
+        }
+       },
+       "clickCount": 1,
+       "mouseButton": 2
+      }
+     },
+     "event": "action",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "element_index, or both x and y, is required",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "mouse_button must be left, right, middle, l, r, or m",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "element_index, or both x and y, is required",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 31,
+      "redacted": true
+     },
+     "event": "action",
+     "method": "keys",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 25,
+      "redacted": true
+     },
+     "event": "action",
+     "method": "paste",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 53,
+      "redacted": true
+     },
+     "event": "action",
+     "method": "paste",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 25,
+      "redacted": true
+     },
+     "event": "action",
+     "method": "paste",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "method must be auto, keys, or paste",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "text is required",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 28,
+      "redacted": true
+     },
+     "event": "action",
+     "method": "keys",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 49,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "paste"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 46,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "paste"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 45,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "paste"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "format must be text, md, or html",
+     "tool": "paste"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "text is required",
+     "tool": "paste"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "pressKey": {
+       "_0": "super+c"
+      }
+     },
+     "event": "action",
+     "tool": "press_key"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "key is required",
+     "tool": "press_key"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "key is required",
+     "tool": "press_key"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "scroll": {
+       "at": {
+        "elementID": {
+         "_0": "3"
+        }
+       },
+       "direction": "down",
+       "pages": 2.0
+      }
+     },
+     "event": "action",
+     "tool": "scroll"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "scroll": {
+       "at": {
+        "elementID": {
+         "_0": "3"
+        }
+       },
+       "direction": "up",
+       "pages": 1.0
+      }
+     },
+     "event": "action",
+     "tool": "scroll"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "direction must be up, down, left, or right",
+     "tool": "scroll"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "pages must be > 0",
+     "tool": "scroll"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "scroll": {
+       "at": {
+        "coordinate": {
+         "_0": [
+          5.0,
+          6.0
+         ]
+        }
+       },
+       "direction": "left",
+       "pages": 1.0
+      }
+     },
+     "event": "action",
+     "tool": "scroll"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "drag": {
+       "from": [
+        1.0,
+        2.0
+       ],
+       "to": [
+        3.5,
+        4.0
+       ]
+      }
+     },
+     "event": "action",
+     "tool": "drag"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "to_y must be a finite number",
+     "tool": "drag"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "from_x must be a finite number",
+     "tool": "drag"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 50,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "set_value"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 50,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "set_value"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "element_index is required",
+     "tool": "set_value"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 50,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "set_value"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 93,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "select_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 85,
+      "redacted": true
+     },
+     "event": "action",
+     "tool": "select_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "selection must be text, cursor_before, or cursor_after",
+     "tool": "select_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "performSecondaryAction": {
+       "action": "Raise",
+       "elementID": "0"
+      }
+     },
+     "event": "action",
+     "tool": "perform_secondary_action"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "action is required",
+     "tool": "perform_secondary_action"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "event": "frontmost_window"
+    },
+    {
+     "app": null,
+     "event": "refused",
+     "reason": "app is required",
+     "tool": "click"
+    }
+   ]
+  ]
+ },
+ "tools: the allow list decides": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {},
+     "type": "ComputerUseIPCFrontmostWindowRequest"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      "Computer Use is in allowlist mode and TextEdit (com.apple.TextEdit) is not allowed.\n  Add 'com.apple.TextEdit' to \"allow\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "bundleIdentifier": "com.apple.TextEdit",
+       "name": "TextEdit",
+       "windowTitle": "doc.txt"
+      }
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "Computer Use is in allowlist mode and TextEdit (com.apple.TextEdit) is not allowed.\n  Add 'com.apple.TextEdit' to \"allow\" in {{WORK}}/policy.json, or switch \"mode\" to \"ask\" to be asked each time.",
+     "tool": "click"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "event": "frontmost_window"
+    }
+   ]
+  ]
+ },
+ "tools: unless keys cannot produce it, or a paste was asked for": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "né"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "action": {
+       "paste": {
+        "format": "text",
+        "text": "e, f!"
+       }
+      },
+      "app": "/System/Applications/TextEdit.app"
+     },
+     "type": "ComputerUseIPCAppPerformActionRequest"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      "TextEdit did not read the clipboard"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      {
+       "app": "com.apple.TextEdit",
+       "method": "paste",
+       "ok": true,
+       "tool": "type_text"
+      }
+     ],
+     "isError": false
+    }
+   ],
+   [
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "TextEdit did not read the clipboard",
+     "tool": "type_text"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "display_name": "TextEdit",
+     "event": "app_authorised",
+     "risk": "low"
+    },
+    {
+     "app": "com.apple.TextEdit",
+     "arguments": {
+      "length": 25,
+      "redacted": true
+     },
+     "event": "action",
+     "method": "paste",
+     "tool": "type_text"
+    }
+   ]
+  ]
+ },
+ "tools: what the service forbids stays forbidden": {
+  "$type": "tuple",
+  "items": [
+   [
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    },
+    {
+     "payload": {
+      "app": "TextEdit"
+     },
+     "type": "ComputerUseIPCAppPolicyRequest"
+    }
+   ],
+   [
+    {
+     "blocks": [
+      "Computer Use is not allowed to use 'com.apple.TextEdit' for safety reasons."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Computer Use is blocked from using 'com.apple.TextEdit' by your organization's policy."
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Computer Use service could not resolve app 'TextEdit': Ambiguous app identifier"
+     ],
+     "isError": true
+    },
+    {
+     "blocks": [
+      "Computer Use service returned no target for app 'TextEdit'"
+     ],
+     "isError": true
+    }
+   ],
+   [
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "Computer Use is not allowed to use 'com.apple.TextEdit' for safety reasons.",
+     "tool": "get_app_state"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "Computer Use is blocked from using 'com.apple.TextEdit' by your organization's policy.",
+     "tool": "get_app_state"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "Computer Use service could not resolve app 'TextEdit': Ambiguous app identifier",
+     "tool": "get_app_state"
+    },
+    {
+     "app": "TextEdit",
+     "event": "refused",
+     "reason": "Computer Use service returned no target for app 'TextEdit'",
+     "tool": "get_app_state"
+    }
+   ]
+  ]
+ }
+}

@@ -1,23 +1,20 @@
 import CUAEngine
 import Foundation
 
-/// Where cua.py is and which Python runs it.
+/// Where the `cua` binary is and where it came from.
 struct EngineLocation: Equatable {
-    var python: String
-    var script: String
-    /// "bundled" for the copy inside this app; anything else is a development setup.
+    var binary: String
+    /// "bundled" for `Contents/MacOS/cua` inside this app; "environment" for
+    /// `CUA_CONSOLE_ENGINE`; "development" for the sibling binary of a `swift build`.
     var source: String
+    /// The skill folder inside this app's bundle when there is one, otherwise nil.
+    var skillFolder: String?
 
     var bundled: Bool { source == "bundled" }
-    /// The skill folder the script sits in: `<skill>/bin/cua.py`.
-    var skillFolder: String {
-        URL(fileURLWithPath: script).deletingLastPathComponent().deletingLastPathComponent().path
-    }
 }
 
 enum ConsoleEngineError: LocalizedError {
     case notFound
-    case noPython
     case failed(String)
     case unreadable(String)
 
@@ -25,9 +22,6 @@ enum ConsoleEngineError: LocalizedError {
         switch self {
         case .notFound:
             return L("这个 app 里没有引擎，请重新下载或重新构建。", "This app carries no engine. Download or build it again.")
-        case .noPython:
-            return L("找不到 Python 3。在终端运行 xcode-select --install 安装命令行工具后重开这个 app。",
-                     "Python 3 was not found. Run xcode-select --install in Terminal, then reopen this app.")
         case .failed(let message): return message
         case .unreadable(let message):
             return L("引擎的输出无法解析：", "The engine's output could not be read: ") + message
@@ -36,107 +30,53 @@ enum ConsoleEngineError: LocalizedError {
 }
 
 /// The console's interface to the engine. Policy, approval, status and runtime
-/// operations run in this process through `CUAEngine`; `cua.py` is still located
+/// operations run in this process through `CUAEngine`; the `cua` binary is located
 /// and invoked for the status page's commands and shown in the guide.
 struct Engine {
     static let skillPath = "skill/codex-computer-use"
-    /// Test seam so `--selftest` can check the app when `cua.py` or Python is missing.
+    /// Test seam so `--selftest` can check the app when the `cua` binary is missing.
     static var locator: () throws -> EngineLocation = locate
+    /// Snapshot seam for `HTTP.status()`; production and `--selftest` call the real one.
+    static var httpStatusReader: @Sendable () -> HTTPStatus = { HTTPStatus(HTTP.status()) }
 
-    /// The copy this app carries. A binary run outside a bundle (swift build, tests)
-    /// falls back to the engine the service was last given, then to a skill folder.
+    static func isExecutableFile(_ path: String) -> Bool {
+        var directory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &directory)
+            && !directory.boolValue
+            && FileManager.default.isExecutableFile(atPath: path)
+    }
+
+    static func bundledSkillFolder() -> String? {
+        guard Bundle.main.bundleURL.pathExtension == "app",
+              let resources = Bundle.main.resourceURL else { return nil }
+        let folder = resources.resolvingSymlinksInPath().appendingPathComponent(skillPath).path
+        var directory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folder, isDirectory: &directory),
+              directory.boolValue else { return nil }
+        return folder
+    }
+
+    /// `CUA_CONSOLE_ENGINE` when it names an executable file; otherwise the `cua`
+    /// binary sitting beside this executable (`Contents/MacOS/cua` in the app bundle,
+    /// or the build's own `cua` in a `swift build` output folder).
     static func locate() throws -> EngineLocation {
-        let files = FileManager.default
-        let home = files.homeDirectoryForCurrentUser.path
+        let skill = bundledSkillFolder()
         let environment = ProcessInfo.processInfo.environment
-        let state = environment["CUA_MCP_STATE_DIR"] ?? home + "/.codex-computer-use"
-        let inUse = fromWrapper(state + "/bin/codex")
-
-        var script: String?
-        var source = ""
-        if let named = environment["CUA_CONSOLE_ENGINE"], files.isReadableFile(atPath: named) {
-            (script, source) = (named, "environment")
-        } else if let bundled = bundledScript() {
-            (script, source) = (bundled, "bundled")
-        } else if let inUse {
-            (script, source) = (inUse.script, "service")
-        } else {
-            for folder in [".claude/skills", ".codex/skills"] {
-                let candidate = "\(home)/\(folder)/codex-computer-use/bin/cua.py"
-                if files.isReadableFile(atPath: candidate) {
-                    (script, source) = (candidate, "skill")
-                    break
-                }
+        if let named = environment["CUA_CONSOLE_ENGINE"], !named.isEmpty, isExecutableFile(named) {
+            return EngineLocation(binary: named, source: "environment", skillFolder: skill)
+        }
+        if let executable = Bundle.main.executableURL?.resolvingSymlinksInPath() {
+            let folder = executable.deletingLastPathComponent()
+            let sibling = folder.appendingPathComponent("cua").path
+            if isExecutableFile(sibling) {
+                let bundle = Bundle.main.bundleURL.resolvingSymlinksInPath()
+                let isBundled = bundle.pathExtension == "app"
+                    && sibling == bundle.appendingPathComponent("Contents/MacOS/cua").path
+                return EngineLocation(binary: sibling, source: isBundled ? "bundled" : "development",
+                                      skillFolder: skill)
             }
         }
-        guard let script else { throw ConsoleEngineError.notFound }
-        // The interpreter the service's wrapper names is the one known to work here.
-        guard let python = inUse?.python ?? findPython() else { throw ConsoleEngineError.noPython }
-        return EngineLocation(python: python, script: script, source: source)
-    }
-
-    static func bundledScript() -> String? {
-        guard let resources = Bundle.main.resourceURL else { return nil }
-        let script = resources.appendingPathComponent(skillPath + "/bin/cua.py").path
-        return FileManager.default.isReadableFile(atPath: script) ? script : nil
-    }
-
-    /// A Python 3 that runs without asking for anything. `/usr/bin/python3` is a stub
-    /// that offers to install the command line tools when they are missing, so it
-    /// only counts once they are there.
-    static func findPython() -> String? {
-        let files = FileManager.default
-        for path in ["/opt/homebrew/bin/python3", "/usr/local/bin/python3"]
-        where files.isExecutableFile(atPath: path) {
-            return path
-        }
-        let tools = ["/Library/Developer/CommandLineTools/usr/bin/python3",
-                     "/Applications/Xcode.app/Contents/Developer/usr/bin/python3"]
-        if tools.contains(where: files.isExecutableFile(atPath:)),
-           files.isExecutableFile(atPath: "/usr/bin/python3") {
-            return "/usr/bin/python3"
-        }
-        return nil
-    }
-
-    /// `<state>/bin/codex` ends in `exec <python> <cua.py> "$@"`: the engine in use.
-    static func fromWrapper(_ path: String) -> EngineLocation? {
-        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { return nil }
-        for line in text.split(separator: "\n") where line.hasPrefix("exec ") {
-            var words = shellWords(String(line.dropFirst(5)))
-            if words.last == "$@" { words.removeLast() }
-            guard words.count == 2 else { continue }
-            let files = FileManager.default
-            if files.isExecutableFile(atPath: words[0]), files.isReadableFile(atPath: words[1]),
-               words[1].hasSuffix(".py") {
-                return EngineLocation(python: words[0], script: words[1], source: "service")
-            }
-        }
-        return nil
-    }
-
-    /// Words of a line a shell would see, for the quoting `shlex.quote` produces.
-    static func shellWords(_ line: String) -> [String] {
-        var words: [String] = []
-        var word = ""
-        var quote: Character?
-        var started = false
-        for character in line {
-            if let open = quote {
-                if character == open { quote = nil } else { word.append(character) }
-            } else if character == "'" || character == "\"" {
-                quote = character
-                started = true
-            } else if character == " " {
-                if started || !word.isEmpty { words.append(word) }
-                word = ""
-                started = false
-            } else {
-                word.append(character)
-            }
-        }
-        if started || !word.isEmpty { words.append(word) }
-        return words
+        throw ConsoleEngineError.notFound
     }
 
     /// `text` as one word of a shell command line.
@@ -163,8 +103,8 @@ struct Engine {
         return try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let process = Process()
-                process.executableURL = URL(fileURLWithPath: location.python)
-                process.arguments = [location.script] + arguments
+                process.executableURL = URL(fileURLWithPath: location.binary)
+                process.arguments = arguments
                 // The engine gets what it needs to find the user's files and nothing
                 // else, so it uses the default state directory. A console started from a
                 // shell that names another one (a test) manages that one instead.
@@ -238,6 +178,16 @@ struct Engine {
             throw ConsoleEngineError.failed(message.replacingOccurrences(of: "codex-computer-use: ", with: ""))
         }
         return object
+    }
+
+    /// Read-only HTTP LaunchAgent and token file status, queried off the main thread.
+    static func httpStatus() async -> HTTPStatus {
+        let reader = httpStatusReader
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: reader())
+            }
+        }
     }
 
     /// A command whose output is text for a person (`--preflight`, `--stop-daemon`).

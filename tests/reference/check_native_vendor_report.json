@@ -1,0 +1,350 @@
+{
+ "--manage vendor :: half previous": {
+  "arch": {
+   "$placeholder": "HOST_ARCH"
+  },
+  "candidates": [
+   {
+    "node": true,
+    "node_repl": true,
+    "path": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos",
+    "service": true,
+    "usable": true
+   }
+  ],
+  "copySource": "the installed Codex app",
+  "feed": "https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+  "home": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos",
+  "inUse": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos",
+  "previous": null,
+  "provenance": {
+   "fetchedAt": "2026-11-27T10:00:00Z",
+   "origin": "archive",
+   "released": "Fri, 20 Nov 2026",
+   "signatureChecked": true,
+   "verified": true,
+   "version": "26.1120.50957"
+  },
+  "service": {
+   "build": "7",
+   "name": "Codex Computer Use",
+   "path": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos/Codex Computer Use.app",
+   "version": "1.2.3"
+  },
+  "verified": [
+   "26.1120.50957",
+   "26.924.22138"
+  ]
+ },
+ "--manage vendor :: no runtime": {
+  "arch": {
+   "$placeholder": "HOST_ARCH"
+  },
+  "candidates": [
+   {
+    "node": false,
+    "node_repl": false,
+    "path": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos",
+    "service": false,
+    "usable": false
+   }
+  ],
+  "copySource": "the installed Codex app",
+  "feed": "https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+  "home": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos",
+  "inUse": null,
+  "previous": null,
+  "provenance": null,
+  "service": {
+   "build": null,
+   "name": null,
+   "path": null,
+   "version": null
+  },
+  "verified": [
+   "26.1120.50957",
+   "26.924.22138"
+  ]
+ },
+ "--manage vendor :: one in use and one kept": {
+  "arch": {
+   "$placeholder": "HOST_ARCH"
+  },
+  "candidates": [
+   {
+    "node": true,
+    "node_repl": true,
+    "path": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos",
+    "service": true,
+    "usable": true
+   }
+  ],
+  "copySource": "the installed Codex app",
+  "feed": "https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+  "home": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos",
+  "inUse": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos",
+  "previous": {
+   "build": "7",
+   "path": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos.previous",
+   "provenance": null,
+   "version": "1.2.3"
+  },
+  "provenance": {
+   "fetchedAt": "2026-11-27T10:00:00Z",
+   "origin": "archive",
+   "released": "Fri, 20 Nov 2026",
+   "signatureChecked": true,
+   "verified": true,
+   "version": "26.1120.50957"
+  },
+  "service": {
+   "build": "7",
+   "name": "Codex Computer Use",
+   "path": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos/Codex Computer Use.app",
+   "version": "1.2.3"
+  },
+  "verified": [
+   "26.1120.50957",
+   "26.924.22138"
+  ]
+ },
+ "--manage vendor :: part of one": {
+  "arch": {
+   "$placeholder": "HOST_ARCH"
+  },
+  "candidates": [
+   {
+    "node": false,
+    "node_repl": true,
+    "path": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos",
+    "service": true,
+    "usable": false
+   }
+  ],
+  "copySource": "the installed Codex app",
+  "feed": "https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+  "home": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos",
+  "inUse": null,
+  "previous": null,
+  "provenance": null,
+  "service": {
+   "build": "7",
+   "name": "Codex Computer Use",
+   "path": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos/Codex Computer Use.app",
+   "version": "1.2.3"
+  },
+  "verified": [
+   "26.1120.50957",
+   "26.924.22138"
+  ]
+ },
+ "--vendor :: no runtime": {
+  "$type": "tuple",
+  "items": [
+   0,
+   "resolved: (none)\n\nuse    service  node_repl  node   path\n       no       no         no     {{WORK}}/vendor-home/.codex-computer-use/vendor/macos\n\nNo runtime is installed.\n  Download one from OpenAI's distribution feed:\n    <entry> --fetch-vendor\n  or copy it from an installed Codex app:\n    <entry> --install-vendor\n"
+  ]
+ },
+ "--vendor :: one in use and one kept": {
+  "$type": "tuple",
+  "items": [
+   0,
+   "resolved: {{WORK}}/vendor-home/.codex-computer-use/vendor/macos\n\nuse    service  node_repl  node   path\n<-     yes      yes        yes    {{WORK}}/vendor-home/.codex-computer-use/vendor/macos\n"
+  ]
+ },
+ "--vendor :: part of one": {
+  "$type": "tuple",
+  "items": [
+   0,
+   "resolved: (none)\n\nuse    service  node_repl  node   path\n       yes      yes        no     {{WORK}}/vendor-home/.codex-computer-use/vendor/macos\n\nNo runtime is installed.\n  Download one from OpenAI's distribution feed:\n    <entry> --fetch-vendor\n  or copy it from an installed Codex app:\n    <entry> --install-vendor\n"
+  ]
+ },
+ "cli refusal :: install-vendor existing": {
+  "$type": "tuple",
+  "items": [
+   1,
+   {
+    "$type": "bytes_utf8",
+    "text": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos/Codex Computer Use.app already exists; pass --force to replace it\n"
+   },
+   {
+    "$type": "bytes_utf8",
+    "text": ""
+   }
+  ]
+ },
+ "cli refusal :: restore-vendor absent": {
+  "$type": "tuple",
+  "items": [
+   1,
+   {
+    "$type": "bytes_utf8",
+    "text": "no previous runtime is kept at {{WORK}}/absent-tree.previous\n"
+   },
+   {
+    "$type": "bytes_utf8",
+    "text": ""
+   }
+  ]
+ },
+ "origin :: 00 home_tree (no runtime)": {
+  "missing": [],
+  "origin": "the installed Codex app",
+  "source": [
+   "the installed Codex app",
+   "{{WORK}}/installed/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
+   "{{WORK}}/installed/ChatGPT.app/Contents/Resources/cua_node/bin"
+  ]
+ },
+ "origin :: 01 ~/elsewhere (no runtime)": {
+  "missing": [],
+  "origin": "the installed Codex app",
+  "source": [
+   "the installed Codex app",
+   "{{WORK}}/installed/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
+   "{{WORK}}/installed/ChatGPT.app/Contents/Resources/cua_node/bin"
+  ]
+ },
+ "origin :: 02 work/x/../y (part of one)": {
+  "missing": [],
+  "origin": "the installed Codex app",
+  "source": [
+   "the installed Codex app",
+   "{{WORK}}/installed/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
+   "{{WORK}}/installed/ChatGPT.app/Contents/Resources/cua_node/bin"
+  ]
+ },
+ "origin :: 03 home_tree (complete)": {
+  "missing": [],
+  "origin": "the installed Codex app",
+  "source": [
+   "the installed Codex app",
+   "{{WORK}}/installed/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
+   "{{WORK}}/installed/ChatGPT.app/Contents/Resources/cua_node/bin"
+  ]
+ },
+ "origin :: 04 work/elsewhere (complete)": {
+  "missing": [],
+  "origin": "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos",
+  "source": [
+   "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos",
+   "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos/Codex Computer Use.app",
+   "{{WORK}}/vendor-home/.codex-computer-use/vendor/macos/bin"
+  ]
+ },
+ "origin :: 05 ~/.codex-computer-use/vendor/macos/ (complete)": {
+  "missing": [],
+  "origin": "the installed Codex app",
+  "source": [
+   "the installed Codex app",
+   "{{WORK}}/installed/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
+   "{{WORK}}/installed/ChatGPT.app/Contents/Resources/cua_node/bin"
+  ]
+ },
+ "provenance-read": [
+  {
+   "fetchedAt": "t",
+   "origin": "archive",
+   "released": "d",
+   "signatureChecked": true,
+   "verified": true,
+   "version": "26.1120.50957"
+  },
+  {
+   "fetchedAt": null,
+   "origin": null,
+   "released": null,
+   "signatureChecked": false,
+   "verified": false,
+   "version": "0.0.1"
+  },
+  {
+   "fetchedAt": null,
+   "origin": null,
+   "released": null,
+   "signatureChecked": false,
+   "verified": false,
+   "version": null
+  },
+  null,
+  null,
+  null,
+  null,
+  {
+   "fetchedAt": null,
+   "origin": null,
+   "released": null,
+   "signatureChecked": false,
+   "verified": false,
+   "version": null
+  },
+  null,
+  null,
+  {
+   "fetchedAt": null,
+   "origin": null,
+   "released": null,
+   "signatureChecked": true,
+   "verified": false,
+   "version": null
+  },
+  {
+   "fetchedAt": null,
+   "origin": null,
+   "released": null,
+   "signatureChecked": false,
+   "verified": false,
+   "version": null
+  },
+  {
+   "fetchedAt": 7,
+   "origin": [
+    "a"
+   ],
+   "released": null,
+   "signatureChecked": false,
+   "verified": false,
+   "version": 5
+  },
+  null
+ ],
+ "provenance-read absent": null,
+ "provenance-write": {
+  "bytes": {
+   "$type": "bytes_utf8",
+   "text": "{\n  \"app\": {\n    \"build\": \"30866\",\n    \"bundle_id\": \"com.openai.codex\",\n    \"version\": \"26.1120.50957\"\n  },\n  \"components\": {\n    \"Codex Computer Use.app\": {\n      \"identifier\": null,\n      \"team\": \"2DC432GLL2\"\n    },\n    \"bin/node\": {\n      \"identifier\": \"node\",\n      \"team\": \"2DC432GLL2\"\n    }\n  },\n  \"expected_team_id\": \"2DC432GLL2\",\n  \"feed\": {\n    \"release_date\": \"Fri, 20 Nov 2026 18:22:11 +0000\",\n    \"url\": \"https://persistent.oaistatic.com/codex-app-prod/appcast.xml\",\n    \"verified_pin\": true,\n    \"version\": \"26.1120.50957\"\n  },\n  \"fetched_at\": \"<now>\",\n  \"origin\": {\n    \"kind\": \"archive\",\n    \"path\": \"/tmp/caf\\u00e9/a.zip\",\n    \"url\": \"https://example.invalid/codex-app-prod/a.zip\"\n  },\n  \"signature\": {\n    \"checked\": true,\n    \"ed_signature\": \"c2lnbmVk\",\n    \"ok\": true,\n    \"pubkey\": \"mNfr1v9t63BfgDtlw4C8lRvSY6uMggIXABDOCi3tS6k=\"\n  },\n  \"tool\": \"codex-computer-use\",\n  \"tool_version\": \"1.0.0\"\n}\n"
+  },
+  "log": [
+   "wrote {{WORK}}/recorded/provenance.json"
+  ]
+ },
+ "runtime-replaced": [
+  {
+   "retired": true
+  },
+  {
+   "retired": true
+  },
+  {
+   "retired": true
+  },
+  {
+   "retired": true
+  },
+  {
+   "retired": true
+  },
+  {
+   "retired": false
+  },
+  {
+   "retired": false
+  },
+  {
+   "retired": false
+  },
+  {
+   "retired": false
+  }
+ ]
+}

@@ -1,0 +1,777 @@
+{
+ "a path under ~ :: empty-lsof": {
+  "browsers": [],
+  "holders": {},
+  "plugin": {
+   "host": "{{WORK_REAL}}/homes/tilde/host",
+   "source": "{{TMPDIR_REAL}}",
+   "version": "T"
+  },
+  "report": {
+   "browserApps": [],
+   "browserHosts": 0,
+   "browserPlugin": "{{TMPDIR_REAL}}",
+   "browserPluginVersion": "T"
+  },
+  "sockets": []
+ },
+ "a path under ~ :: nowhere": {
+  "browsers": [],
+  "holders": {},
+  "plugin": {
+   "host": "{{WORK_REAL}}/homes/tilde/host",
+   "source": "{{TMPDIR_REAL}}",
+   "version": "T"
+  },
+  "report": {
+   "browserApps": [],
+   "browserHosts": 0,
+   "browserPlugin": "{{TMPDIR_REAL}}",
+   "browserPluginVersion": "T"
+  },
+  "sockets": []
+ },
+ "a path under ~ :: sockets": {
+  "browsers": [
+   {
+    "$placeholder": "SELF_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "SELF_APP"
+   }
+  ],
+  "holders": {
+   "{{WORK}}/sockets/missing.sock": [
+    "Extension-Host helper",
+    "x"
+   ],
+   "{{WORK}}/sockets/new.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/notes.txt": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/old.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/other.sock": [
+    "node",
+    "2"
+   ],
+   "{{WORK}}/sockets/twin-a.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/twin-b.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ]
+  },
+  "plugin": {
+   "host": "{{WORK_REAL}}/homes/tilde/host",
+   "source": "{{TMPDIR_REAL}}",
+   "version": "T"
+  },
+  "report": {
+   "browserApps": {
+    "$placeholder": "BROWSER_APPS"
+   },
+   "browserHosts": 4,
+   "browserPlugin": "{{TMPDIR_REAL}}",
+   "browserPluginVersion": "T"
+  },
+  "sockets": [
+   "{{WORK}}/sockets/twin-a.sock",
+   "{{WORK}}/sockets/twin-b.sock",
+   "{{WORK}}/sockets/new.sock",
+   "{{WORK}}/sockets/old.sock"
+  ]
+ },
+ "a path under ~ :: sockets/": {
+  "browsers": [
+   {
+    "$placeholder": "SELF_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "SELF_APP"
+   }
+  ],
+  "holders": {
+   "{{WORK}}/sockets/missing.sock": [
+    "Extension-Host helper",
+    "x"
+   ],
+   "{{WORK}}/sockets/new.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/notes.txt": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/old.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/other.sock": [
+    "node",
+    "2"
+   ],
+   "{{WORK}}/sockets/twin-a.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/twin-b.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ]
+  },
+  "plugin": {
+   "host": "{{WORK_REAL}}/homes/tilde/host",
+   "source": "{{TMPDIR_REAL}}",
+   "version": "T"
+  },
+  "report": {
+   "browserApps": {
+    "$placeholder": "BROWSER_APPS"
+   },
+   "browserHosts": 4,
+   "browserPlugin": "{{TMPDIR_REAL}}",
+   "browserPluginVersion": "T"
+  },
+  "sockets": [
+   "{{WORK}}/sockets/twin-a.sock",
+   "{{WORK}}/sockets/twin-b.sock",
+   "{{WORK}}/sockets/new.sock",
+   "{{WORK}}/sockets/old.sock"
+  ]
+ },
+ "a registry that names no file :: empty-lsof": {
+  "browsers": [],
+  "holders": {},
+  "plugin": null,
+  "report": {
+   "browserApps": [],
+   "browserHosts": 0,
+   "browserPlugin": "(not installed)",
+   "browserPluginVersion": null
+  },
+  "sockets": []
+ },
+ "a registry that names no file :: nowhere": {
+  "browsers": [],
+  "holders": {},
+  "plugin": null,
+  "report": {
+   "browserApps": [],
+   "browserHosts": 0,
+   "browserPlugin": "(not installed)",
+   "browserPluginVersion": null
+  },
+  "sockets": []
+ },
+ "a registry that names no file :: sockets": {
+  "browsers": [
+   {
+    "$placeholder": "SELF_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "SELF_APP"
+   }
+  ],
+  "holders": {
+   "{{WORK}}/sockets/missing.sock": [
+    "Extension-Host helper",
+    "x"
+   ],
+   "{{WORK}}/sockets/new.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/notes.txt": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/old.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/other.sock": [
+    "node",
+    "2"
+   ],
+   "{{WORK}}/sockets/twin-a.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/twin-b.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ]
+  },
+  "plugin": null,
+  "report": {
+   "browserApps": [],
+   "browserHosts": 0,
+   "browserPlugin": "(not installed)",
+   "browserPluginVersion": null
+  },
+  "sockets": [
+   "{{WORK}}/sockets/twin-a.sock",
+   "{{WORK}}/sockets/twin-b.sock",
+   "{{WORK}}/sockets/new.sock",
+   "{{WORK}}/sockets/old.sock"
+  ]
+ },
+ "a registry that names no file :: sockets/": {
+  "browsers": [
+   {
+    "$placeholder": "SELF_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "SELF_APP"
+   }
+  ],
+  "holders": {
+   "{{WORK}}/sockets/missing.sock": [
+    "Extension-Host helper",
+    "x"
+   ],
+   "{{WORK}}/sockets/new.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/notes.txt": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/old.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/other.sock": [
+    "node",
+    "2"
+   ],
+   "{{WORK}}/sockets/twin-a.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/twin-b.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ]
+  },
+  "plugin": null,
+  "report": {
+   "browserApps": [],
+   "browserHosts": 0,
+   "browserPlugin": "(not installed)",
+   "browserPluginVersion": null
+  },
+  "sockets": [
+   "{{WORK}}/sockets/twin-a.sock",
+   "{{WORK}}/sockets/twin-b.sock",
+   "{{WORK}}/sockets/new.sock",
+   "{{WORK}}/sockets/old.sock"
+  ]
+ },
+ "extension host name matching agrees on combining marks and ZWJ": [
+  "{{WORK}}/uni-sockets/chrome-comb.sock",
+  "{{WORK}}/uni-sockets/comb.sock",
+  "{{WORK}}/uni-sockets/zwj.sock"
+ ],
+ "no plugin at all :: empty-lsof": {
+  "browsers": [],
+  "holders": {},
+  "plugin": null,
+  "report": {
+   "browserApps": [],
+   "browserHosts": 0,
+   "browserPlugin": "(not installed)",
+   "browserPluginVersion": null
+  },
+  "sockets": []
+ },
+ "no plugin at all :: nowhere": {
+  "browsers": [],
+  "holders": {},
+  "plugin": null,
+  "report": {
+   "browserApps": [],
+   "browserHosts": 0,
+   "browserPlugin": "(not installed)",
+   "browserPluginVersion": null
+  },
+  "sockets": []
+ },
+ "no plugin at all :: sockets": {
+  "browsers": [
+   {
+    "$placeholder": "SELF_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "SELF_APP"
+   }
+  ],
+  "holders": {
+   "{{WORK}}/sockets/missing.sock": [
+    "Extension-Host helper",
+    "x"
+   ],
+   "{{WORK}}/sockets/new.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/notes.txt": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/old.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/other.sock": [
+    "node",
+    "2"
+   ],
+   "{{WORK}}/sockets/twin-a.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/twin-b.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ]
+  },
+  "plugin": null,
+  "report": {
+   "browserApps": [],
+   "browserHosts": 0,
+   "browserPlugin": "(not installed)",
+   "browserPluginVersion": null
+  },
+  "sockets": [
+   "{{WORK}}/sockets/twin-a.sock",
+   "{{WORK}}/sockets/twin-b.sock",
+   "{{WORK}}/sockets/new.sock",
+   "{{WORK}}/sockets/old.sock"
+  ]
+ },
+ "no plugin at all :: sockets/": {
+  "browsers": [
+   {
+    "$placeholder": "SELF_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "SELF_APP"
+   }
+  ],
+  "holders": {
+   "{{WORK}}/sockets/missing.sock": [
+    "Extension-Host helper",
+    "x"
+   ],
+   "{{WORK}}/sockets/new.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/notes.txt": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/old.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/other.sock": [
+    "node",
+    "2"
+   ],
+   "{{WORK}}/sockets/twin-a.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/twin-b.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ]
+  },
+  "plugin": null,
+  "report": {
+   "browserApps": [],
+   "browserHosts": 0,
+   "browserPlugin": "(not installed)",
+   "browserPluginVersion": null
+  },
+  "sockets": [
+   "{{WORK}}/sockets/twin-a.sock",
+   "{{WORK}}/sockets/twin-b.sock",
+   "{{WORK}}/sockets/new.sock",
+   "{{WORK}}/sockets/old.sock"
+  ]
+ },
+ "only the cache :: empty-lsof": {
+  "browsers": [],
+  "holders": {},
+  "plugin": {
+   "host": "{{WORK_REAL}}/homes/cache/.codex/plugins/cache/openai/chrome/26.1120/extension-host/macos/arm64/ChatGPT for Chrome",
+   "source": "{{WORK_REAL}}/homes/cache/.codex/plugins/cache/openai/chrome/26.1120",
+   "version": "26.1120"
+  },
+  "report": {
+   "browserApps": [],
+   "browserHosts": 0,
+   "browserPlugin": "{{WORK_REAL}}/homes/cache/.codex/plugins/cache/openai/chrome/26.1120",
+   "browserPluginVersion": "26.1120"
+  },
+  "sockets": []
+ },
+ "only the cache :: nowhere": {
+  "browsers": [],
+  "holders": {},
+  "plugin": {
+   "host": "{{WORK_REAL}}/homes/cache/.codex/plugins/cache/openai/chrome/26.1120/extension-host/macos/arm64/ChatGPT for Chrome",
+   "source": "{{WORK_REAL}}/homes/cache/.codex/plugins/cache/openai/chrome/26.1120",
+   "version": "26.1120"
+  },
+  "report": {
+   "browserApps": [],
+   "browserHosts": 0,
+   "browserPlugin": "{{WORK_REAL}}/homes/cache/.codex/plugins/cache/openai/chrome/26.1120",
+   "browserPluginVersion": "26.1120"
+  },
+  "sockets": []
+ },
+ "only the cache :: sockets": {
+  "browsers": [
+   {
+    "$placeholder": "SELF_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "SELF_APP"
+   }
+  ],
+  "holders": {
+   "{{WORK}}/sockets/missing.sock": [
+    "Extension-Host helper",
+    "x"
+   ],
+   "{{WORK}}/sockets/new.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/notes.txt": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/old.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/other.sock": [
+    "node",
+    "2"
+   ],
+   "{{WORK}}/sockets/twin-a.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/twin-b.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ]
+  },
+  "plugin": {
+   "host": "{{WORK_REAL}}/homes/cache/.codex/plugins/cache/openai/chrome/26.1120/extension-host/macos/arm64/ChatGPT for Chrome",
+   "source": "{{WORK_REAL}}/homes/cache/.codex/plugins/cache/openai/chrome/26.1120",
+   "version": "26.1120"
+  },
+  "report": {
+   "browserApps": {
+    "$placeholder": "BROWSER_APPS"
+   },
+   "browserHosts": 4,
+   "browserPlugin": "{{WORK_REAL}}/homes/cache/.codex/plugins/cache/openai/chrome/26.1120",
+   "browserPluginVersion": "26.1120"
+  },
+  "sockets": [
+   "{{WORK}}/sockets/twin-a.sock",
+   "{{WORK}}/sockets/twin-b.sock",
+   "{{WORK}}/sockets/new.sock",
+   "{{WORK}}/sockets/old.sock"
+  ]
+ },
+ "only the cache :: sockets/": {
+  "browsers": [
+   {
+    "$placeholder": "SELF_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "SELF_APP"
+   }
+  ],
+  "holders": {
+   "{{WORK}}/sockets/missing.sock": [
+    "Extension-Host helper",
+    "x"
+   ],
+   "{{WORK}}/sockets/new.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/notes.txt": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/old.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/other.sock": [
+    "node",
+    "2"
+   ],
+   "{{WORK}}/sockets/twin-a.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/twin-b.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ]
+  },
+  "plugin": {
+   "host": "{{WORK_REAL}}/homes/cache/.codex/plugins/cache/openai/chrome/26.1120/extension-host/macos/arm64/ChatGPT for Chrome",
+   "source": "{{WORK_REAL}}/homes/cache/.codex/plugins/cache/openai/chrome/26.1120",
+   "version": "26.1120"
+  },
+  "report": {
+   "browserApps": {
+    "$placeholder": "BROWSER_APPS"
+   },
+   "browserHosts": 4,
+   "browserPlugin": "{{WORK_REAL}}/homes/cache/.codex/plugins/cache/openai/chrome/26.1120",
+   "browserPluginVersion": "26.1120"
+  },
+  "sockets": [
+   "{{WORK}}/sockets/twin-a.sock",
+   "{{WORK}}/sockets/twin-b.sock",
+   "{{WORK}}/sockets/new.sock",
+   "{{WORK}}/sockets/old.sock"
+  ]
+ },
+ "the registry's newest entry that is there, through a link :: empty-lsof": {
+  "browsers": [],
+  "holders": {},
+  "plugin": {
+   "host": "{{WORK_REAL}}/homes/registry/.codex/plugins/cache/openai/chrome/24.0101/extension-host/macos/arm64/ChatGPT for Chrome",
+   "source": "{{WORK_REAL}}/homes/registry/.codex/plugins/cache/openai/chrome/24.0101",
+   "version": "24.0101"
+  },
+  "report": {
+   "browserApps": [],
+   "browserHosts": 0,
+   "browserPlugin": "{{WORK_REAL}}/homes/registry/.codex/plugins/cache/openai/chrome/24.0101",
+   "browserPluginVersion": "24.0101"
+  },
+  "sockets": []
+ },
+ "the registry's newest entry that is there, through a link :: nowhere": {
+  "browsers": [],
+  "holders": {},
+  "plugin": {
+   "host": "{{WORK_REAL}}/homes/registry/.codex/plugins/cache/openai/chrome/24.0101/extension-host/macos/arm64/ChatGPT for Chrome",
+   "source": "{{WORK_REAL}}/homes/registry/.codex/plugins/cache/openai/chrome/24.0101",
+   "version": "24.0101"
+  },
+  "report": {
+   "browserApps": [],
+   "browserHosts": 0,
+   "browserPlugin": "{{WORK_REAL}}/homes/registry/.codex/plugins/cache/openai/chrome/24.0101",
+   "browserPluginVersion": "24.0101"
+  },
+  "sockets": []
+ },
+ "the registry's newest entry that is there, through a link :: sockets": {
+  "browsers": [
+   {
+    "$placeholder": "SELF_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "SELF_APP"
+   }
+  ],
+  "holders": {
+   "{{WORK}}/sockets/missing.sock": [
+    "Extension-Host helper",
+    "x"
+   ],
+   "{{WORK}}/sockets/new.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/notes.txt": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/old.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/other.sock": [
+    "node",
+    "2"
+   ],
+   "{{WORK}}/sockets/twin-a.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/twin-b.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ]
+  },
+  "plugin": {
+   "host": "{{WORK_REAL}}/homes/registry/.codex/plugins/cache/openai/chrome/24.0101/extension-host/macos/arm64/ChatGPT for Chrome",
+   "source": "{{WORK_REAL}}/homes/registry/.codex/plugins/cache/openai/chrome/24.0101",
+   "version": "24.0101"
+  },
+  "report": {
+   "browserApps": {
+    "$placeholder": "BROWSER_APPS"
+   },
+   "browserHosts": 4,
+   "browserPlugin": "{{WORK_REAL}}/homes/registry/.codex/plugins/cache/openai/chrome/24.0101",
+   "browserPluginVersion": "24.0101"
+  },
+  "sockets": [
+   "{{WORK}}/sockets/twin-a.sock",
+   "{{WORK}}/sockets/twin-b.sock",
+   "{{WORK}}/sockets/new.sock",
+   "{{WORK}}/sockets/old.sock"
+  ]
+ },
+ "the registry's newest entry that is there, through a link :: sockets/": {
+  "browsers": [
+   {
+    "$placeholder": "SELF_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "CHILD_APP"
+   },
+   {
+    "$placeholder": "SELF_APP"
+   }
+  ],
+  "holders": {
+   "{{WORK}}/sockets/missing.sock": [
+    "Extension-Host helper",
+    "x"
+   ],
+   "{{WORK}}/sockets/new.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/notes.txt": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ],
+   "{{WORK}}/sockets/old.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/other.sock": [
+    "node",
+    "2"
+   ],
+   "{{WORK}}/sockets/twin-a.sock": [
+    "ChatGPT for Chrome",
+    "{{CHILD_PID}}"
+   ],
+   "{{WORK}}/sockets/twin-b.sock": [
+    "codex-chrome-native-HOST",
+    "{{PID}}"
+   ]
+  },
+  "plugin": {
+   "host": "{{WORK_REAL}}/homes/registry/.codex/plugins/cache/openai/chrome/24.0101/extension-host/macos/arm64/ChatGPT for Chrome",
+   "source": "{{WORK_REAL}}/homes/registry/.codex/plugins/cache/openai/chrome/24.0101",
+   "version": "24.0101"
+  },
+  "report": {
+   "browserApps": {
+    "$placeholder": "BROWSER_APPS"
+   },
+   "browserHosts": 4,
+   "browserPlugin": "{{WORK_REAL}}/homes/registry/.codex/plugins/cache/openai/chrome/24.0101",
+   "browserPluginVersion": "24.0101"
+  },
+  "sockets": [
+   "{{WORK}}/sockets/twin-a.sock",
+   "{{WORK}}/sockets/twin-b.sock",
+   "{{WORK}}/sockets/new.sock",
+   "{{WORK}}/sockets/old.sock"
+  ]
+ }
+}

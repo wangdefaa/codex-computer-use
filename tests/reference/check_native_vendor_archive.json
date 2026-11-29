@@ -1,0 +1,237 @@
+{
+ "extract :: ChatGPT-darwin-arm64-26.1120.50957.zip": {
+  "$type": "tuple",
+  "items": [
+   {
+    "app": "<workdir>/ChatGPT.app",
+    "log": [
+     "extracting the runtime from ChatGPT-darwin-arm64-26.1120.50957.zip"
+    ]
+   },
+   [
+    "ChatGPT.app/Contents/Info.plist",
+    "ChatGPT.app/Contents/Resources/cua_node/bin/node",
+    "ChatGPT.app/Contents/Resources/cua_node/bin/node_repl",
+    "ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/Contents/Info.plist",
+    "ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
+    "ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/Contents/Resources/note.txt"
+   ]
+  ]
+ },
+ "extract :: appless.zip": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "fetch-vendor: unzip failed (11): caution: filename not matched:  ChatGPT.app/Contents/Info.plist\ncaution: filename not matched:  ChatGPT.app/Contents/Resources/cua_node/bin/node\ncaution: filename not matched:  ChatGPT.app/Contents/Resources/cua_node/bin/node_repl\ncaution: filename not matched:  ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/*\n  is {{WORK}}/shipped/appless.zip a Codex app archive?",
+    "log": [
+     "extracting the runtime from appless.zip"
+    ]
+   },
+   []
+  ]
+ },
+ "extract :: missing.zip": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "fetch-vendor: unzip failed (9): unzip:  cannot find or open {{WORK}}/shipped/missing.zip, {{WORK}}/shipped/missing.zip.zip or {{WORK}}/shipped/missing.zip.ZIP.\n  is {{WORK}}/shipped/missing.zip a Codex app archive?",
+    "log": [
+     "extracting the runtime from missing.zip"
+    ]
+   },
+   []
+  ]
+ },
+ "extract :: not.zip": {
+  "$type": "tuple",
+  "items": [
+   {
+    "died": "fetch-vendor: unzip failed (9): [{{WORK}}/shipped/not.zip]\n  End-of-central-directory signature not found.  Either this file is not\n  a zipfile, or it constitutes one disk of a multi-part archive.  In the\n  latter case the central directory and zipfile comment will be found on\n  the last disk(s) of this archive.\nunzip:  cannot find zipfile directory in one of {{WORK}}/shipped/not.zip or\n        {{WORK}}/shipped/not.zip.zip, and cannot find {{WORK}}/shipped/not.zip.ZIP, period.\n  is {{WORK}}/shipped/not.zip a Codex app archive?",
+    "log": [
+     "extracting the runtime from not.zip"
+    ]
+   },
+   []
+  ]
+ },
+ "source-app :: an odd identifier :: ": {
+  "died": "fetch-vendor: unexpected bundle identifier 5; expected 'com.openai.codex'.\n  This does not look like a Codex build.",
+  "log": [
+   "source app: 5 version 26.1120.50957 (build 30866)"
+  ]
+ },
+ "source-app :: an odd identifier :: (local archive)": {
+  "died": "fetch-vendor: unexpected bundle identifier 5; expected 'com.openai.codex'.\n  This does not look like a Codex build.",
+  "log": [
+   "source app: 5 version 26.1120.50957 (build 30866)"
+  ]
+ },
+ "source-app :: an odd identifier :: 26.1120.50957": {
+  "died": "fetch-vendor: unexpected bundle identifier 5; expected 'com.openai.codex'.\n  This does not look like a Codex build.",
+  "log": [
+   "source app: 5 version 26.1120.50957 (build 30866)"
+  ]
+ },
+ "source-app :: an odd identifier :: 9.9": {
+  "died": "fetch-vendor: unexpected bundle identifier 5; expected 'com.openai.codex'.\n  This does not look like a Codex build.",
+  "log": [
+   "source app: 5 version 26.1120.50957 (build 30866)"
+  ]
+ },
+ "source-app :: another app :: ": {
+  "died": "fetch-vendor: unexpected bundle identifier 'com.openai.chat'; expected 'com.openai.codex'.\n  This does not look like a Codex build.",
+  "log": [
+   "source app: com.openai.chat version 26.1120.50957 (build 30866)"
+  ]
+ },
+ "source-app :: another app :: (local archive)": {
+  "died": "fetch-vendor: unexpected bundle identifier 'com.openai.chat'; expected 'com.openai.codex'.\n  This does not look like a Codex build.",
+  "log": [
+   "source app: com.openai.chat version 26.1120.50957 (build 30866)"
+  ]
+ },
+ "source-app :: another app :: 26.1120.50957": {
+  "died": "fetch-vendor: unexpected bundle identifier 'com.openai.chat'; expected 'com.openai.codex'.\n  This does not look like a Codex build.",
+  "log": [
+   "source app: com.openai.chat version 26.1120.50957 (build 30866)"
+  ]
+ },
+ "source-app :: another app :: 9.9": {
+  "died": "fetch-vendor: unexpected bundle identifier 'com.openai.chat'; expected 'com.openai.codex'.\n  This does not look like a Codex build.",
+  "log": [
+   "source app: com.openai.chat version 26.1120.50957 (build 30866)"
+  ]
+ },
+ "source-app :: codex :: ": {
+  "died": "fetch-vendor: version mismatch: archive contains 26.1120.50957, the feed said ",
+  "log": [
+   "source app: com.openai.codex version 26.1120.50957 (build 30866)"
+  ]
+ },
+ "source-app :: codex :: (local archive)": {
+  "app": {
+   "build": "30866",
+   "bundle_id": "com.openai.codex",
+   "version": "26.1120.50957"
+  },
+  "log": [
+   "source app: com.openai.codex version 26.1120.50957 (build 30866)"
+  ]
+ },
+ "source-app :: codex :: 26.1120.50957": {
+  "app": {
+   "build": "30866",
+   "bundle_id": "com.openai.codex",
+   "version": "26.1120.50957"
+  },
+  "log": [
+   "source app: com.openai.codex version 26.1120.50957 (build 30866)"
+  ]
+ },
+ "source-app :: codex :: 9.9": {
+  "died": "fetch-vendor: version mismatch: archive contains 26.1120.50957, the feed said 9.9",
+  "log": [
+   "source app: com.openai.codex version 26.1120.50957 (build 30866)"
+  ]
+ },
+ "source-app :: empty :: ": {
+  "died": "fetch-vendor: unexpected bundle identifier None; expected 'com.openai.codex'.\n  This does not look like a Codex build.",
+  "log": [
+   "source app: ? version ? (build ?)"
+  ]
+ },
+ "source-app :: empty :: (local archive)": {
+  "died": "fetch-vendor: unexpected bundle identifier None; expected 'com.openai.codex'.\n  This does not look like a Codex build.",
+  "log": [
+   "source app: ? version ? (build ?)"
+  ]
+ },
+ "source-app :: empty :: 26.1120.50957": {
+  "died": "fetch-vendor: unexpected bundle identifier None; expected 'com.openai.codex'.\n  This does not look like a Codex build.",
+  "log": [
+   "source app: ? version ? (build ?)"
+  ]
+ },
+ "source-app :: empty :: 9.9": {
+  "died": "fetch-vendor: unexpected bundle identifier None; expected 'com.openai.codex'.\n  This does not look like a Codex build.",
+  "log": [
+   "source app: ? version ? (build ?)"
+  ]
+ },
+ "source-app :: no version :: ": {
+  "app": {
+   "build": "30866",
+   "bundle_id": "com.openai.codex",
+   "version": null
+  },
+  "log": [
+   "source app: com.openai.codex version ? (build 30866)"
+  ]
+ },
+ "source-app :: no version :: (local archive)": {
+  "app": {
+   "build": "30866",
+   "bundle_id": "com.openai.codex",
+   "version": null
+  },
+  "log": [
+   "source app: com.openai.codex version ? (build 30866)"
+  ]
+ },
+ "source-app :: no version :: 26.1120.50957": {
+  "app": {
+   "build": "30866",
+   "bundle_id": "com.openai.codex",
+   "version": null
+  },
+  "log": [
+   "source app: com.openai.codex version ? (build 30866)"
+  ]
+ },
+ "source-app :: no version :: 9.9": {
+  "app": {
+   "build": "30866",
+   "bundle_id": "com.openai.codex",
+   "version": null
+  },
+  "log": [
+   "source app: com.openai.codex version ? (build 30866)"
+  ]
+ },
+ "source-app :: numbers :: ": {
+  "died": "fetch-vendor: version mismatch: archive contains 26.5, the feed said ",
+  "log": [
+   "source app: com.openai.codex version 26.5 (build 30866)"
+  ]
+ },
+ "source-app :: numbers :: (local archive)": {
+  "app": {
+   "build": 30866,
+   "bundle_id": "com.openai.codex",
+   "version": 26.5
+  },
+  "log": [
+   "source app: com.openai.codex version 26.5 (build 30866)"
+  ]
+ },
+ "source-app :: numbers :: 26.1120.50957": {
+  "died": "fetch-vendor: version mismatch: archive contains 26.5, the feed said 26.1120.50957",
+  "log": [
+   "source app: com.openai.codex version 26.5 (build 30866)"
+  ]
+ },
+ "source-app :: numbers :: 9.9": {
+  "died": "fetch-vendor: version mismatch: archive contains 26.5, the feed said 9.9",
+  "log": [
+   "source app: com.openai.codex version 26.5 (build 30866)"
+  ]
+ },
+ "stage_and_install unsigned": {
+  "died": "fetch-vendor: code signature verification failed:\n  - Codex Computer Use.app: signature check failed: {{TMPDIR}}/fetch-vendor-X/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app: code object is not signed at all\n  - SkyComputerUseService: signature check failed: {{TMPDIR}}/fetch-vendor-X/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService: code object is not signed at all\n  - bin/node_repl: signature check failed: {{TMPDIR}}/fetch-vendor-X/ChatGPT.app/Contents/Resources/cua_node/bin/node_repl: code object is not signed at all\n  - bin/node: signature check failed: {{TMPDIR}}/fetch-vendor-X/ChatGPT.app/Contents/Resources/cua_node/bin/node: code object is not signed at all",
+  "log": [
+   "extracting the runtime from ChatGPT-darwin-arm64-26.1120.50957.zip",
+   "source app: com.openai.codex version 26.1120.50957 (build 30866)",
+   "verifying code signatures"
+  ]
+ }
+}

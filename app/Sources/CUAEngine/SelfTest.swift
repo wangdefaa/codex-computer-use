@@ -65,6 +65,7 @@ enum SelfTest {
         manage(scratch)
         vendor(scratch)
         noStandIn(scratch)
+        http(scratch)
 
         Terminal.out(failures == 0 ? "\nall checks passed" : "\n\(failures) check(s) failed")
         return failures == 0 ? 0 : 1
@@ -152,6 +153,36 @@ enum SelfTest {
               Guard.state(in: printed) ?? "(none)")
         check("the service is started on demand and never as anyone's child",
               text.contains("<key>RunAtLoad</key>\n\t<false/>") && text.contains("<key>KeepAlive</key>\n\t<false/>"))
+
+        // A process whose arguments hold the words looked for, and one whose arguments hold
+        // the pattern, as another `pgrep` asking the same would. Neither does anything.
+        let sought = scratch + "/Made Up (1)+[x].app/Contents/MacOS"
+        let asked = Guard.processPattern(sought)
+        func idle(_ argument: String) -> Process? {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/sh")
+            process.arguments = ["-c", "read line; :", "sh", argument]
+            process.standardInput = Pipe()
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            return (try? process.run()) == nil ? nil : process
+        }
+        func found(_ pattern: String) -> [Int32] {
+            (Shell.run([Guard.pgrep, "-f", pattern], timeout: 10)?.out ?? "")
+                .split(whereSeparator: \.isWhitespace).compactMap { Int32($0) }
+        }
+        let asker = idle(asked)
+        usleep(200_000)
+        let nobody = found(asked)
+        let runner = idle(sought)
+        usleep(200_000)
+        let somebody = found(asked)
+        [asker, runner].forEach { $0?.terminate() }
+        check("a process is found by the words in its command line, and another one asking is not taken for it",
+              asker != nil && runner != nil && nobody.isEmpty && somebody == [runner?.processIdentifier ?? -1]
+                && Guard.processPattern("/a.b") == "[/]a\\.b" && Guard.processPattern("^x") == "\\^x",
+              "\(asked): \(nobody) then \(somebody), with \(asker?.processIdentifier ?? -1) asking "
+                + "and \(runner?.processIdentifier ?? -1) running")
     }
 
     private static func policy() {
@@ -232,10 +263,19 @@ enum SelfTest {
 
         let approvals = Config.approvalsPath()
         let later = Date().timeIntervalSince1970 + 600, earlier = Date().timeIntervalSince1970 - 600
+        try? JSON.dumps([Config.consoleBundleID: ["until": later]]).write(toFile: approvals, atomically: true, encoding: .utf8)
+        var wideOpen = policy(["mode": "open", "allow": [Config.consoleBundleID]])
+        wideOpen.sessionApprovals[Config.consoleBundleID] = "accepted"
+        let consoleRefusal = denial { try Authorization.authorize(&wideOpen, console, "CUA Console") }
+        check("open mode, the allow list and an approval together do not open the console app",
+              consoleRefusal?.contains("never drives it") == true, consoleRefusal ?? "(granted)")
         try? JSON.dumps(["com.apple.TextEdit": ["until": later]]).write(toFile: approvals, atomically: true, encoding: .utf8)
         check("an approval still in force is honoured", decide(["mode": "ask"], textEdit) != nil)
         try? JSON.dumps(["com.apple.TextEdit": ["until": earlier]]).write(toFile: approvals, atomically: true, encoding: .utf8)
         check("an expired one is not", decide(["mode": "ask"], textEdit) == nil)
+        try? JSON.dumps(["com.apple.TextEdit": "accepted"]).write(toFile: approvals, atomically: true, encoding: .utf8)
+        check("an always-allow left in approvals.json by an earlier version is not honoured",
+              decide(["mode": "ask"], textEdit) == nil && Approvals.load()["com.apple.TextEdit"] == nil)
         try? FileManager.default.removeItem(atPath: approvals)
 
         func lock(_ pid: Int32, until: TimeInterval) {

@@ -1,6 +1,6 @@
 ---
 name: codex-computer-use
-description: Drive real macOS apps through their GUI — read accessibility trees and screenshots, click, type, paste, scroll, drag — and read or drive the user's Chromium browser tabs, using the Computer Use service. Use when a task requires operating a Mac app or web page and no purpose-built CLI, HTTP API, or AppleScript interface exists, or when the task is inherently visual. Works over MCP when the codex-computer-use server is connected, or through the bundled CLI at bin/cua.py when it is not.
+description: Drive real macOS apps through their GUI — read accessibility trees and screenshots, click, type, paste, scroll, drag — and read or drive the user's Chromium browser tabs, using the Computer Use service. Use when a task requires operating a Mac app or web page and no purpose-built CLI, HTTP API, or AppleScript interface exists, or when the task is inherently visual. Works over MCP when the codex-computer-use server is connected, or through the CLI at bin/cua when it is not.
 ---
 
 # Codex Computer Use
@@ -21,11 +21,13 @@ Computer Use is slow, token-hungry and can make irreversible mistakes. Use it wh
 
 ## 2. Health check, always
 
-The entry point is `<skill>/bin/cua.py` (stdlib Python 3, no build step), where `<skill>` is this
-skill's directory. Never invoke its `app-server` mode by hand: that is what the service talks to.
+The entry point is `<skill>/bin/cua`, where `<skill>` is this skill's directory. It is a launcher:
+the engine is the `cua` inside the user's CUA Console.app, and without that app nothing here works
+(the launcher says so; tell the user, see §10). Never invoke its `app-server` mode by hand: that is
+what the service talks to.
 
 ```bash
-CUA="<skill>/bin/cua.py"          # absolute path
+CUA="<skill>/bin/cua"             # absolute path
 "$CUA" --call computer_use_status --json '{}'
 ```
 
@@ -200,7 +202,7 @@ drive it under every policy (`never drives it`) — don't look for a way around 
 `"$CUA" --manage …` is that app's interface: never call it to change the policy or the approvals.
 A policy edit applies to your next call; no restart is needed. When the user points you at the
 copy of this skill inside the app (`CUA Console.app/Contents/Resources/skill/codex-computer-use`),
-that is the same skill: use its `bin/cua.py`.
+that is the same skill: use its `bin/cua`.
 
 System permissions (Accessibility, Screen Recording) belong to `com.openai.sky.CUAService`,
 listed as "ChatGPT Computer Use".
@@ -272,8 +274,10 @@ No confirmation needed for dismissing cookie/ToS banners, downloading, scrolling
 - **What is logged?** Every call, in `~/.codex-computer-use/audit.jsonl`: typed and pasted text
   by length only, pages by host only. Past 1 MB the log moves to `audit.jsonl.1`; nothing older
   is kept. Screenshots reach you directly over MCP and are not stored; the CLI keeps its newest 50.
-- **Why is a `cua.py` process still running?** That is the CLI's daemon (§3). It loosens nothing:
-  every call rereads the policy and asks as usual. `CUA_DAEMON_IDLE=0` turns it off for good.
+- **Why is a `cua` process still running?** `cua --daemon` is the CLI's daemon (§3). It loosens
+  nothing: every call rereads the policy and asks as usual. `CUA_DAEMON_IDLE=0` turns it off for
+  good. `cua --http` is the HTTP listener, there only if the user turned it on; it is theirs to
+  turn off (CUA Console's Status page).
 - **Why is there sometimes a second pointer on screen?** The service draws it, for clicks, scrolls
   and drags only — not for typing or keys. It sits on the window you are working in, so a window
   covered by another hides it, and a one-off CLI call shows it for a blink.
@@ -283,6 +287,8 @@ No confirmation needed for dismissing cookie/ToS banners, downloading, scrolling
 
 ## 10. When the health check fails
 
+0. `CUA Console.app is not installed` — the engine lives in that app. Ask the user to install it
+   (the project's README); do not look for another engine.
 1. `"$CUA" --preflight` — checks every component and the connection end to end, and says what
    is missing.
 2. **No runtime** means installing OpenAI binaries on this Mac, so **ask the user first**, then:

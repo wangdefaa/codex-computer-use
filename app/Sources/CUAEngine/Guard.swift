@@ -211,13 +211,32 @@ enum Guard {
             return true
         }
         guard let app = Config.codexApp() else { return false }
-        return Shell.run([pgrep, "-f", app + "/Contents/MacOS"], timeout: 10)?.status == 0
+        return Shell.run([pgrep, "-f", processPattern(app + "/Contents/MacOS")], timeout: 10)?.status == 0
     }
 
     static func servicePids() -> [Int32] {
-        let found = Shell.run([pgrep, "-f", "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService"],
-                              timeout: 10)?.out ?? ""
+        let asked = processPattern("Codex Computer Use.app/Contents/MacOS/SkyComputerUseService")
+        let found = Shell.run([pgrep, "-f", asked], timeout: 10)?.out ?? ""
         return found.split(whereSeparator: \.isWhitespace).compactMap { Int32($0) }
+    }
+
+    /// `text` as a pattern for `pgrep -f` that finds a command line holding it and no other.
+    /// Every character stands for itself, and the first sits in brackets: a `pgrep` asked the
+    /// same thing by another process at the same moment has this pattern in its own
+    /// arguments, and must not be taken for what is looked for. It was: two status reports
+    /// side by side each saw the Codex app running, and a service where there was none.
+    static func processPattern(_ text: String) -> String {
+        var pattern = ""
+        for (index, character) in text.enumerated() {
+            if index == 0, !"^]\\".contains(character) {
+                pattern += "[\(character)]"
+            } else if "\\.[]{}()*+?^$|".contains(character) {
+                pattern += "\\\(character)"
+            } else {
+                pattern.append(character)
+            }
+        }
+        return pattern
     }
 
     static func serviceBinary() -> String { Config.cuaServiceApp() + "/Contents/MacOS/SkyComputerUseService" }
@@ -263,7 +282,9 @@ enum Guard {
     /// two engines agree byte for byte on a file they both keep up to date: a
     /// different spelling of the same agent would have each of them rewrite it, and
     /// reload the service, after the other.
-    static func agentPlistText() -> String {
+    static func agentPlistText() -> String { plistText(agentPlist()) }
+
+    static func plistText(_ plist: [String: Any]) -> String {
         func escaped(_ text: String) -> String {
             text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
                 .replacingOccurrences(of: ">", with: "&gt;")
@@ -287,7 +308,7 @@ enum Guard {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
             + "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" "
             + "\"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
-            + "<plist version=\"1.0\">\n" + write(agentPlist(), 0) + "</plist>\n"
+            + "<plist version=\"1.0\">\n" + write(plist, 0) + "</plist>\n"
     }
 
     /// Whether the plist on disk describes the agent we want, however it is spelled.

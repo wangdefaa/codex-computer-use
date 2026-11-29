@@ -1,0 +1,27 @@
+{
+ "call result": {
+  "$type": "tuple",
+  "items": [
+   1,
+   true,
+   "app is required"
+  ]
+ },
+ "stale refusal": {
+  "refused": "stale"
+ },
+ "stop-daemon stopped": {
+  "$type": "bytes_utf8",
+  "text": "daemon stopped"
+ },
+ "stop-daemon when none": {
+  "$type": "tuple",
+  "items": [
+   0,
+   {
+    "$type": "bytes_utf8",
+    "text": "no daemon is running"
+   }
+  ]
+ }
+}

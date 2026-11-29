@@ -1,0 +1,1206 @@
+{
+ "parse_appcast main feed": [
+  {
+   "arch": "",
+   "build": "31000",
+   "date": "Tue, 01 Dec 2026 09:00:00 -0800",
+   "ed_signature": "bmV3",
+   "length": 700000000,
+   "min_os": "",
+   "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1201.7.zip",
+   "version": "26.1201.7"
+  },
+  {
+   "arch": "x64",
+   "build": "31001",
+   "date": "Tue, 01 Dec 2026 17:00:00 GMT",
+   "ed_signature": "eDY0",
+   "length": 1048576,
+   "min_os": "",
+   "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-x64-26.1201.7.zip",
+   "version": "26.1201.7"
+  },
+  {
+   "arch": "ARM64",
+   "build": "30866",
+   "date": "Fri, 20 Nov 2026 18:22:11 +0000",
+   "ed_signature": "c2lnbmVk",
+   "length": 662700032,
+   "min_os": "14.0",
+   "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1120.50957.zip",
+   "version": "26.1120.50957"
+  },
+  {
+   "arch": "arm64",
+   "build": "29000",
+   "date": "Thu, 01 Oct 2026 12:00:00 +0000",
+   "ed_signature": "b2xk",
+   "length": 511705088,
+   "min_os": "13.0",
+   "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1001.1.zip",
+   "version": "26.1001.1"
+  },
+  {
+   "arch": "x64",
+   "build": "",
+   "date": "Wed, 02 Sep 2026 00:00:00 +0530",
+   "ed_signature": "aW5uZXI=",
+   "length": -3,
+   "min_os": "",
+   "url": "https://example.invalid/codex-app-prod/inner.zip",
+   "version": "26.700.3.1"
+  },
+  {
+   "arch": "",
+   "build": "8",
+   "date": "01 Sep 26 08:00 PDT",
+   "ed_signature": "",
+   "length": 12345,
+   "min_os": "",
+   "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.800.2.zip?token=a&b=c",
+   "version": "26.800.2 & \"β\""
+  },
+  {
+   "arch": "arm64",
+   "build": "1",
+   "date": "sometime",
+   "ed_signature": "",
+   "length": 5,
+   "min_os": "",
+   "url": "https://example.invalid/codex-app-prod/old.zip",
+   "version": "26.0.0"
+  },
+  {
+   "arch": "",
+   "build": "9",
+   "date": "",
+   "ed_signature": "",
+   "length": 0,
+   "min_os": "",
+   "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.900.1.zip",
+   "version": "26.900.1"
+  }
+ ],
+ "parse_appcast odd feeds": [
+  null,
+  null,
+  null,
+  [],
+  null,
+  [
+   {
+    "arch": "",
+    "build": "",
+    "date": "",
+    "ed_signature": "",
+    "length": 0,
+    "min_os": "",
+    "url": "u",
+    "version": "café"
+   }
+  ],
+  [
+   {
+    "arch": "",
+    "build": "",
+    "date": "",
+    "ed_signature": "",
+    "length": 0,
+    "min_os": "",
+    "url": "u-arm64-",
+    "version": "26.1"
+   }
+  ],
+  [
+   {
+    "arch": "",
+    "build": "",
+    "date": "",
+    "ed_signature": "",
+    "length": 0,
+    "min_os": "",
+    "url": "o",
+    "version": "outer"
+   },
+   {
+    "arch": "",
+    "build": "",
+    "date": "",
+    "ed_signature": "",
+    "length": 0,
+    "min_os": "",
+    "url": "i",
+    "version": "inner"
+   }
+  ],
+  [],
+  [
+   {
+    "arch": "",
+    "build": "",
+    "date": "",
+    "ed_signature": "",
+    "length": 0,
+    "min_os": "",
+    "url": "u?a=1&b=2",
+    "version": "a & b < é"
+   }
+  ],
+  null
+ ],
+ "vendor-feed broken": {
+  "ends": true,
+  "log": [
+   "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml"
+  ],
+  "starts": true
+ },
+ "vendor-feed empty": {
+  "died": "fetch-vendor: the appcast contained no releases",
+  "log": [
+   "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml"
+  ]
+ },
+ "vendor-feed runs": [
+  {
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml"
+   ],
+   "out": "feed: https://persistent.oaistatic.com/codex-app-prod/appcast.xml\nhost architecture: arm64 (feed token: arm64)\n\n    version            build    published                size  arch\n<-  26.1201.7          31000    Tue, 01 Dec 2026         668M  ?\n    26.1201.7          31001    Tue, 01 Dec 2026           1M  x64  [other-arch]\n<-  26.1120.50957      30866    Fri, 20 Nov 2026         632M  ARM64  [verified]\n<-  26.1001.1          29000    Thu, 01 Oct 2026         488M  arm64\n    26.700.3.1                  Wed, 02 Sep 2026          -0M  x64  [other-arch]\n<-  26.800.2 & \"β\"     8        01 Sep 26 08:00            0M  ?\n<-  26.0.0             1        sometime                   0M  arm64\n<-  26.900.1           9                                   0M  ?"
+  },
+  {
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml"
+   ],
+   "out": "feed: https://persistent.oaistatic.com/codex-app-prod/appcast.xml\nhost architecture: arm64 (feed token: x64)\n\n    version            build    published                size  arch\n    26.1201.7          31000    Tue, 01 Dec 2026         668M  ?  [other-arch]\n<-  26.1201.7          31001    Tue, 01 Dec 2026           1M  x64\n    26.1120.50957      30866    Fri, 20 Nov 2026         632M  ARM64  [verified, other-arch]\n    26.1001.1          29000    Thu, 01 Oct 2026         488M  arm64  [other-arch]\n<-  26.700.3.1                  Wed, 02 Sep 2026          -0M  x64\n    26.800.2 & \"β\"     8        01 Sep 26 08:00            0M  ?  [other-arch]\n    26.0.0             1        sometime                   0M  arm64  [other-arch]\n    26.900.1           9                                   0M  ?  [other-arch]"
+  },
+  {
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml"
+   ],
+   "out": "feed: https://persistent.oaistatic.com/codex-app-prod/appcast.xml\nhost architecture: arm64 (feed token: riscv)\n\n    version            build    published                size  arch\n    26.1201.7          31000    Tue, 01 Dec 2026         668M  ?  [other-arch]\n    26.1201.7          31001    Tue, 01 Dec 2026           1M  x64  [other-arch]\n    26.1120.50957      30866    Fri, 20 Nov 2026         632M  ARM64  [verified, other-arch]\n    26.1001.1          29000    Thu, 01 Oct 2026         488M  arm64  [other-arch]\n    26.700.3.1                  Wed, 02 Sep 2026          -0M  x64  [other-arch]\n    26.800.2 & \"β\"     8        01 Sep 26 08:00            0M  ?  [other-arch]\n    26.0.0             1        sometime                   0M  arm64  [other-arch]\n    26.900.1           9                                   0M  ?  [other-arch]"
+  },
+  {
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml"
+   ],
+   "out": "feed: https://persistent.oaistatic.com/codex-app-prod/appcast.xml\nhost architecture: arm64 (feed token: arm64)\n\n    version            build    published                size  arch\n<-  26.1201.7          31000    Tue, 01 Dec 2026         668M  ?\n    26.1201.7          31001    Tue, 01 Dec 2026           1M  x64  [other-arch]\n<-  26.1120.50957      30866    Fri, 20 Nov 2026         632M  ARM64  [verified]\n<-  26.1001.1          29000    Thu, 01 Oct 2026         488M  arm64\n    26.700.3.1                  Wed, 02 Sep 2026          -0M  x64  [other-arch]\n<-  26.800.2 & \"β\"     8        01 Sep 26 08:00            0M  ?\n<-  26.0.0             1        sometime                   0M  arm64\n<-  26.900.1           9                                   0M  ?"
+  },
+  {
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+    "build 26.1120.50957 (30866), published Fri, 20 Nov 2026, 632 MB",
+    "this build is in the project's verified list"
+   ],
+   "out": "{\n  \"action\": \"dry-run\",\n  \"arch\": \"ARM64\",\n  \"archive\": \"{{WORK}}/plan archives/ChatGPT-darwin-arm64-26.1120.50957.zip\",\n  \"build\": \"30866\",\n  \"bytes\": 662700032,\n  \"dest\": \"{{WORK}}/planned\",\n  \"signature\": \"ed25519 (pin mNfr1v9t63BfgDtl...)\",\n  \"url\": \"https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1120.50957.zip\",\n  \"verified_pin\": true,\n  \"version\": \"26.1120.50957\"\n}"
+  },
+  {
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+    "build 26.1120.50957 (30866), published Fri, 20 Nov 2026, 632 MB",
+    "this build is in the project's verified list"
+   ],
+   "out": "{\n  \"action\": \"dry-run\",\n  \"arch\": \"ARM64\",\n  \"archive\": \"{{WORK}}/plan archives/ChatGPT-darwin-arm64-26.1120.50957.zip\",\n  \"build\": \"30866\",\n  \"bytes\": 662700032,\n  \"dest\": \"{{WORK}}/planned\",\n  \"signature\": \"ed25519 (pin mNfr1v9t63BfgDtl...)\",\n  \"url\": \"https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1120.50957.zip\",\n  \"verified_pin\": true,\n  \"version\": \"26.1120.50957\"\n}"
+  },
+  {
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+    "build 26.1201.7 (31000), published Tue, 01 Dec 2026, 668 MB"
+   ],
+   "out": "{\n  \"action\": \"dry-run\",\n  \"arch\": \"\",\n  \"archive\": \"{{WORK}}/plan archives/ChatGPT-darwin-arm64-26.1201.7.zip\",\n  \"build\": \"31000\",\n  \"bytes\": 700000000,\n  \"dest\": \"{{WORK}}/planned\",\n  \"signature\": \"ed25519 (pin mNfr1v9t63BfgDtl...)\",\n  \"url\": \"https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1201.7.zip\",\n  \"verified_pin\": false,\n  \"version\": \"26.1201.7\"\n}"
+  },
+  {
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+    "build 26.1201.7 (31001), published Tue, 01 Dec 2026, 1 MB"
+   ],
+   "out": "{\n  \"action\": \"dry-run\",\n  \"arch\": \"x64\",\n  \"archive\": \"{{WORK}}/plan archives/ChatGPT-darwin-x64-26.1201.7.zip\",\n  \"build\": \"31001\",\n  \"bytes\": 1048576,\n  \"dest\": \"{{WORK}}/planned\",\n  \"signature\": \"ed25519 (pin mNfr1v9t63BfgDtl...)\",\n  \"url\": \"https://example.invalid/codex-app-prod/ChatGPT-darwin-x64-26.1201.7.zip\",\n  \"verified_pin\": false,\n  \"version\": \"26.1201.7\"\n}"
+  },
+  {
+   "died": "fetch-vendor: none of the verified versions (26.1120.50957, 26.924.22138) are still published.\n  The feed only keeps recent builds. Re-run with --fetch-vendor latest, or pick one\n  from --vendor-list and certify it by running the smoke test.",
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml"
+   ]
+  },
+  {
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+    "build 26.1001.1 (29000), published Thu, 01 Oct 2026, 488 MB"
+   ],
+   "out": "{\n  \"action\": \"dry-run\",\n  \"arch\": \"arm64\",\n  \"archive\": \"{{WORK}}/plan archives/ChatGPT-darwin-arm64-26.1001.1.zip\",\n  \"build\": \"29000\",\n  \"bytes\": 511705088,\n  \"dest\": \"{{WORK}}/planned\",\n  \"signature\": \"ed25519 (pin mNfr1v9t63BfgDtl...)\",\n  \"url\": \"https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1001.1.zip\",\n  \"verified_pin\": false,\n  \"version\": \"26.1001.1\"\n}"
+  },
+  {
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+    "build 26.900.1 (9), published , 0 MB"
+   ],
+   "out": "{\n  \"action\": \"dry-run\",\n  \"arch\": \"\",\n  \"archive\": \"{{WORK}}/plan archives/ChatGPT-darwin-arm64-26.900.1.zip\",\n  \"build\": \"9\",\n  \"bytes\": 0,\n  \"dest\": \"{{WORK}}/planned\",\n  \"signature\": \"ed25519 (pin mNfr1v9t63BfgDtl...)\",\n  \"url\": \"https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.900.1.zip\",\n  \"verified_pin\": false,\n  \"version\": \"26.900.1\"\n}"
+  },
+  {
+   "died": "fetch-vendor: version 'nope' is not in the feed. Newest 6 published for arm64:\n    26.1201.7  Tue, 01 Dec 2026  build 31000\n    26.1120.50957  Fri, 20 Nov 2026  build 30866\n    26.1001.1  Thu, 01 Oct 2026  build 29000\n    26.800.2 & \"β\"  01 Sep 26 08:00   build 8\n    26.0.0  sometime  build 1\n    26.900.1    build 9",
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml"
+   ]
+  },
+  {
+   "died": "fetch-vendor: --latest and --verified cannot be combined; pick one source",
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml"
+   ]
+  },
+  {
+   "died": "fetch-vendor: --latest and --verified and --version cannot be combined; pick one source",
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml"
+   ]
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no riscv build (feed architectures: ?, ARM64, arm64, x64).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml"
+   ]
+  },
+  {
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+    "build 26.1120.50957 (30866), published Fri, 20 Nov 2026, 632 MB",
+    "this build is in the project's verified list"
+   ],
+   "out": "{\n  \"action\": \"dry-run\",\n  \"arch\": \"ARM64\",\n  \"archive\": \"{{TMPDIR}}/codex-computer-use-archives/ChatGPT-darwin-arm64-26.1120.50957.zip\",\n  \"build\": \"30866\",\n  \"bytes\": 662700032,\n  \"dest\": \"{{WORK}}/vendor-home/else\",\n  \"signature\": \"ed25519 (pin mNfr1v9t63BfgDtl...)\",\n  \"url\": \"https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1120.50957.zip\",\n  \"verified_pin\": true,\n  \"version\": \"26.1120.50957\"\n}"
+  },
+  {
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+    "build 26.1120.50957 (30866), published Fri, 20 Nov 2026, 632 MB",
+    "this build is in the project's verified list"
+   ],
+   "out": "{\n  \"action\": \"dry-run\",\n  \"arch\": \"ARM64\",\n  \"archive\": \"kept/ChatGPT-darwin-arm64-26.1120.50957.zip\",\n  \"build\": \"30866\",\n  \"bytes\": 662700032,\n  \"dest\": \"{{CWD}}/a folder/here\",\n  \"signature\": \"ed25519 (pin mNfr1v9t63BfgDtl...)\",\n  \"url\": \"https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1120.50957.zip\",\n  \"verified_pin\": true,\n  \"version\": \"26.1120.50957\"\n}"
+  },
+  {
+   "log": [
+    "reading https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+    "build 26.1120.50957 (30866), published Fri, 20 Nov 2026, 632 MB",
+    "this build is in the project's verified list"
+   ],
+   "out": "{\n  \"action\": \"dry-run\",\n  \"arch\": \"ARM64\",\n  \"archive\": \"{{TMPDIR}}/codex-computer-use-archives/ChatGPT-darwin-arm64-26.1120.50957.zip\",\n  \"build\": \"30866\",\n  \"bytes\": 662700032,\n  \"dest\": \"{{WORK}}/by default\",\n  \"signature\": \"ed25519 (pin mNfr1v9t63BfgDtl...)\",\n  \"url\": \"https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1120.50957.zip\",\n  \"verified_pin\": true,\n  \"version\": \"26.1120.50957\"\n}"
+  }
+ ],
+ "vendor-feed-report broken": "could not read https://persistent.oaistatic.com/codex-app-prod/appcast.xml: ",
+ "vendor-feed-report valid": {
+  "arch": {
+   "$placeholder": "HOST_ARCH"
+  },
+  "feed": "https://persistent.oaistatic.com/codex-app-prod/appcast.xml",
+  "releases": [
+   {
+    "build": "31000",
+    "bytes": 700000000,
+    "minimumSystem": "",
+    "published": 1796144400,
+    "signed": true,
+    "verified": false,
+    "version": "26.1201.7"
+   },
+   {
+    "build": "30866",
+    "bytes": 662700032,
+    "minimumSystem": "14.0",
+    "published": 1795198931,
+    "signed": true,
+    "verified": true,
+    "version": "26.1120.50957"
+   },
+   {
+    "build": "29000",
+    "bytes": 511705088,
+    "minimumSystem": "13.0",
+    "published": 1790856000,
+    "signed": true,
+    "verified": false,
+    "version": "26.1001.1"
+   },
+   {
+    "build": "8",
+    "bytes": 12345,
+    "minimumSystem": "",
+    "published": 1788274800,
+    "signed": false,
+    "verified": false,
+    "version": "26.800.2 & \"β\""
+   },
+   {
+    "build": "1",
+    "bytes": 5,
+    "minimumSystem": "",
+    "published": null,
+    "signed": false,
+    "verified": false,
+    "version": "26.0.0"
+   },
+   {
+    "build": "9",
+    "bytes": 0,
+    "minimumSystem": "",
+    "published": null,
+    "signed": false,
+    "verified": false,
+    "version": "26.900.1"
+   }
+  ]
+ },
+ "vendor-select": [
+  {
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "ARM64",
+    "build": "30866",
+    "date": "Fri, 20 Nov 2026 18:22:11 +0000",
+    "ed_signature": "c2lnbmVk",
+    "length": 662700032,
+    "min_os": "14.0",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1120.50957.zip",
+    "verified": true,
+    "version": "26.1120.50957"
+   }
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "",
+    "build": "31000",
+    "date": "Tue, 01 Dec 2026 09:00:00 -0800",
+    "ed_signature": "bmV3",
+    "length": 700000000,
+    "min_os": "",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1201.7.zip",
+    "version": "26.1201.7"
+   }
+  },
+  {
+   "log": [],
+   "matches": [
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "release": {
+    "arch": "x64",
+    "build": "31001",
+    "date": "Tue, 01 Dec 2026 17:00:00 GMT",
+    "ed_signature": "eDY0",
+    "length": 1048576,
+    "min_os": "",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-x64-26.1201.7.zip",
+    "version": "26.1201.7"
+   }
+  },
+  {
+   "died": "fetch-vendor: none of the verified versions (26.1120.50957, 26.924.22138) are still published.\n  The feed only keeps recent builds. Re-run with --fetch-vendor latest, or pick one\n  from --vendor-list and certify it by running the smoke test.",
+   "log": [],
+   "matches": [
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "log": [],
+   "matches": [
+    false,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    false
+   ],
+   "release": {
+    "arch": "ARM64",
+    "build": "30866",
+    "date": "Fri, 20 Nov 2026 18:22:11 +0000",
+    "ed_signature": "c2lnbmVk",
+    "length": 662700032,
+    "min_os": "14.0",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1120.50957.zip",
+    "verified": true,
+    "version": "26.1120.50957"
+   }
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no riscv build (feed architectures: ?, ARM64, arm64, x64).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "arm64",
+    "build": "29000",
+    "date": "Thu, 01 Oct 2026 12:00:00 +0000",
+    "ed_signature": "b2xk",
+    "length": 511705088,
+    "min_os": "13.0",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1001.1.zip",
+    "version": "26.1001.1"
+   }
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "arm64",
+    "build": "29000",
+    "date": "Thu, 01 Oct 2026 12:00:00 +0000",
+    "ed_signature": "b2xk",
+    "length": 511705088,
+    "min_os": "13.0",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1001.1.zip",
+    "version": "26.1001.1"
+   }
+  },
+  {
+   "died": "fetch-vendor: version 'nope' is not in the feed. Newest 6 published for arm64:\n    26.1201.7  Tue, 01 Dec 2026  build 31000\n    26.1120.50957  Fri, 20 Nov 2026  build 30866\n    26.1001.1  Thu, 01 Oct 2026  build 29000\n    26.800.2 & \"β\"  01 Sep 26 08:00   build 8\n    26.0.0  sometime  build 1\n    26.900.1    build 9",
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "died": "fetch-vendor: version \"it's\" is not in the feed. Newest 6 published for arm64:\n    26.1201.7  Tue, 01 Dec 2026  build 31000\n    26.1120.50957  Fri, 20 Nov 2026  build 30866\n    26.1001.1  Thu, 01 Oct 2026  build 29000\n    26.800.2 & \"β\"  01 Sep 26 08:00   build 8\n    26.0.0  sometime  build 1\n    26.900.1    build 9",
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "died": "fetch-vendor: version 'say \"x\"' is not in the feed. Newest 6 published for arm64:\n    26.1201.7  Tue, 01 Dec 2026  build 31000\n    26.1120.50957  Fri, 20 Nov 2026  build 30866\n    26.1001.1  Thu, 01 Oct 2026  build 29000\n    26.800.2 & \"β\"  01 Sep 26 08:00   build 8\n    26.0.0  sometime  build 1\n    26.900.1    build 9",
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "",
+    "build": "31000",
+    "date": "Tue, 01 Dec 2026 09:00:00 -0800",
+    "ed_signature": "bmV3",
+    "length": 700000000,
+    "min_os": "",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1201.7.zip",
+    "version": "26.1201.7"
+   }
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "",
+    "build": "31000",
+    "date": "Tue, 01 Dec 2026 09:00:00 -0800",
+    "ed_signature": "bmV3",
+    "length": 700000000,
+    "min_os": "",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1201.7.zip",
+    "version": "26.1201.7"
+   }
+  },
+  {
+   "died": "fetch-vendor: version '30866' is not in the feed. Newest 2 published for x64:\n    26.1201.7  Tue, 01 Dec 2026  build 31001\n    26.700.3.1  Wed, 02 Sep 2026  build ",
+   "log": [],
+   "matches": [
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no  build (feed architectures: ?, ARM64, arm64, x64).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "ARM64",
+    "build": "30866",
+    "date": "Fri, 20 Nov 2026 18:22:11 +0000",
+    "ed_signature": "c2lnbmVk",
+    "length": 662700032,
+    "min_os": "14.0",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1120.50957.zip",
+    "verified": true,
+    "version": "26.1120.50957"
+   }
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "ARM64",
+    "build": "30866",
+    "date": "Fri, 20 Nov 2026 18:22:11 +0000",
+    "ed_signature": "c2lnbmVk",
+    "length": 662700032,
+    "min_os": "14.0",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1120.50957.zip",
+    "version": "26.1120.50957"
+   }
+  },
+  {
+   "log": [],
+   "matches": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "release": {
+    "arch": "x64",
+    "build": "",
+    "date": "Wed, 02 Sep 2026 00:00:00 +0530",
+    "ed_signature": "aW5uZXI=",
+    "length": -3,
+    "min_os": "",
+    "url": "https://example.invalid/codex-app-prod/inner.zip",
+    "version": "26.700.3.1"
+   }
+  },
+  {
+   "died": "fetch-vendor: none of the verified versions (26.1120.50957, 26.924.22138) are still published.\n  The feed only keeps recent builds. Re-run with --fetch-vendor latest, or pick one\n  from --vendor-list and certify it by running the smoke test.",
+   "log": [],
+   "matches": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    true,
+    false,
+    false,
+    true,
+    false
+   ],
+   "release": {
+    "arch": "ARM64",
+    "build": "30866",
+    "date": "Fri, 20 Nov 2026 18:22:11 +0000",
+    "ed_signature": "c2lnbmVk",
+    "length": 662700032,
+    "min_os": "14.0",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1120.50957.zip",
+    "verified": true,
+    "version": "26.1120.50957"
+   }
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no riscv build (feed architectures: ?, ARM64, arm64, x64).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "arm64",
+    "build": "29000",
+    "date": "Thu, 01 Oct 2026 12:00:00 +0000",
+    "ed_signature": "b2xk",
+    "length": 511705088,
+    "min_os": "13.0",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1001.1.zip",
+    "version": "26.1001.1"
+   }
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "arm64",
+    "build": "29000",
+    "date": "Thu, 01 Oct 2026 12:00:00 +0000",
+    "ed_signature": "b2xk",
+    "length": 511705088,
+    "min_os": "13.0",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1001.1.zip",
+    "version": "26.1001.1"
+   }
+  },
+  {
+   "died": "fetch-vendor: version 'nope' is not in the feed. Newest 5 published for arm64:\n    26.1120.50957  Fri, 20 Nov 2026  build 30866\n    26.1001.1  Thu, 01 Oct 2026  build 29000\n    26.800.2 & \"β\"  01 Sep 26 08:00   build 8\n    26.0.0  sometime  build 1\n    26.900.1    build 9",
+   "log": [],
+   "matches": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "died": "fetch-vendor: version \"it's\" is not in the feed. Newest 5 published for arm64:\n    26.1120.50957  Fri, 20 Nov 2026  build 30866\n    26.1001.1  Thu, 01 Oct 2026  build 29000\n    26.800.2 & \"β\"  01 Sep 26 08:00   build 8\n    26.0.0  sometime  build 1\n    26.900.1    build 9",
+   "log": [],
+   "matches": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "died": "fetch-vendor: version 'say \"x\"' is not in the feed. Newest 5 published for arm64:\n    26.1120.50957  Fri, 20 Nov 2026  build 30866\n    26.1001.1  Thu, 01 Oct 2026  build 29000\n    26.800.2 & \"β\"  01 Sep 26 08:00   build 8\n    26.0.0  sometime  build 1\n    26.900.1    build 9",
+   "log": [],
+   "matches": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "ARM64",
+    "build": "30866",
+    "date": "Fri, 20 Nov 2026 18:22:11 +0000",
+    "ed_signature": "c2lnbmVk",
+    "length": 662700032,
+    "min_os": "14.0",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1120.50957.zip",
+    "version": "26.1120.50957"
+   }
+  },
+  {
+   "died": "fetch-vendor: version '26.1201.7' is not in the feed. Newest 5 published for arm64:\n    26.1120.50957  Fri, 20 Nov 2026  build 30866\n    26.1001.1  Thu, 01 Oct 2026  build 29000\n    26.800.2 & \"β\"  01 Sep 26 08:00   build 8\n    26.0.0  sometime  build 1\n    26.900.1    build 9",
+   "log": [],
+   "matches": [
+    true,
+    true,
+    false,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "died": "fetch-vendor: version '30866' is not in the feed. Newest 1 published for x64:\n    26.700.3.1  Wed, 02 Sep 2026  build ",
+   "log": [],
+   "matches": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no  build (feed architectures: ?, ARM64, arm64, x64).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "died": "fetch-vendor: none of the verified versions (26.1120.50957, 26.924.22138) are still published.\n  The feed only keeps recent builds. Re-run with --fetch-vendor latest, or pick one\n  from --vendor-list and certify it by running the smoke test.",
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "",
+    "build": "31000",
+    "date": "Tue, 01 Dec 2026 09:00:00 -0800",
+    "ed_signature": "bmV3",
+    "length": 700000000,
+    "min_os": "",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1201.7.zip",
+    "version": "26.1201.7"
+   }
+  },
+  {
+   "log": [],
+   "matches": [
+    false,
+    true,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "release": {
+    "arch": "x64",
+    "build": "31001",
+    "date": "Tue, 01 Dec 2026 17:00:00 GMT",
+    "ed_signature": "eDY0",
+    "length": 1048576,
+    "min_os": "",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-x64-26.1201.7.zip",
+    "version": "26.1201.7"
+   }
+  },
+  {
+   "died": "fetch-vendor: none of the verified versions (26.1120.50957, 26.924.22138) are still published.\n  The feed only keeps recent builds. Re-run with --fetch-vendor latest, or pick one\n  from --vendor-list and certify it by running the smoke test.",
+   "log": [],
+   "matches": [
+    false,
+    true,
+    false,
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "died": "fetch-vendor: none of the verified versions (26.1120.50957, 26.924.22138) are still published.\n  The feed only keeps recent builds. Re-run with --fetch-vendor latest, or pick one\n  from --vendor-list and certify it by running the smoke test.",
+   "log": [],
+   "matches": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false
+   ]
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no riscv build (feed architectures: ?, arm64, x64).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "arm64",
+    "build": "29000",
+    "date": "Thu, 01 Oct 2026 12:00:00 +0000",
+    "ed_signature": "b2xk",
+    "length": 511705088,
+    "min_os": "13.0",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1001.1.zip",
+    "version": "26.1001.1"
+   }
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "arm64",
+    "build": "29000",
+    "date": "Thu, 01 Oct 2026 12:00:00 +0000",
+    "ed_signature": "b2xk",
+    "length": 511705088,
+    "min_os": "13.0",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1001.1.zip",
+    "version": "26.1001.1"
+   }
+  },
+  {
+   "died": "fetch-vendor: version 'nope' is not in the feed. Newest 5 published for arm64:\n    26.1201.7  Tue, 01 Dec 2026  build 31000\n    26.1001.1  Thu, 01 Oct 2026  build 29000\n    26.800.2 & \"β\"  01 Sep 26 08:00   build 8\n    26.0.0  sometime  build 1\n    26.900.1    build 9",
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "died": "fetch-vendor: version \"it's\" is not in the feed. Newest 5 published for arm64:\n    26.1201.7  Tue, 01 Dec 2026  build 31000\n    26.1001.1  Thu, 01 Oct 2026  build 29000\n    26.800.2 & \"β\"  01 Sep 26 08:00   build 8\n    26.0.0  sometime  build 1\n    26.900.1    build 9",
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "died": "fetch-vendor: version 'say \"x\"' is not in the feed. Newest 5 published for arm64:\n    26.1201.7  Tue, 01 Dec 2026  build 31000\n    26.1001.1  Thu, 01 Oct 2026  build 29000\n    26.800.2 & \"β\"  01 Sep 26 08:00   build 8\n    26.0.0  sometime  build 1\n    26.900.1    build 9",
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "",
+    "build": "31000",
+    "date": "Tue, 01 Dec 2026 09:00:00 -0800",
+    "ed_signature": "bmV3",
+    "length": 700000000,
+    "min_os": "",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1201.7.zip",
+    "version": "26.1201.7"
+   }
+  },
+  {
+   "log": [],
+   "matches": [
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true
+   ],
+   "release": {
+    "arch": "",
+    "build": "31000",
+    "date": "Tue, 01 Dec 2026 09:00:00 -0800",
+    "ed_signature": "bmV3",
+    "length": 700000000,
+    "min_os": "",
+    "url": "https://example.invalid/codex-app-prod/ChatGPT-darwin-arm64-26.1201.7.zip",
+    "version": "26.1201.7"
+   }
+  },
+  {
+   "died": "fetch-vendor: version '30866' is not in the feed. Newest 2 published for x64:\n    26.1201.7  Tue, 01 Dec 2026  build 31001\n    26.700.3.1  Wed, 02 Sep 2026  build ",
+   "log": [],
+   "matches": [
+    false,
+    true,
+    false,
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no  build (feed architectures: ?, arm64, x64).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no arm64 build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no arm64 build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no x64 build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no x64 build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no ARM64 build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no riscv build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no arm64 build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no arm64 build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no arm64 build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no arm64 build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no arm64 build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no arm64 build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no arm64 build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no x64 build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  },
+  {
+   "died": "fetch-vendor: the feed publishes no  build (feed architectures: ).\n  On a machine that already has Codex installed, copy its runtime with --install-vendor.",
+   "log": [],
+   "matches": []
+  }
+ ]
+}

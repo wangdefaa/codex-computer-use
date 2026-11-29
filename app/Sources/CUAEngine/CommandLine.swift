@@ -74,6 +74,12 @@ public enum CommandLineTool {
           --daemon              serve --call requests from one resident process until idle;
                                 --call starts it by itself (CUA_DAEMON_IDLE=0 turns it off)
           --stop-daemon         stop that resident process
+          --http [--port N]     serve MCP over HTTP on 127.0.0.1:N (default CUA_HTTP_PORT or
+                                47318) until SIGTERM / SIGINT
+          --install-http [--port N]
+                                install and load the LaunchAgent com.codex-computer-use.http
+          --remove-http         unload com.codex-computer-use.http and delete its plist and token
+          --http-status         print how the HTTP LaunchAgent and token stand, as JSON
           --manage OP           the console app's interface to the policy, approvals and state
                                 files, as JSON: paths | status | policy-get | policy-set |
                                 approvals | approval-revoke | vendor | vendor-feed. policy-set
@@ -87,8 +93,11 @@ public enum CommandLineTool {
     static let commands = ["--preflight", "--status", "--install-agent", "--list-tools", "--daemon",
                            "--stop-daemon", "--version", "--selftest", "--help", "--remove-agent"]
 
+    static let httpFlags: Set<String> = ["--http", "--install-http", "--remove-http", "--http-status"]
+
     struct Options {
         var screenshots: String?
+        var port: String?
         var call: String?
         var json: String?
         var debugDump: String?
@@ -116,11 +125,17 @@ public enum CommandLineTool {
             // The same order as the Python engine's: the first one that is set wins.
             if let operation = options.manage { return manage(operation) }
             if has("--remove-agent") { return removeAgent() }
+            if has("--remove-http") { return removeHTTP() }
             if let code = try runtimeCommand(options) { return code }
             if has("--install-agent") {
                 let (ok, detail) = Guard.installAgent(Terminal.log)
                 Terminal.out(detail)
                 return ok ? 0 : 1
+            }
+            if has("--install-http") { return installHTTP(options) }
+            if has("--http-status") {
+                Terminal.out(JSON.dumps(HTTP.status(), indent: 2))
+                return 0
             }
             if has("--list-tools") { return listTools() }
             if has("--stop-daemon") {
@@ -128,6 +143,7 @@ public enum CommandLineTool {
                 return 0
             }
             if has("--daemon") { return try daemon() }
+            if has("--http") { return try serveHTTP(options) }
             if let tool = options.call { return try call(tool, options) }
             if has("--preflight") { return try preflight(options) }
             if has("--status") { return try status(options) }
@@ -157,6 +173,10 @@ public enum CommandLineTool {
                     return "--screenshots takes image, text, both or off"
                 }
                 options.screenshots = mode
+            case "--port":
+                guard let port = value() else { return "--port takes a port number in 1024...65535" }
+                if HTTP.parsePort(port) == nil { return "--port must be a number in 1024...65535" }
+                options.port = port
             case "--call":
                 guard let tool = value() else { return "--call takes the name of a tool" }
                 options.call = tool
@@ -173,6 +193,11 @@ public enum CommandLineTool {
             case "-h":
                 options.flags.insert("--help")
             default:
+                if httpFlags.contains(flag) {
+                    if attached != nil { return "\(flag) takes no value" }
+                    options.flags.insert(flag)
+                    continue
+                }
                 if commands.contains(flag) { options.flags.insert(flag); continue }
                 if runtimeFlags.contains(flag) {
                     if let problem = takeRuntimeFlag(flag, attached, &rest, into: &options) { return problem }
@@ -180,6 +205,10 @@ public enum CommandLineTool {
                 }
                 return "unrecognized argument: \(argument)"
             }
+        }
+        if options.port != nil, !options.flags.contains("--help"),
+           !options.flags.contains("--http"), !options.flags.contains("--install-http") {
+            return "--port is only used with --http or --install-http"
         }
         return nil
     }
@@ -197,6 +226,49 @@ public enum CommandLineTool {
         // A call still running holds the bridge: it is not waited for.
         if finished { service.shutdown() } else { service.abandon() }
         return 0
+    }
+
+    static func serveHTTP(_ options: Options) throws -> Int32 {
+        let (resolved, problem) = HTTP.resolvePort(options.port)
+        guard let port = resolved else {
+            Terminal.err("error: \(problem ?? "")")
+            return 2
+        }
+        HTTP.Server.rollOverLogFile()
+        let token = try HTTP.loadOrCreateToken()
+        let service = try Service(screenshots: options.screenshots, log: HTTP.Server.logLine, oneShot: true)
+        let server = HTTP.Server(port: port, token: token, service: service, screenshots: options.screenshots)
+        Signals.watch { number in
+            signal(number, SIG_DFL)
+            server.stop(signal: number)
+        }
+        let code = try server.run()
+        _exit(code)
+    }
+
+    static func installHTTP(_ options: Options) -> Int32 {
+        let (resolved, problem) = HTTP.resolvePort(options.port)
+        guard let port = resolved else {
+            Terminal.err("error: \(problem ?? "")")
+            return 2
+        }
+        let (ok, answer, detail) = HTTP.installAgent(port: port, Terminal.log)
+        if ok, let answer {
+            Terminal.out(JSON.dumps(answer, indent: 2))
+            return 0
+        }
+        Terminal.err(detail)
+        return 1
+    }
+
+    static func removeHTTP() -> Int32 {
+        let (ok, detail) = HTTP.uninstallAgent(Terminal.log)
+        if ok {
+            Terminal.out(detail)
+            return 0
+        }
+        Terminal.err(detail)
+        return 1
     }
 
     static func listTools() -> Int32 {
@@ -390,6 +462,33 @@ enum DebugDump {
             return try calls()
         case "browser-helpers", "url-hosts", "host-patterns", "browser-policy", "browser-discovery", "browser-client":
             return try browser(name)
+        case "http-decide":
+            let asked = JSON.object(Terminal.input()) ?? [:]
+            let raw = Data(base64Encoded: (asked["request"] as? String) ?? "", options: .ignoreUnknownCharacters) ?? Data()
+            let port = (asked["port"] as? NSNumber)?.intValue ?? HTTP.defaultPort
+            let token = Array(((asked["token"] as? String) ?? "").utf8)
+            switch HTTP.decide(raw, port: port, token: token) {
+            case .refused(let answer, _), .accepted(let answer):
+                Terminal.out(JSON.dumps(["status": answer.status, "headers": answer.headerMap,
+                                         "body": answer.body], indent: 2))
+            case .dispatch(let message, _, _, _):
+                Terminal.out(JSON.dumps(["dispatch": message], indent: 2))
+            }
+        case "http-agent-plist":
+            let input = Terminal.input().trimmingCharacters(in: .whitespacesAndNewlines)
+            let asked = input.isEmpty ? [:] : (JSON.object(input) ?? [:])
+            let port: Int
+            if let rawPort = asked["port"] {
+                guard case .int(let number) = JSON.kind(rawPort), HTTP.portRange.contains(Int(number)) else {
+                    Terminal.err("error: port must be a whole number in 1024...65535")
+                    return 2
+                }
+                port = Int(number)
+            } else {
+                port = HTTP.defaultPort
+            }
+            Terminal.out(JSON.dumps(["path": HTTP.agentPlistPath(),
+                                     "plist": HTTP.agentPlistText(port: port)], indent: 2))
         case "asked-again":
             // A start launchd never heard of, which is what a kickstart it did not act
             // on leaves behind: the wait has to notice and ask again. One client then

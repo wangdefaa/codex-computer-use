@@ -1,10 +1,23 @@
 import AppKit
+import CUAEngine
 import SwiftUI
 
-/// Two ways to run without a person: a check of the engine round trip, and pictures
-/// of every page. Both are for the build's own verification.
+/// Ways to run without a person: a check of the engine round trip, pictures of every
+/// page, and the pure HTTP setup command.
 @MainActor
 enum Headless {
+    /// Print the HTTP MCP registration command for `URL` and `TOKEN-FILE` and exit.
+    /// Reads no file, asks nothing of launchd, starts nothing.
+    nonisolated static func httpCommand(_ arguments: [String]) -> Never {
+        guard arguments.count == 2 else {
+            FileHandle.standardError.write(Data("usage: CUAConsole --http-command URL TOKEN-FILE\n".utf8))
+            exit(2)
+        }
+        let command = HTTPStatus.command(url: arguments[0], tokenFile: arguments[1])
+        FileHandle.standardOutput.write(Data((command + "\n").utf8))
+        exit(0)
+    }
+
     nonisolated static func selftest() -> Never {
         Task { @MainActor in
             let passed = await runSelftest()
@@ -32,9 +45,27 @@ enum Headless {
               store.startupError ?? "missing state path")
         guard store.startupError == nil && !store.statePath.isEmpty else { return false }
         if let cli = store.engine {
-            print("      engine: \(cli.location.script) (\(cli.location.source)), v\(store.engineVersion)")
+            print("      engine: \(cli.location.binary) (\(cli.location.source)), v\(store.engineVersion)")
+            let bundle = Bundle.main.bundleURL.resolvingSymlinksInPath()
+            let inBundle = bundle.pathExtension == "app"
+            let expectedBundled = bundle.appendingPathComponent("Contents/MacOS/cua").path
+            let bundleMatch = !inBundle || cli.location.source == "environment"
+                || (cli.location.source == "bundled" && cli.location.binary == expectedBundled)
+            check("the located engine is an executable file (and this bundle's Contents/MacOS/cua)",
+                  Engine.isExecutableFile(cli.location.binary) && bundleMatch,
+                  "\(cli.location.binary) (\(cli.location.source))")
+            do {
+                let version = try await cli.run(["--version"])
+                let printed = String(decoding: version.stdout, as: UTF8.self)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                check("the located engine answers --version with status 0",
+                      version.status == 0 && printed == store.engineVersion,
+                      "status=\(version.status) stdout=\(printed) stderr=\(version.stderr)")
+            } catch {
+                check("the located engine answers --version with status 0", false, error.localizedDescription)
+            }
         } else {
-            print("      engine: in-process CUAEngine (no cua.py), v\(store.engineVersion)")
+            print("      engine: in-process CUAEngine (no cua binary), v\(store.engineVersion)")
         }
 
         store.draft.mode = "ask"
@@ -156,35 +187,29 @@ enum Headless {
               && PromptRequest(json: Data("nonsense".utf8)) == nil)
         check("a terminal and a browser get a risk hint", RiskHint.app("com.apple.Terminal") != nil
               && RiskHint.app("com.google.Chrome") != nil && RiskHint.app("com.apple.TextEdit") == nil)
-        check("paths are quoted for a shell", Engine.quoted("/a/b.py") == "/a/b.py"
+        check("paths are quoted for a shell", Engine.quoted("/a/cua") == "/a/cua"
               && Engine.quoted("/Applications/CUA Console.app/x") == "'/Applications/CUA Console.app/x'")
         checkPictureInPicture(in: store.statePath, check)
         checkDockIcon(check)
+        await checkHTTP(in: store.statePath, check)
 
-        // Manage operations work without Python or cua.py; only the CLI error is set.
+        // Manage operations work without the cua binary; only the CLI error is set.
         let keptLocator = Engine.locator
         defer { Engine.locator = keptLocator }
-        Engine.locator = { throw ConsoleEngineError.noPython }
-        let noPython = Store()
-        await noPython.connect()
-        check("manage operations work when Python is missing",
-              noPython.engine == nil && noPython.cliError == ConsoleEngineError.noPython.localizedDescription
-                && noPython.startupError == nil && !noPython.engineVersion.isEmpty
-                && noPython.status["policyMode"] as? String == "ask" && noPython.runtime != nil,
-              "cliError=\(noPython.cliError ?? "nil") startupError=\(noPython.startupError ?? "nil")")
-        noPython.draft.screenshotsKeep = 12
-        await noPython.save()
-        check("policy edits save without Python",
-              noPython.saveError == nil && !noPython.unsaved
-                && (Self.policyFile(noPython)["screenshots_keep"] as? Int) == 12,
-              noPython.saveError ?? "still unsaved")
         Engine.locator = { throw ConsoleEngineError.notFound }
         let noEngine = Store()
         await noEngine.connect()
-        check("manage operations work when cua.py is missing",
+        check("manage operations work when cua is missing",
               noEngine.engine == nil && noEngine.cliError == ConsoleEngineError.notFound.localizedDescription
-                && noEngine.startupError == nil && noEngine.status["policyMode"] as? String == "ask",
-              noEngine.cliError ?? "nil")
+                && noEngine.startupError == nil && !noEngine.engineVersion.isEmpty
+                && noEngine.status["policyMode"] as? String == "ask" && noEngine.runtime != nil,
+              "cliError=\(noEngine.cliError ?? "nil") startupError=\(noEngine.startupError ?? "nil")")
+        noEngine.draft.screenshotsKeep = 12
+        await noEngine.save()
+        check("policy edits save when cua is missing",
+              noEngine.saveError == nil && !noEngine.unsaved
+                && (Self.policyFile(noEngine)["screenshots_keep"] as? Int) == 12,
+              noEngine.saveError ?? "still unsaved")
         Engine.locator = keptLocator
 
         check("the console neither writes nor changes the codex wrapper in the state folder",
@@ -293,6 +318,249 @@ enum Headless {
               "\(Preferences.dockIconMode)")
     }
 
+    /// HTTP command builder, state row wording/tints, read-only status, and `setHTTP`
+    /// against a scratch fake engine (never the real `cua`).
+    private static func checkHTTP(in folder: String, _ report: (String, Bool, String) -> Void) async {
+        func check(_ label: String, _ passed: Bool, _ detail: String = "") { report(label, passed, detail) }
+        let files = FileManager.default
+        let scratch = folder + "/http-selftest-\(UUID().uuidString)"
+        try? files.createDirectory(atPath: scratch, withIntermediateDirectories: true)
+        defer { try? files.removeItem(atPath: scratch) }
+
+        func runProcess(_ executable: String, _ arguments: [String],
+                        environment: [String: String]? = nil) -> (status: Int32, out: String, err: String) {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: executable)
+            process.arguments = arguments
+            if let environment { process.environment = environment }
+            let stdout = Pipe(), stderr = Pipe()
+            process.standardOutput = stdout
+            process.standardError = stderr
+            process.standardInput = FileHandle.nullDevice
+            do {
+                try process.run()
+            } catch {
+                return (-1, "", error.localizedDescription)
+            }
+            let outData = stdout.fileHandleForReading.readDataToEndOfFile()
+            let errData = stderr.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            return (process.terminationStatus,
+                    String(decoding: outData, as: UTF8.self),
+                    String(decoding: errData, as: UTF8.self))
+        }
+
+        // 1. Pure HTTP command builder executed through `/bin/sh -c` with a fake `claude`.
+        let binDir = scratch + "/bin"
+        let argsFile = scratch + "/claude-args.txt"
+        let fakeClaude = binDir + "/claude"
+        try? files.createDirectory(atPath: binDir, withIntermediateDirectories: true)
+        let claudeScript = """
+            #!/bin/sh
+            : > \(Engine.quoted(argsFile))
+            for arg in "$@"; do
+              printf '%s\\n' "$arg" >> \(Engine.quoted(argsFile))
+            done
+            """
+        try? (claudeScript + "\n").write(toFile: fakeClaude, atomically: true, encoding: .utf8)
+        try? files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeClaude)
+
+        let url = HTTPStatus.defaultURL
+        let pathCases: [(label: String, file: String, arg: String)] = [
+            ("plain path", scratch + "/a/b/http-token", scratch + "/a/b/http-token"),
+            ("path with space", scratch + "/a b/http-token", scratch + "/a b/http-token"),
+            ("path with single quote", scratch + "/it's/http-token", scratch + "/it's/http-token"),
+            ("path with dollar, backquote and double quote",
+             scratch + "/d$HOME/b`uname`/q\"r/http-token",
+             scratch + "/d$HOME/b`uname`/q\"r/http-token"),
+            ("path combining quote, dollar, backquote and double quote",
+             scratch + "/m$USER`id`\"q'r/http-token",
+             scratch + "/m$USER`id`\"q'r/http-token"),
+            ("default tilde path",
+             scratch + "/.codex-computer-use/http-token",
+             HTTPStatus.defaultTokenFile),
+        ]
+        var commandFailures: [String] = []
+        let shEnv = ["PATH": binDir + ":/usr/bin:/bin", "HOME": scratch, "USER": "selftest"]
+        for (index, item) in pathCases.enumerated() {
+            let parent = (item.file as NSString).deletingLastPathComponent
+            try? files.createDirectory(atPath: parent, withIntermediateDirectories: true)
+            let token = String(format: "%02x", index) + String(repeating: "a", count: 62)
+            try? (token + "\n").write(toFile: item.file, atomically: true, encoding: .utf8)
+            let command = HTTPStatus.command(url: url, tokenFile: item.arg)
+            if command.contains(token) {
+                commandFailures.append("\(item.label): token leaked into command")
+                continue
+            }
+            try? files.removeItem(atPath: argsFile)
+            let result = runProcess("/bin/sh", ["-c", command], environment: shEnv)
+            let recorded = ((try? String(contentsOfFile: argsFile, encoding: .utf8)) ?? "")
+                .split(separator: "\n", omittingEmptySubsequences: false)
+                .dropLast()
+                .map(String.init)
+            let expected = ["mcp", "add", "--transport", "http", "--scope", "user",
+                            "codex-computer-use", url, "--header", "Authorization: Bearer \(token)"]
+            if result.status != 0 || !result.err.isEmpty || recorded != expected {
+                commandFailures.append("\(item.label): status=\(result.status) err=\(result.err) got=\(recorded)")
+            }
+        }
+        check("HTTP command builder quotes plain, spaced, quoted, dollar/backquote/double-quote and tilde paths for sh",
+              commandFailures.isEmpty, commandFailures.joined(separator: "; "))
+
+        // 2. `--http-command` headless entry point.
+        if let binary = Bundle.main.executableURL?.resolvingSymlinksInPath().path {
+            let samplePath = "/d$HOME/b`id`/q\"r/it's/http-token"
+            let ok = runProcess(binary, ["--http-command", url, samplePath])
+            let expectedOut = HTTPStatus.command(url: url, tokenFile: samplePath) + "\n"
+            let bad0 = runProcess(binary, ["--http-command"])
+            let bad1 = runProcess(binary, ["--http-command", url])
+            let bad3 = runProcess(binary, ["--http-command", url, samplePath, "extra"])
+            func oneUsageLine(_ result: (status: Int32, out: String, err: String)) -> Bool {
+                let lines = result.err.split(separator: "\n", omittingEmptySubsequences: true)
+                return result.status == 2 && result.out.isEmpty && lines.count == 1
+            }
+            check("--http-command prints the pure builder output and exits 2 with one usage line on wrong arg counts",
+                  ok.status == 0 && ok.out == expectedOut && ok.err.isEmpty
+                    && oneUsageLine(bad0) && oneUsageLine(bad1) && oneUsageLine(bad3),
+                  "ok=(\(ok.status),\(ok.out),\(ok.err)) bad=(\(bad0.status),\(bad1.status),\(bad3.status))")
+        }
+
+        // 3. State row wording and tint for all four report shapes.
+        let sNone = StatusView.httpState(nil)
+        let sNotInstalled = StatusView.httpState(HTTPStatus(installed: false, loaded: false, pid: nil))
+        let sNotLoaded = StatusView.httpState(HTTPStatus(installed: true, loaded: false, pid: nil))
+        let sRunning = StatusView.httpState(HTTPStatus(installed: true, loaded: true, state: "running", pid: 4242))
+        let sLoadedNoPid = StatusView.httpState(HTTPStatus(installed: true, loaded: true, state: "spawn scheduled", pid: nil))
+        let distinctTints = Theme.faint != Theme.amber && Theme.amber != Theme.green && Theme.faint != Theme.green
+        check("HTTP state row wording and tint match all four report shapes",
+              distinctTints
+                && sNone.state == L("未安装", "Not installed") && sNone.tint == Theme.faint
+                && sNotInstalled.state == L("未安装", "Not installed") && sNotInstalled.tint == Theme.faint
+                && sNotLoaded.state == L("已安装，未加载", "Installed, not loaded") && sNotLoaded.tint == Theme.amber
+                && sRunning.state == L("运行中 · pid 4242", "Running · pid 4242") && sRunning.tint == Theme.green
+                && sLoadedNoPid.state == L("已加载，未运行（端口被占用？见 http.log）",
+                                           "Loaded, not running (port in use? see http.log)")
+                && sLoadedNoPid.tint == Theme.amber,
+              "distinct=\(distinctTints) states=\([sNotInstalled.state, sNotLoaded.state, sRunning.state, sLoadedNoPid.state])")
+
+        // 4. Reading the real HTTP report changes no file in the scratch HOME or state folder.
+        let env = ProcessInfo.processInfo.environment
+        let home = (env["HOME"]?.isEmpty == false ? env["HOME"]! : NSHomeDirectory())
+        let watchedDirs = Array(Set([folder, home + "/.codex-computer-use", home + "/Library/LaunchAgents"])).sorted()
+        func dirSignature(_ dirs: [String]) -> [String: [String]] {
+            var out: [String: [String]] = [:]
+            for dir in dirs {
+                guard let names = try? files.contentsOfDirectory(atPath: dir) else { continue }
+                out[dir] = names.sorted().map { name in
+                    let full = dir + "/" + name
+                    let attrs = try? files.attributesOfItem(atPath: full)
+                    let size = (attrs?[.size] as? NSNumber)?.int64Value ?? -1
+                    let mtime = (attrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? -1
+                    return "\(name):\(size):\(mtime)"
+                }
+            }
+            return out
+        }
+        let beforeRead = dirSignature(watchedDirs)
+        let realReport = await Engine.httpStatus()
+        let afterRead = dirSignature(watchedDirs)
+        check("reading the HTTP status report changes no file under the scratch HOME and state folder",
+              beforeRead == afterRead
+                && realReport.url.hasPrefix("http://127.0.0.1:") && realReport.url.hasSuffix("/mcp")
+                && realReport.tokenFile.hasSuffix("/http-token"),
+              "before=\(beforeRead) after=\(afterRead) report=\(realReport)")
+
+        // 5. `Store.setHTTP` against a fake engine only (never a real `cua`).
+        let callsFile = scratch + "/fake-cua-calls.log"
+        let modeFile = scratch + "/fake-cua-mode"
+        let fakeCua = scratch + "/fake-cua"
+        let fakeScript = """
+            #!/bin/sh
+            printf 'argc=%d' "$#" >> \(Engine.quoted(callsFile))
+            for arg in "$@"; do
+              printf ' [%s]' "$arg" >> \(Engine.quoted(callsFile))
+            done
+            printf '\\n' >> \(Engine.quoted(callsFile))
+            if [ "$(cat \(Engine.quoted(modeFile)))" = "fail" ]; then
+              printf 'simulated http failure\\n' >&2
+              exit 1
+            fi
+            printf '[codex-computer-use] installed LaunchAgent\\n' >&2
+            printf '{"url":"http://127.0.0.1:47318/mcp","tokenFile":"/tmp/fake","label":"com.codex-computer-use.http","port":47318}\\n'
+            exit 0
+            """
+        try? (fakeScript + "\n").write(toFile: fakeCua, atomically: true, encoding: .utf8)
+        try? files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeCua)
+        func resetCalls(_ mode: String) {
+            try? "".write(toFile: callsFile, atomically: true, encoding: .utf8)
+            try? mode.write(toFile: modeFile, atomically: true, encoding: .utf8)
+        }
+        func readCalls() -> [String] {
+            ((try? String(contentsOfFile: callsFile, encoding: .utf8)) ?? "")
+                .split(separator: "\n", omittingEmptySubsequences: true)
+                .map(String.init)
+        }
+
+        let keptLocator = Engine.locator
+        defer { Engine.locator = keptLocator }
+        Engine.locator = { EngineLocation(binary: fakeCua, source: "environment", skillFolder: nil) }
+        let fakeStore = Store()
+        await fakeStore.connect()
+        guard fakeStore.engine?.location.binary == fakeCua else {
+            check("setHTTP runs against the fake engine seam", false,
+                  "engine=\(String(describing: fakeStore.engine?.location))")
+            return
+        }
+
+        resetCalls("ok")
+        fakeStore.commandOutput = "stale output"
+        await fakeStore.setHTTP(true)
+        let onCalls = readCalls()
+        check("setHTTP(true) runs --install-http once and leaves commandOutput empty on success",
+              onCalls == ["argc=1 [--install-http]"] && fakeStore.commandOutput.isEmpty
+                && !fakeStore.commandRunning && fakeStore.http != nil,
+              "calls=\(onCalls) output=\(fakeStore.commandOutput)")
+
+        resetCalls("ok")
+        await fakeStore.setHTTP(false)
+        let offCalls = readCalls()
+        check("setHTTP(false) runs --remove-http once and leaves commandOutput empty on success",
+              offCalls == ["argc=1 [--remove-http]"] && fakeStore.commandOutput.isEmpty
+                && !fakeStore.commandRunning,
+              "calls=\(offCalls) output=\(fakeStore.commandOutput)")
+
+        resetCalls("fail")
+        await fakeStore.setHTTP(true)
+        let failCalls = readCalls()
+        check("setHTTP puts the engine's stderr in commandOutput on a non-zero exit",
+              failCalls == ["argc=1 [--install-http]"]
+                && fakeStore.commandOutput.trimmingCharacters(in: .whitespacesAndNewlines) == "simulated http failure"
+                && !fakeStore.commandRunning,
+              "calls=\(failCalls) output=\(fakeStore.commandOutput)")
+
+        resetCalls("ok")
+        fakeStore.commandRunning = true
+        await fakeStore.setHTTP(true)
+        await fakeStore.setHTTP(false)
+        let busyCalls = readCalls()
+        let stayedRunning = fakeStore.commandRunning
+        fakeStore.commandRunning = false
+        check("setHTTP does nothing while commandRunning is set",
+              busyCalls.isEmpty && stayedRunning, "calls=\(busyCalls) stayedRunning=\(stayedRunning)")
+
+        resetCalls("ok")
+        Engine.locator = { throw ConsoleEngineError.notFound }
+        let missingStore = Store()
+        await missingStore.connect()
+        await missingStore.setHTTP(true)
+        await missingStore.setHTTP(false)
+        let missingCalls = readCalls()
+        check("setHTTP does nothing when no engine is located",
+              missingStore.engine == nil && missingCalls.isEmpty && !missingStore.commandRunning,
+              "calls=\(missingCalls)")
+        Engine.locator = keptLocator
+    }
+
     private static func policyFile(_ store: Store) -> [String: Any] {
         (try? JSONSerialization.jsonObject(
             with: Data(contentsOf: URL(fileURLWithPath: store.policyPath)))) as? [String: Any] ?? [:]
@@ -338,6 +606,17 @@ enum Headless {
         store.reloadScreenshots()
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         await store.reloadRuntime()
+        // For the pictures only, show the HTTP panel in its "on, running" shape with
+        // all four rows populated; the self-test always reads the real report.
+        let sampleHTTP = HTTPStatus(
+            installed: true, loaded: true, state: "running", pid: 4242, port: HTTP.defaultPort,
+            url: HTTPStatus.defaultURL,
+            tokenFile: (store.http?.tokenFile).flatMap { $0.isEmpty ? nil : $0 } ?? HTTPStatus.defaultTokenFile,
+            tokenPresent: true)
+        let keptHTTPReader = Engine.httpStatusReader
+        Engine.httpStatusReader = { sampleHTTP }
+        defer { Engine.httpStatusReader = keptHTTPReader }
+        store.http = sampleHTTP
         let size = NSSize(width: 1100, height: 740)
         func window(_ page: Page) -> some View {
             store.page = page
@@ -356,7 +635,7 @@ enum Headless {
         // Pages that are longer than the window, drawn whole.
         Preferences.store.set(true, forKey: PiP.enabled)
         for (page, height) in [(Page.overview, 820.0), (.permissions, 1380), (.sites, 1180),
-                               (.guide, 1560), (.status, 1300), (.settings, 1040)] {
+                               (.guide, 1700), (.status, 1300), (.settings, 1040)] {
             await draw(whole(page), store, NSSize(width: 896, height: height),
                        "\(folder)/\(page.rawValue)-full.png")
         }

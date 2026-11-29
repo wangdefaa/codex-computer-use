@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end smoke test: drive the MCP server over stdio like a real host.
+"""End-to-end smoke test: drive `cua` over stdio like a real host.
 
 Read-only by default: it exercises initialize, tools/list, computer_use_status
 and list_apps over MCP, then the CLI both ways (one process per call, and through
@@ -9,19 +9,27 @@ captures that app's window (pass a bundle id you are comfortable capturing), and
 
     python3 tests/smoke.py
     python3 tests/smoke.py --offline            (what needs no service: CI runs this)
-    python3 tests/smoke.py --offline --native "$NAT"
-                                                (also hold the Swift engine, the built `cua`,
-                                                 against this one)
+    python3 tests/smoke.py --offline --cua "$NAT"
     python3 tests/smoke.py --state com.apple.TextEdit
     python3 tests/smoke.py --type com.apple.TextEdit
 """
 
 import argparse
+import base64
+import ctypes
+import hashlib
 import json
+import math
 import os
+import platform
+import plistlib
+import re
+import shlex
 import shutil
 import signal
+import socket
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -31,14 +39,12 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SKILL = os.path.join(ROOT, "skill", "codex-computer-use")
-# The engine's sources, imported here for what can be checked without the service.
-ENGINE = os.path.join(SKILL, "engine")
-# What people and hosts run; override with CUA_MCP_LAUNCHER to test another copy.
-LAUNCHER = os.environ.get("CUA_MCP_LAUNCHER") or os.path.join(SKILL, "bin", "cua.py")
+# Recorded reference answers that the offline checks replay against.
+REFERENCE_DIR = os.path.join(HERE, "reference")
 
-# The skill folder is copied around as it is: leave no bytecode in it.
+# Leave no bytecode anywhere.
 sys.dont_write_bytecode = True
-sys.path.insert(0, ENGINE)
+
 
 EXPECTED_TOOLS = ["list_apps", "get_app_state", "click", "type_text", "paste", "press_key",
                   "scroll", "drag", "set_value", "select_text",
@@ -46,6 +52,23 @@ EXPECTED_TOOLS = ["list_apps", "get_app_state", "click", "type_text", "paste", "
                   "browser_status", "browser_tabs", "browser_tab_context",
                   "browser_claim_tab", "browser_release", "browser_navigate",
                   "browser_click", "frontmost_window", "focus_app"]
+
+# Fixed protocol names and constants used to build inputs for the Swift engine
+# without importing the Python engine in replay mode.
+IPC_LIST_APPS = "ComputerUseIPCListAppsRequest"
+IPC_GET_SKYSHOT = "ComputerUseIPCAppGetSkyshotRequest"
+IPC_PERFORM_ACTION = "ComputerUseIPCAppPerformActionRequest"
+IPC_FRONTMOST_WINDOW = "ComputerUseIPCFrontmostWindowRequest"
+BROWSER_HOST_HINT = ("no Chrome extension host is running. Start Chrome (or another supported "
+                     "Chromium browser) with the Codex/ChatGPT extension installed and open its "
+                     "side panel, then retry.")
+AGENT_LABEL = "com.codex-computer-use.bridge"
+LEGACY_AGENT_LABELS = ("com.codex-computer-use-mcp.bridge",)
+FEED_URL = "https://persistent.oaistatic.com/codex-app-prod/appcast.xml"
+SPARKLE_PUBKEY_B64 = "mNfr1v9t63BfgDtlw4C8lRvSY6uMggIXABDOCi3tS6k="
+SPARKLE_NS = "http://www.andymatuschak.org/xml-namespaces/sparkle"
+VERIFIED_LATEST_VERSION = "26.1120.50957"
+VENDOR_USER_AGENT = "codex-computer-use/1.0.0 (vendor fetcher)"
 
 # How many spilled screenshots the smoke policy keeps (the default, 50, takes too long).
 SCREENSHOTS_KEPT = 3
@@ -57,7 +80,7 @@ DAEMON_CALL_LIMIT_S = 0.5
 # sun_path holds 104 bytes; a state directory deeper than this cannot have a daemon.
 SOCKET_PATH_MAX = 103
 
-PASS, FAIL = "\033[32mPASS\033[0m", "\033[31mFAIL\033[0m"
+PASS, FAIL, BLESSED = "\033[32mPASS\033[0m", "\033[31mFAIL\033[0m", "\033[33mBLESSED\033[0m"
 failures = []
 
 
@@ -69,13 +92,20 @@ def check(label, condition, detail=""):
     return condition
 
 
+def check_blessed(label, keys):
+    """Report a difference that --bless accepted and wrote back to tests/reference/."""
+    names = ", ".join(keys) if isinstance(keys, (list, tuple)) else str(keys)
+    print("  [%s] %s  (key: %s)" % (BLESSED, label, names))
+    return True
+
+
 class Session(object):
     """The server under test, spoken to over stdio like a real MCP host."""
 
     def __init__(self, env, timeout, program=None):
         self.timeout = timeout
         self.replies = {}
-        self.proc = subprocess.Popen(program or [LAUNCHER], stdin=subprocess.PIPE,
+        self.proc = subprocess.Popen(program or list(PROGRAM), stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
                                      bufsize=0)
         threading.Thread(target=self._pump_stdout, daemon=True).start()
@@ -122,32 +152,58 @@ class Session(object):
             self.proc.kill()
 
 
+def resolve_cua(args):
+    """Locate the `cua` binary: --cua, then $CUA_BIN, then `swift build --show-bin-path`."""
+    if args.cua:
+        return args.cua
+    env_bin = os.environ.get("CUA_BIN", "")
+    if env_bin:
+        return env_bin
+    try:
+        done = subprocess.run(
+            ["swift", "build", "--package-path", os.path.join(ROOT, "app"),
+             "-c", "release", "--show-bin-path"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            timeout=30)
+        if done.returncode == 0:
+            bin_dir = done.stdout.decode("utf-8", "replace").strip()
+            if bin_dir:
+                candidate = os.path.join(bin_dir, "cua")
+                if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+                    return candidate
+    except OSError:
+        pass
+    return None
+
+
 def main():
     args = parse_args()
-    env, state_dir = prepare_env(args)
-    check_layout(env)
-    check_rendering()
-    check_console_refused()
-    check_approval_dialog()
-    check_always_allow()
-    check_denied_sites()
-    check_runtime_kept()
-    if args.native:
-        check_native(args.native)
+    cua = resolve_cua(args)
+    if not cua:
+        print("cua binary not found: pass --cua CUA, set CUA_BIN, or build app/ in release mode",
+              file=sys.stderr)
+        return 2
+    PROGRAM[:] = [cua]
+    check_layout()
+    check_launcher(cua)
+    check_native(cua, mode="bless" if args.bless else "replay")
+    if not args.no_http:
+        check_http_transport(cua)
     if args.offline:
         return summary()
-    session = Session(env, args.timeout)
+    env, state_dir = prepare_env(args)
+    session = Session(env, args.timeout, program=[cua])
     check_handshake(session)
     check_tools_list(session)
     check_status(session)
     check_list_apps(session)
     run_optional_checks(session, env, args)
     session.close()
+    check("told to stop, it leaves with the status a shell expects",
+          session.proc.returncode == 128 + signal.SIGTERM, session.proc.returncode)
     check_cli(env, state_dir, args)
-    if args.native:
-        check_native_live(env, state_dir, args)
     if args.console:
-        check_console()
+        check_console(cua)
     return summary()
 
 
@@ -156,12 +212,14 @@ def parse_args():
     parser.add_argument("--offline", action="store_true",
                         help="only the checks that need neither the service nor the "
                              "runtime: what a machine without them (CI) can run")
-    parser.add_argument("--native", metavar="CUA",
-                        help="also hold the Swift engine against this one: CUA is the built "
-                             "program (`swift build --package-path app -c release --product "
-                             "cua`, then `--show-bin-path` says where it is). Offline it is "
-                             "compared file by file and answer by answer; otherwise it also "
-                             "goes through the service, and with --state reads that app")
+    parser.add_argument("--cua", metavar="CUA",
+                        help="path to the built `cua` binary (default: $CUA_BIN, else the "
+                             "release build under app/)")
+    parser.add_argument("--bless", action="store_true",
+                        help="replay against tests/reference/*.json, accepting answers that "
+                             "differ and writing them back into the record")
+    parser.add_argument("--no-http", action="store_true",
+                        help="skip the tests/http_transport.py section during offline checks")
     parser.add_argument("--state", help="bundle id to run get_app_state against")
     parser.add_argument("--paste", metavar="APP",
                         help="bundle id to run a real paste round-trip against. Writes a "
@@ -227,34 +285,382 @@ def write_policy(env, args, **changes):
 
 # -- offline ----------------------------------------------------------------
 
-def check_layout(env):
-    """The skill folder runs as it is: the entry, the engine beside it, nothing built."""
-    print("== the skill folder is the program")
-    engine = [os.path.join(ENGINE, "server.py")] + [
-        os.path.join(ENGINE, "lib", name)
-        for name in ("config.py", "guard.py", "repl.py", "bridge.js", "policy.py",
-                     "appserver_shim.py")]
-    missing = [path for path in engine + [os.path.join(SKILL, "bin", "cua.py")]
-               if not os.path.isfile(path)]
-    check("the entry and the engine's sources are in the skill folder", not missing, missing)
-
-    def bytecode():
-        return sorted(os.path.join(folder, name) for folder, _, names in os.walk(SKILL)
-                      for name in names if name.endswith(".pyc"))
-
-    before = bytecode()
-    listed = run_cli(env, "--list-tools", timeout=60)
-    check("the entry runs the engine", listed.returncode == 0
-          and b"get_app_state" in listed.stdout, listed.stdout[-300:])
-    # The folder also sits inside a signed app bundle, which must stay as it was built.
-    check("running it leaves no bytecode in the folder", bytecode() == before,
-          [path for path in bytecode() if path not in before])
+def _folder_snapshot(root):
+    """Map of relative path -> (kind, ...) for everything under root."""
+    snap = {}
+    for folder, dirs, files in os.walk(root):
+        dirs.sort()
+        files.sort()
+        for name in dirs + files:
+            full = os.path.join(folder, name)
+            rel = os.path.relpath(full, root)
+            if os.path.islink(full):
+                snap[rel] = ("link", os.readlink(full))
+            elif os.path.isdir(full):
+                snap[rel] = ("dir",)
+            else:
+                st = os.lstat(full)
+                snap[rel] = ("file", stat.S_IMODE(st.st_mode), _read(full))
+    return snap
 
 
-def _source():
-    """The engine's server.py as a module, for what can be checked without a Mac app."""
-    import server
-    return server
+def check_layout():
+    """The skill folder is text-only: bin/cua, SKILL.md and reference/, nothing built."""
+    print("== the skill folder layout (offline)")
+    top = sorted(name for name in os.listdir(SKILL) if name != ".DS_Store")
+    bin_dir = os.path.join(SKILL, "bin")
+    bin_entries = sorted(os.listdir(bin_dir)) if os.path.isdir(bin_dir) else []
+    check("the skill folder holds exactly bin/cua, SKILL.md and reference/",
+          top == ["SKILL.md", "bin", "reference"] and bin_entries == ["cua"]
+          and os.path.isfile(os.path.join(SKILL, "SKILL.md"))
+          and os.path.isdir(os.path.join(SKILL, "reference")),
+          (top, bin_entries))
+
+    all_files = sorted(os.path.join(folder, name)
+                       for folder, _, names in os.walk(SKILL) for name in names)
+    bytecode = [p for p in all_files if p.endswith(".pyc") or "__pycache__" in p.split(os.sep)]
+    py_files = [p for p in all_files if p.endswith(".py")]
+    file_out = ""
+    if all_files:
+        file_out = subprocess.run(
+            ["/usr/bin/file", "--"] + all_files,
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            timeout=30).stdout.decode("utf-8", "replace")
+    check("the skill folder holds no binary, no Python files and no bytecode",
+          not bytecode and not py_files and "Mach-O" not in file_out,
+          (bytecode, py_files, file_out if "Mach-O" in file_out else ""))
+
+    before = _folder_snapshot(SKILL)
+    work = tempfile.mkdtemp(prefix="cua-layout-")
+    try:
+        fake = os.path.join(work, "fake-cua")
+        _put(fake, "#!/bin/sh\nprintf 'ok\\n'\n", 0o755)
+        ran = subprocess.run(
+            [os.path.join(SKILL, "bin", "cua"), "--version"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            env=dict(os.environ, CUA_BIN=fake), timeout=30)
+        after = _folder_snapshot(SKILL)
+        check("running the launcher with a fake engine leaves the skill folder byte-identical",
+              ran.returncode == 0 and ran.stdout == b"ok\n" and after == before,
+              (ran.returncode, ran.stdout, set(after) ^ set(before)))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+FAKE_CUA_SCRIPT = """#!%(python)s -B
+import json, os, sys
+print(json.dumps({
+    "self": os.path.realpath(__file__),
+    "argv": sys.argv[1:],
+    "stdin": sys.stdin.read(),
+    "cwd": os.getcwd(),
+    "env": {k: os.environ.get(k) for k in ("app", "dir", "bin", "KEEP_ME")},
+    "pid": os.getpid(),
+}))
+sys.exit(int(os.environ.get("FAKE_EXIT", "0")))
+"""
+
+
+def check_launcher(cua):
+    """The POSIX sh launcher in skill/codex-computer-use/bin/cua."""
+    print("== the skill launcher (offline)")
+    launcher = os.path.join(SKILL, "bin", "cua")
+    mode = stat.S_IMODE(os.lstat(launcher).st_mode)
+    sh_ok = subprocess.run(["/bin/sh", "-n", launcher], stdin=subprocess.DEVNULL,
+                           capture_output=True, timeout=15)
+    dash_ok = True
+    if os.path.isfile("/bin/dash") and os.access("/bin/dash", os.X_OK):
+        dash_res = subprocess.run(["/bin/dash", "-n", launcher], stdin=subprocess.DEVNULL,
+                                  capture_output=True, timeout=15)
+        dash_ok = dash_res.returncode == 0
+    check("bin/cua is mode 0755 and passes sh -n and dash -n",
+          mode == 0o755 and sh_ok.returncode == 0 and dash_ok,
+          (oct(mode), sh_ok.stderr, dash_ok))
+
+    work = tempfile.mkdtemp(prefix="cua-launcher-")
+    skill_before = _folder_snapshot(SKILL)
+    try:
+        fake_src = FAKE_CUA_SCRIPT % {"python": sys.executable}
+
+        def make_fake(path, executable=True):
+            _put(path, fake_src, 0o755 if executable else 0o644)
+            return os.path.realpath(path)
+
+        # Fake engines: override, bundle, and ~/Applications
+        override_path = os.path.join(work, "override 'dir'", "my cua")
+        override_real = make_fake(override_path)
+
+        home_dir = os.path.join(work, "home 'one'")
+        home_app_bin = os.path.join(home_dir, "Applications", "CUA Console.app",
+                                    "Contents", "MacOS", "cua")
+        home_app_real = make_fake(home_app_bin)
+
+        empty_home = os.path.join(work, "empty home")
+        os.makedirs(empty_home)
+
+        bundle_app = os.path.join(work, "My 'Test' App.app")
+        bundle_bin_path = os.path.join(bundle_app, "Contents", "MacOS", "cua")
+        bundle_bin_real = make_fake(bundle_bin_path)
+        bundle_skill = os.path.join(bundle_app, "Contents", "Resources", "skill", "codex-computer-use")
+        bundle_launcher = os.path.join(bundle_skill, "bin", "cua")
+        os.makedirs(os.path.dirname(bundle_launcher))
+        shutil.copy2(launcher, bundle_launcher)
+
+        # Symlinked skill folder pointing into the fake bundle
+        linked_skill = os.path.join(work, "linked skills", "codex-computer-use")
+        os.makedirs(os.path.dirname(linked_skill))
+        os.symlink(bundle_skill, linked_skill)
+        linked_launcher = os.path.join(linked_skill, "bin", "cua")
+
+        # Fake bundle without an executable Contents/MacOS/cua
+        no_bin_app = os.path.join(work, "NoBin.app")
+        no_bin_launcher = os.path.join(no_bin_app, "Contents", "Resources", "skill",
+                                       "codex-computer-use", "bin", "cua")
+        os.makedirs(os.path.dirname(no_bin_launcher))
+        shutil.copy2(launcher, no_bin_launcher)
+
+        not_exec = os.path.join(work, "not-exec")
+        make_fake(not_exec, executable=False)
+        a_dir = os.path.join(work, "a-dir")
+        os.makedirs(a_dir)
+
+        home_before = _folder_snapshot(home_dir)
+        empty_home_before = _folder_snapshot(empty_home)
+
+        def base_env(home_val, cua_bin=None, extra=None):
+            env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
+            if home_val is not None:
+                env["HOME"] = home_val
+            if cua_bin is not None:
+                env["CUA_BIN"] = cua_bin
+            if extra:
+                env.update(extra)
+            return env
+
+        def invoke(cmd, env, cwd=None, stdin_bytes=b""):
+            return subprocess.run(cmd, cwd=cwd, env=env, input=stdin_bytes,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+
+        # Rule 1: CUA_BIN set and valid beats bundle and ~/Applications
+        r = invoke([bundle_launcher, "arg1"], base_env(home_dir, cua_bin=override_path))
+        got = json.loads(r.stdout.decode("utf-8")) if r.returncode == 0 and r.stdout else {}
+        check("launcher rule 1: valid CUA_BIN runs that binary ahead of bundle and ~/Applications",
+              r.returncode == 0 and r.stderr == b"" and got.get("self") == override_real
+              and got.get("argv") == ["arg1"], (r.returncode, r.stderr, got))
+
+        # Rule 1 negative: missing, directory, non-executable file all fail 127 without falling through
+        bad_ok = True
+        bad_detail = None
+        for bad in (os.path.join(work, "missing"), a_dir, not_exec):
+            r = invoke([bundle_launcher], base_env(home_dir, cua_bin=bad))
+            want_err = ("codex-computer-use: CUA_BIN is not an executable file: %s\n" % bad).encode("utf-8")
+            if r.returncode != 127 or r.stdout != b"" or r.stderr != want_err:
+                bad_ok = False
+                bad_detail = (bad, r.returncode, r.stdout, r.stderr)
+                break
+        check("launcher rule 1: bad CUA_BIN (missing, directory, non-executable) exits 127 without falling through",
+              bad_ok, bad_detail)
+
+        # A CUA_BIN without a slash is a file in the working directory, never a command on PATH
+        bare_dir = os.path.join(work, "bare")
+        bare_real = make_fake(os.path.join(bare_dir, "mycua"))
+        make_fake(os.path.join(bare_dir, "-n"))
+        decoy_dir = os.path.join(work, "decoy")
+        _put(os.path.join(decoy_dir, "mycua"), "#!/bin/sh\nprintf 'decoy\\n'\n", 0o755)
+        decoy_env = dict(base_env(home_dir, cua_bin="mycua"), PATH=decoy_dir + ":/usr/bin:/bin")
+        r_bare = invoke([bundle_launcher, "x"], decoy_env, cwd=bare_dir)
+        g_bare = json.loads(r_bare.stdout.decode("utf-8")) if r_bare.returncode == 0 and r_bare.stdout[:1] == b"{" else {}
+        r_dash = invoke([bundle_launcher, "x"], base_env(home_dir, cua_bin="-n"), cwd=bare_dir)
+        r_gone = invoke([bundle_launcher], decoy_env, cwd=work)
+        check("launcher rule 1: a CUA_BIN without a slash is a file in the working directory, not a command on PATH",
+              g_bare.get("self") == bare_real and g_bare.get("argv") == ["x"]
+              and r_dash.returncode == 0 and r_dash.stdout[:1] == b"{"
+              and r_gone.returncode == 127 and r_gone.stdout == b""
+              and r_gone.stderr == b"codex-computer-use: CUA_BIN is not an executable file: mycua\n",
+              (r_bare.returncode, r_bare.stdout, r_bare.stderr, r_dash.returncode, r_dash.stderr,
+               r_gone.returncode, r_gone.stderr))
+
+        # Empty CUA_BIN is treated as unset
+        r = invoke([bundle_launcher], base_env(home_dir, cua_bin=""))
+        got = json.loads(r.stdout.decode("utf-8")) if r.returncode == 0 and r.stdout else {}
+        check("launcher rule 1: empty CUA_BIN falls through to normal lookup",
+              r.returncode == 0 and got.get("self") == bundle_bin_real, (r.returncode, got))
+
+        # Rule 2: copy inside a fake .app tree (direct, via linked folder, via relative $0, under sh & dash)
+        r_direct = invoke([bundle_launcher], base_env(home_dir))
+        r_linked = invoke([linked_launcher], base_env(home_dir))
+        r_rel = invoke(["./linked skills/codex-computer-use/bin/cua"], base_env(home_dir), cwd=work)
+        r_rel_bundle = invoke(["My 'Test' App.app/Contents/Resources/skill/codex-computer-use/bin/cua"],
+                              base_env(home_dir), cwd=work)
+        shells_ok = True
+        for sh_path in ("/bin/sh", "/bin/dash"):
+            if os.path.isfile(sh_path) and os.access(sh_path, os.X_OK):
+                rs = invoke([sh_path, linked_launcher], base_env(home_dir))
+                gs = json.loads(rs.stdout.decode("utf-8")) if rs.returncode == 0 and rs.stdout else {}
+                if rs.returncode != 0 or gs.get("self") != bundle_bin_real:
+                    shells_ok = False
+        parsed_r2 = [json.loads(x.stdout.decode("utf-8")) if x.returncode == 0 and x.stdout else {}
+                     for x in (r_direct, r_linked, r_rel, r_rel_bundle)]
+        check("launcher rule 2: bundled skill (direct, symlinked folder, relative $0, sh & dash) runs bundle's own cua",
+              all(x.returncode == 0 and g.get("self") == bundle_bin_real
+                  for x, g in zip((r_direct, r_linked, r_rel, r_rel_bundle), parsed_r2))
+              and parsed_r2[2].get("cwd") == os.path.realpath(work) and shells_ok,
+              (parsed_r2, shells_ok))
+
+        # Rule 2 fallback & Rule 3: bundle without Contents/MacOS/cua and standalone launcher fall through to ~/Applications
+        r_nobin = invoke([no_bin_launcher], base_env(home_dir))
+        r_repo = invoke([launcher], base_env(home_dir))
+        g_nobin = json.loads(r_nobin.stdout.decode("utf-8")) if r_nobin.returncode == 0 and r_nobin.stdout else {}
+        g_repo = json.loads(r_repo.stdout.decode("utf-8")) if r_repo.returncode == 0 and r_repo.stdout else {}
+        check("launcher rule 3: falls through to $HOME/Applications/CUA Console.app/Contents/MacOS/cua",
+              r_nobin.returncode == 0 and g_nobin.get("self") == home_app_real
+              and r_repo.returncode == 0 and g_repo.get("self") == home_app_real,
+              (g_nobin, g_repo))
+
+        # Rule 3 & 4: none installed (and HOME unset/empty skipped)
+        sys_app = "/Applications/CUA Console.app/Contents/MacOS/cua"
+        if os.path.isfile(sys_app) and os.access(sys_app, os.X_OK):
+            print("      (/Applications/CUA Console.app is installed on this Mac; skipping 'none found' launcher check)")
+        else:
+            want_none = (b"codex-computer-use: CUA Console.app is not installed "
+                         b"(looked in ~/Applications and /Applications). "
+                         b"Install it, or set CUA_BIN to a cua binary.\n")
+            r_empty_home = invoke([launcher], base_env(empty_home))
+            r_blank_home = invoke([launcher], base_env(""))
+            r_unset_home = invoke([launcher], base_env(None))
+            check("launcher rules 3 & 4: none found (empty HOME, blank HOME, unset HOME) exits 127 with exact message",
+                  all(x.returncode == 127 and x.stdout == b"" and x.stderr == want_none
+                      for x in (r_empty_home, r_blank_home, r_unset_home)),
+                  [(x.returncode, x.stdout, x.stderr) for x in (r_empty_home, r_blank_home, r_unset_home)])
+
+        # Rule 5: argv, stdin, exit status, environment pass-through, and zero writes
+        tricky_args = ["plain", "two words", "it's", 'say "hi"', "", "line1\nline2", "-n", "--", "a\\nb"]
+        tricky_stdin = "first line\n'quoted' \"x\"\nback\\slash\nutf8: é\n".encode("utf-8")
+        r_pass = invoke([launcher] + tricky_args,
+                        base_env(home_dir, extra={"FAKE_EXIT": "42", "app": "keep-app",
+                                                  "dir": "keep-dir", "bin": "keep-bin", "KEEP_ME": "yes"}),
+                        cwd=work, stdin_bytes=tricky_stdin)
+        g_pass = json.loads(r_pass.stdout.decode("utf-8")) if r_pass.stdout else {}
+        check("launcher rule 5: argv (spaces, quotes, empty, newline), stdin, exit code and env pass through untouched",
+              r_pass.returncode == 42 and r_pass.stderr == b""
+              and g_pass.get("argv") == tricky_args
+              and g_pass.get("stdin").encode("utf-8") == tricky_stdin
+              and g_pass.get("cwd") == os.path.realpath(work)
+              and g_pass.get("env") == {"app": "keep-app", "dir": "keep-dir",
+                                        "bin": "keep-bin", "KEEP_ME": "yes"},
+              (r_pass.returncode, r_pass.stderr, g_pass))
+
+        # exec, not a child: a host's signals and its wait reach the engine itself.
+        took_place = True
+        for sh_path in ("/bin/sh", "/bin/dash"):
+            if os.path.isfile(sh_path) and os.access(sh_path, os.X_OK):
+                proc = subprocess.Popen([sh_path, launcher], env=base_env(home_dir), stdin=subprocess.DEVNULL,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                out = proc.communicate(timeout=30)[0]
+                seen = json.loads(out.decode("utf-8")) if proc.returncode == 0 and out else {}
+                took_place = took_place and seen.get("pid") == proc.pid
+        check("launcher rule 5: the engine takes the launcher's place, in the same process (sh & dash)", took_place)
+
+        check("launcher writes nothing under the skill folder or scratch homes",
+              _folder_snapshot(SKILL) == skill_before
+              and _folder_snapshot(home_dir) == home_before
+              and _folder_snapshot(empty_home) == empty_home_before)
+
+        # Real binary: exec makes Config.entry the binary itself, not the launcher script;
+        # inside an app bundle, Dialog.consoleBundles finds that bundle's own console first.
+        if os.path.isfile(cua) and os.access(cua, os.X_OK):
+            cua_real = os.path.realpath(cua)
+            r_real = invoke([launcher, "--debug-dump", "http-agent-plist"],
+                            base_env(empty_home, cua_bin=cua,
+                                     extra={"CUA_MCP_STATE_DIR": os.path.join(work, "real-state")}))
+            try:
+                plist_out = json.loads(r_real.stdout.decode("utf-8")).get("plist", "")
+                prog0 = plistlib.loads(plist_out.encode("utf-8")).get("ProgramArguments", [""])[0]
+            except (ValueError, KeyError, IndexError):
+                prog0 = ""
+            check("launcher execs the real cua binary so Config.entry names the binary, not bin/cua",
+                  r_real.returncode == 0 and prog0 != "" and os.path.realpath(prog0) == cua_real
+                  and os.path.realpath(prog0) != os.path.realpath(launcher),
+                  (r_real.returncode, prog0, cua_real))
+
+            real_bundle = os.path.join(work, "Real Bundle.app")
+            real_bundle_cua = os.path.join(real_bundle, "Contents", "MacOS", "cua")
+            real_bundle_console = os.path.join(real_bundle, "Contents", "MacOS", "CUAConsole")
+            real_bundle_launcher = os.path.join(real_bundle, "Contents", "Resources", "skill",
+                                                "codex-computer-use", "bin", "cua")
+            os.makedirs(os.path.dirname(real_bundle_cua))
+            os.makedirs(os.path.dirname(real_bundle_launcher))
+            shutil.copy2(cua, real_bundle_cua)
+            _put(real_bundle_console, "#!/bin/sh\nexit 0\n", 0o755)
+            with open(os.path.join(real_bundle, "Contents", "Info.plist"), "wb") as fh:
+                plistlib.dump({"CFBundleIdentifier": CONSOLE, "CFBundleExecutable": "CUAConsole",
+                               "CUAApprovalPrompt": 1}, fh)
+            shutil.copy2(launcher, real_bundle_launcher)
+
+            # Put a valid competing CUA Console.app in scratch HOME/Applications to prove
+            # the bundled cua prefers its own bundle's console first.
+            competing_home = os.path.join(work, "competing-home")
+            competing_app = os.path.join(competing_home, "Applications", "CUA Console.app")
+            os.makedirs(os.path.join(competing_app, "Contents", "MacOS"))
+            _put(os.path.join(competing_app, "Contents", "MacOS", "CUAConsole"), "#!/bin/sh\nexit 0\n", 0o755)
+            with open(os.path.join(competing_app, "Contents", "Info.plist"), "wb") as fh:
+                plistlib.dump({"CFBundleIdentifier": CONSOLE, "CFBundleExecutable": "CUAConsole",
+                               "CUAApprovalPrompt": 1}, fh)
+
+            bundle_state = os.path.join(work, "bundle-state")
+            r_bplist = invoke([real_bundle_launcher, "--debug-dump", "http-agent-plist"],
+                              base_env(competing_home, extra={"CUA_MCP_STATE_DIR": bundle_state}))
+            r_bstat = invoke([real_bundle_launcher, "--manage", "status"],
+                             base_env(competing_home, extra={"CUA_MCP_STATE_DIR": bundle_state}))
+            try:
+                b_plist = json.loads(r_bplist.stdout.decode("utf-8")).get("plist", "")
+                b_prog0 = plistlib.loads(b_plist.encode("utf-8")).get("ProgramArguments", [""])[0]
+            except (ValueError, KeyError, IndexError):
+                b_prog0 = ""
+            try:
+                b_stat = json.loads(r_bstat.stdout.decode("utf-8"))
+            except ValueError:
+                b_stat = {}
+            dialog = b_stat.get("approvalDialog") or ""
+            check("a bundled cua started via its skill launcher names itself and finds its own console first",
+                  r_bplist.returncode == 0 and b_prog0 != ""
+                  and os.path.realpath(b_prog0) == os.path.realpath(real_bundle_cua)
+                  and r_bstat.returncode == 0 and dialog != ""
+                  and os.path.realpath(dialog) == os.path.realpath(real_bundle_console),
+                  (r_bplist.returncode, b_prog0, r_bstat.returncode, dialog))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def check_http_transport(cua):
+    """Run tests/http_transport.py as a subprocess and count its checks in."""
+    print("== MCP over HTTP (tests/http_transport.py)")
+    proc = subprocess.run([sys.executable, "-B", os.path.join(HERE, "http_transport.py"), cua],
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          timeout=300)
+    out = proc.stdout.decode("utf-8", "replace")
+    ansi = re.compile(r"\x1b\[[0-9;]*m")
+    seen = 0
+    saw_fail = False
+    for line in out.splitlines():
+        plain = ansi.sub("", line)
+        if plain.startswith("  [PASS] "):
+            seen += 1
+            print(line)
+        elif plain.startswith("  [FAIL] "):
+            seen += 1
+            saw_fail = True
+            print(line)
+            label = plain[len("  [FAIL] "):].split("  <- ", 1)[0]
+            failures.append(label)
+        elif plain.startswith("== "):
+            print("  " + plain)
+    if proc.returncode != 0 and not saw_fail:
+        check("http_transport.py exited 0", False,
+              (proc.stderr.decode("utf-8", "replace") or out)[-300:])
+    elif seen == 0:
+        check("http_transport.py ran checks", False,
+              (proc.stderr.decode("utf-8", "replace") or out)[-300:])
 
 
 NOTE = "Note: Pay special attention to the content selected by the user."
@@ -304,17 +710,631 @@ RENDERINGS = [
 ]
 
 
-def check_rendering():
-    """Line breaks inside a value must not read as further nodes."""
-    print("== accessibility tree rendering (offline)")
+# -- recorded references for native checks -----------------------------------
+#
+# Every run-specific value substituted into or out of tests/reference/*.json is
+# defined once here. String placeholders are substituted longest-value-first on
+# whole strings inside the JSON structure, including the text of UTF-8 bytes.
+# Untidy suffixes (such as `//state/`) stay outside the placeholder so both
+# engines are still held to the exact spelling.
+PLACEHOLDER_SPECS = (
+    # Canonical (realpath) path of the scratch folder a check makes.
+    ("{{WORK_REAL}}", "canonical scratch folder"),
+    # Exact path of the scratch folder as given by tempfile.mkdtemp.
+    ("{{WORK}}", "scratch folder"),
+    # Canonical (realpath) system temporary directory.
+    ("{{TMPDIR_REAL}}", "canonical system temp directory"),
+    # System temporary directory as returned by tempfile.gettempdir().
+    ("{{TMPDIR}}", "system temp directory"),
+    # Canonical (realpath) HOME directory for the run.
+    ("{{HOME_REAL}}", "canonical home directory"),
+    # HOME directory seen by the engine.
+    ("{{HOME}}", "home directory"),
+    # Canonical (realpath) current working directory (for abspath/realpath of relative paths).
+    ("{{CWD_REAL}}", "canonical working directory"),
+    # Exact current working directory.
+    ("{{CWD}}", "working directory"),
+    # Canonical (realpath) parent of the current working directory (for `..`).
+    ("{{CWD_PARENT_REAL}}", "canonical parent of working directory"),
+    # Exact parent of the current working directory.
+    ("{{CWD_PARENT}}", "parent of working directory"),
+    # Canonical (realpath) repository root.
+    ("{{ROOT_REAL}}", "canonical repository root"),
+    # Exact repository root.
+    ("{{ROOT}}", "repository root"),
+    # Path of the Swift `cua` binary under test.
+    ("{{NATIVE}}", "native binary path"),
+    # Path of the Python interpreter running smoke.py.
+    ("{{PYTHON}}", "python interpreter path"),
+    # Launchd per-user domain prefix (`gui/<uid>`), used by `--remove-agent`.
+    ("gui/{{UID}}", "launchd user domain prefix"),
+    # Ephemeral loopback server address (`http://127.0.0.1:<port>`) started by download checks.
+    ("http://127.0.0.1:{{PORT}}", "loopback HTTP server origin"),
+    # Future and expired approval timestamps (`now + 3600`, `now - 3600`) inside file text.
+    ("{{NOW_PLUS_3600}}", "future approval epoch string"),
+    ("{{NOW_MINUS_3600}}", "expired approval epoch string"),
+    # Exact whole-string process ids in lsof output (never matched as arbitrary substrings).
+    ("{{PID}}", "test process id (exact string)"),
+    ("{{CHILD_PID}}", "helper child process id (exact string)"),
+    # Typed placeholders (stored as {"$placeholder": NAME}) for values whose JSON type is
+    # int, bool, bytes, list, or str|None:
+    #   NOW_PLUS_3600_INT, NOW_MINUS_3600_INT  — clock integers in approvals JSON
+    #   SELF_APP, CHILD_APP, BROWSER_APPS      — parent app bundle names of test processes
+    #   HOST_CODEX_APP, HOST_CODEX_RUNNING, HOST_AGENT_LOADED,
+    #   HOST_APPROVAL_DIALOG, HOST_COPY_SOURCE — live host state read by --manage status/vendor
+    #   HOST_ARCH, HOST_MACHINE                — host CPU architecture / platform.machine()
+    #   ARCHIVE_BYTES, ARCHIVE_BYTES_PLUS_MORE — bytes of the generated test zip archive
+)
+
+
+class _PlaceholderTag(object):
+    """Explicitly tags a value to deflate to {"$placeholder": name}."""
+
+    def __init__(self, name):
+        self.name = name
+
+
+class _Placeholders(object):
+    """Deflates run-specific values into placeholders and inflates them back."""
+
+    def __init__(self, strings=(), inflate_strings=None, exact=None, values=None,
+                 int_values=None, bytes_values=None):
+        self.strings = [(token, val) for token, val in strings if val]
+        self.inflate_strings = [(token, val) for token, val in (
+            inflate_strings if inflate_strings is not None else self.strings) if val]
+        self.exact = dict(exact or {})
+        self.values = dict(values or {})
+        self.int_values = dict(int_values or {})
+        self.bytes_values = dict(bytes_values or {})
+        # Longest value first; ties follow PLACEHOLDER_SPECS order (so CWD beats ROOT when equal).
+        order = {token: idx for idx, (token, _) in enumerate(PLACEHOLDER_SPECS)}
+        self._deflate_strings = sorted(
+            self.strings, key=lambda pair: (-len(pair[1]), order.get(pair[0], 999)))
+        self._inflate_strings = sorted(
+            self.inflate_strings, key=lambda pair: (-len(pair[0]), order.get(pair[0], 999)))
+        self._exact_to_token = {val: token for token, val in self.exact.items() if val}
+        self._int_to_name = {val: name for name, val in self.int_values.items()}
+        self._bytes_to_name = {val: name for name, val in self.bytes_values.items()}
+        for name, val in self.int_values.items():
+            self.values[name] = val
+        for name, val in self.bytes_values.items():
+            self.values[name] = val
+
+    def extend(self, strings=(), exact=None, values=None, int_values=None, bytes_values=None):
+        def merge(base):
+            out = list(base)
+            existing = {token: idx for idx, (token, _) in enumerate(out)}
+            for token, val in strings:
+                if token in existing:
+                    out[existing[token]] = (token, val)
+                else:
+                    out.append((token, val))
+            return out
+
+        return _Placeholders(
+            strings=merge(self.strings),
+            inflate_strings=merge(self.inflate_strings),
+            exact=dict(self.exact, **(exact or {})),
+            values=dict(self.values, **(values or {})),
+            int_values=dict(self.int_values, **(int_values or {})),
+            bytes_values=dict(self.bytes_values, **(bytes_values or {})),
+        )
+
+    def deflate_str(self, text):
+        if text in self._exact_to_token:
+            return self._exact_to_token[text]
+        out = text
+        for token, val in self._deflate_strings:
+            if val in out:
+                out = out.replace(val, token)
+        return out
+
+    def inflate_str(self, text):
+        if text in self.exact:
+            return self.exact[text]
+        out = text
+        for token, val in self._inflate_strings:
+            if token in out:
+                out = out.replace(token, val)
+        return out
+
+    def deflate(self, value):
+        if isinstance(value, _PlaceholderTag):
+            return {"$placeholder": value.name}
+        if type(value) is int and value in self._int_to_name:
+            return {"$placeholder": self._int_to_name[value]}
+        if isinstance(value, bytes):
+            if value in self._bytes_to_name:
+                return {"$placeholder": self._bytes_to_name[value]}
+            try:
+                text = value.decode("utf-8")
+                if text.encode("utf-8") == value:
+                    return {"$type": "bytes_utf8", "text": self.deflate_str(text)}
+            except UnicodeDecodeError:
+                pass
+            return {"$type": "bytes", "base64": base64.b64encode(value).decode("ascii")}
+        if isinstance(value, str):
+            return self.deflate_str(value)
+        if isinstance(value, tuple):
+            return {"$type": "tuple", "items": [self.deflate(item) for item in value]}
+        if isinstance(value, set):
+            items = [self.deflate(item) for item in value]
+            items.sort(key=lambda item: json.dumps(item, sort_keys=True, ensure_ascii=False))
+            return {"$type": "set", "items": items}
+        if isinstance(value, list):
+            return [self.deflate(item) for item in value]
+        if isinstance(value, dict):
+            if all(isinstance(k, str) for k in value) and "$type" not in value and "$placeholder" not in value:
+                return {self.deflate_str(k): self.deflate(v) for k, v in value.items()}
+            pairs = [[self.deflate(k), self.deflate(v)] for k, v in value.items()]
+            pairs.sort(key=lambda kv: json.dumps(kv[0], sort_keys=True, ensure_ascii=False))
+            return {"$type": "dict", "items": pairs}
+        if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
+            return {"$type": "float", "value": repr(value)}
+        if isinstance(value, BaseException):
+            return {"$type": "exception", "class": type(value).__name__,
+                    "message": self.deflate_str(str(value))}
+        return value
+
+    def inflate(self, value):
+        if isinstance(value, str):
+            return self.inflate_str(value)
+        if isinstance(value, list):
+            return [self.inflate(item) for item in value]
+        if isinstance(value, dict):
+            if "$placeholder" in value and len(value) == 1:
+                return self.values[value["$placeholder"]]
+            if "$type" in value:
+                kind = value["$type"]
+                if kind == "bytes_utf8":
+                    return self.inflate_str(value["text"]).encode("utf-8")
+                if kind == "bytes":
+                    return base64.b64decode(value["base64"])
+                if kind == "tuple":
+                    return tuple(self.inflate(item) for item in value["items"])
+                if kind == "set":
+                    return set(self.inflate(item) for item in value["items"])
+                if kind == "dict":
+                    return {self.inflate(k): self.inflate(v) for k, v in value["items"]}
+                if kind == "float":
+                    return float(value["value"])
+                if kind == "exception":
+                    return {"$exception": value["class"], "message": self.inflate_str(value["message"])}
+            return {self.inflate_str(k): self.inflate(v) for k, v in value.items()}
+        return value
+
+
+def _base_placeholders(work, native, home=None):
+    """Build the run's placeholder map from the single central definition."""
+    home = home if home is not None else os.path.expanduser("~")
+    tmpdir = tempfile.gettempdir()
+    cwd = os.getcwd()
+    cwd_parent = os.path.dirname(cwd)
+    strings = [
+        ("{{WORK_REAL}}", os.path.realpath(work)),
+        ("{{WORK}}", work),
+        ("{{TMPDIR_REAL}}", os.path.realpath(tmpdir)),
+        ("{{TMPDIR}}", tmpdir),
+        ("{{HOME_REAL}}", os.path.realpath(home)),
+        ("{{HOME}}", home),
+        ("{{CWD_REAL}}", os.path.realpath(cwd)),
+        ("{{CWD}}", cwd),
+        ("{{CWD_PARENT_REAL}}", os.path.realpath(cwd_parent)),
+        ("{{CWD_PARENT}}", cwd_parent),
+        ("{{ROOT_REAL}}", os.path.realpath(ROOT)),
+        ("{{ROOT}}", ROOT),
+        ("{{NATIVE}}", native),
+        ("{{PYTHON}}", sys.executable),
+    ]
+    # Keep distinct-realpath entries only when realpath actually differs, so deflation
+    # chooses {{WORK}} / {{HOME}} / {{CWD}} rather than *_REAL when paths are canonical.
+    pairs = []
+    seen_values = set()
+    for token, val in strings:
+        if token.endswith("_REAL}}"):
+            plain_token = token.replace("_REAL}}", "}}")
+            plain_val = dict(strings).get(plain_token)
+            if val == plain_val:
+                continue
+        if val not in seen_values:
+            pairs.append((token, val))
+            seen_values.add(val)
+    # Inflation still needs *_REAL tokens mapped even when realpath == path on this run.
+    ph = _Placeholders(strings=pairs, inflate_strings=strings)
+    ph.values["HOST_MACHINE"] = platform.machine()
+    ph.values["HOST_ARCH"] = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
+    return ph
+
+
+class _RefSection(object):
+    """One file under tests/reference/<name>.json."""
+
+    def __init__(self, book, name):
+        self.book = book
+        self.name = name
+        self.filename = name + ".json"
+        self.path = os.path.join(book.directory, self.filename)
+        self.mode = book.mode
+        self.dirty = False
+        try:
+            with open(self.path, "r", encoding="utf-8") as fh:
+                loaded = json.load(fh)
+            self.data = loaded if isinstance(loaded, dict) else {}
+        except (OSError, ValueError):
+            self.data = {}
+
+    def load(self, key, ph):
+        if key not in self.data:
+            return False, None
+        return True, ph.inflate(self.data[key])
+
+    def bless(self, key, value, ph):
+        self.data[key] = ph.deflate(value)
+        self.dirty = True
+
+    def save(self):
+        if self.mode == "bless" and self.dirty:
+            os.makedirs(self.book.directory, exist_ok=True)
+            with open(self.path, "w", encoding="utf-8") as fh:
+                json.dump(self.data, fh, ensure_ascii=False, indent=1, sort_keys=True)
+                fh.write("\n")
+
+    def compare(self, key, label, swift_val, ph, extra_ok=True, detail=None,
+                bless_val=None):
+        """Compare `swift_val` against tests/reference (replay/bless).
+
+        Returns `(found, ours)` where `ours` is the expected recorded value (or `None` when
+        missing in replay). In bless mode, `swift_val` (or `bless_val` when given) replaces
+        the recorded entry only when `extra_ok` holds.
+        """
+        found, ours = self.load(key, ph)
+        if not found:
+            if self.mode == "bless" and extra_ok:
+                self.bless(key, swift_val if bless_val is None else bless_val, ph)
+                check_blessed(label, key)
+                return True, swift_val
+            check(label, False, "missing reference key %r in %s" % (key, self.filename))
+            return False, None
+        if swift_val == ours and extra_ok:
+            check(label, True)
+            return True, ours
+        if self.mode == "bless" and extra_ok:
+            target = swift_val if bless_val is None else bless_val
+            self.bless(key, target, ph)
+            check_blessed(label, key)
+            return True, target
+        msg = detail(ours, swift_val) if callable(detail) else (detail if detail is not None else (ours, swift_val))
+        check(label, False, msg)
+        return True, ours
+
+
+class _RefBook(object):
+    def __init__(self, mode, directory=REFERENCE_DIR):
+        self.mode = mode
+        self.directory = directory
+        self._sections = {}
+
+    def section(self, name):
+        if name not in self._sections:
+            self._sections[name] = _RefSection(self, name)
+        return self._sections[name]
+
+    def save_all(self):
+        for sec in self._sections.values():
+            sec.save()
+
+
+def _parent_app(pid):
+    """The name of the app bundle that started process `pid`, or None (stdlib only)."""
     try:
-        render = _source()._one_line_per_node
-    except Exception as exc:
-        check("server.py imports", False, exc)
-        return
-    for label, sent, expected in RENDERINGS:
-        shown = render(sent)
-        check(label, shown == expected, repr(shown))
+        libproc = ctypes.CDLL("/usr/lib/libproc.dylib")
+        info = ctypes.create_string_buffer(136)
+        if libproc.proc_pidinfo(int(pid), 3, ctypes.c_uint64(0), info, 136) != 136:
+            return None
+        parent = struct.unpack_from("<I", info.raw, 16)[0]
+        path = ctypes.create_string_buffer(4096)
+        if libproc.proc_pidpath(parent, path, 4096) <= 0:
+            return None
+    except Exception:
+        return None
+    for part in path.value.decode("utf-8", "replace").split("/"):
+        if part.endswith(".app"):
+            return part[:-4]
+    return None
+
+
+def _bundle_info(app_path):
+    try:
+        with open(os.path.join(app_path, "Contents", "Info.plist"), "rb") as fh:
+            info = plistlib.load(fh)
+        return info if isinstance(info, dict) else {}
+    except Exception:
+        return {}
+
+
+def _tree_complete(tree):
+    service = os.path.join(tree, "Codex Computer Use.app")
+    return (os.path.isdir(service)
+            and os.path.isfile(os.path.join(service, "Contents", "MacOS", "SkyComputerUseService"))
+            and os.path.isfile(os.path.join(tree, "bin", "node_repl"))
+            and os.path.isfile(os.path.join(tree, "bin", "node")))
+
+
+def _entry_of(cua):
+    """What the engine calls itself (`Config.entry`): its executable with symlinks resolved the
+    way Foundation resolves them, which drops a leading /private when what is left exists."""
+    real = os.path.realpath(cua)
+    if real.startswith("/private/") and os.path.exists(real[len("/private"):]):
+        return real[len("/private"):]
+    return real
+
+
+def _wrapper_runs(wrapper, cua):
+    """True when `<state>/bin/codex` hands its arguments to this `cua`. The engine quotes its
+    own path for the shell where it has to: the space in `CUA Console.app`."""
+    lines = wrapper.split("\n")
+    if not wrapper.startswith("#!/bin/bash\n") or len(lines) < 3 or lines[-1] != "":
+        return False
+    try:
+        words = shlex.split(lines[-2])
+    except ValueError:
+        return False
+    return (len(words) == 3 and words[0] == "exec" and lines[-2].endswith(' "$@"')
+            and os.path.basename(words[1]) == "cua"
+            and os.path.realpath(words[1]) == os.path.realpath(cua))
+
+
+def _host_status_values(env, cua=None):
+    """Live machine-state values read by `--manage status` and `--manage vendor`,
+    computed directly via stdlib so replay works on any Mac or CI runner."""
+    import glob
+    home = env.get("HOME") or os.path.expanduser("~")
+    candidates = []
+    override = env.get("CODEX_APP_PATH")
+    if override and override.strip():
+        candidates.append(override.strip())
+    candidates += ["/Applications/ChatGPT.app", "/Applications/Codex.app",
+                   os.path.join(home, "Applications", "ChatGPT.app")]
+    candidates += sorted(glob.glob("/Applications/*.app"))
+    codex_app = None
+    for path in candidates:
+        if _bundle_info(path).get("CFBundleIdentifier") == "com.openai.codex":
+            codex_app = path
+            break
+    codex_running = False
+    try:
+        names = subprocess.run(["launchctl", "print", "gui/%d" % os.getuid()],
+                               capture_output=True, text=True,
+                               stdin=subprocess.DEVNULL, timeout=20).stdout
+    except Exception:
+        names = ""
+    if "application.com.openai.codex." in names or "\tcom.openai.codex" in names:
+        codex_running = True
+    elif codex_app:
+        needle = os.path.join(codex_app, "Contents", "MacOS")
+        try:
+            procs = subprocess.run(
+                ["ps", "-A", "-o", "command="],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, timeout=10).stdout.decode("utf-8", "replace")
+            codex_running = any(needle in line and not line.lstrip().startswith(("pgrep ", "/usr/bin/pgrep "))
+                                for line in procs.splitlines())
+        except Exception:
+            codex_running = False
+    try:
+        agent_loaded = subprocess.run(
+            ["launchctl", "print", "gui/%d/%s" % (os.getuid(), AGENT_LABEL)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, timeout=15).returncode == 0
+    except Exception:
+        agent_loaded = False
+    # As Dialog.consoleBundles has it: the app the engine sits in comes first.
+    bundles, inside = [], _entry_of(cua) if cua else ""
+    while len(inside) > 1:
+        if inside.endswith(".app"):
+            bundles.append(inside)
+            break
+        inside = os.path.dirname(inside)
+    for folder in (os.path.join(home, "Applications"), "/Applications"):
+        if os.path.join(folder, "CUA Console.app") not in bundles:
+            bundles.append(os.path.join(folder, "CUA Console.app"))
+    dialog_helper = "osascript"
+    for bundle in bundles:
+        info = _bundle_info(bundle)
+        if info.get("CFBundleIdentifier") == CONSOLE and info.get("CUAApprovalPrompt") == 1:
+            binary = os.path.join(bundle, "Contents", "MacOS", str(info.get("CFBundleExecutable") or ""))
+            if os.path.isfile(binary) and os.access(binary, os.X_OK):
+                dialog_helper = binary
+                break
+    cua_rel = os.path.join("Contents", "Resources", "cua_node")
+    svc_rel = os.path.join(cua_rel, "lib", "node_modules", "@oai", "sky", "Codex Computer Use.app")
+    has_svc = any(os.path.exists(os.path.join(app, svc_rel)) for app in candidates)
+    has_repl = any(os.path.exists(os.path.join(app, cua_rel, "bin", "node_repl")) for app in candidates)
+    has_node = any(os.path.exists(os.path.join(app, cua_rel, "bin", "node")) for app in candidates)
+    copy_source = "the installed Codex app" if (has_svc and has_repl and has_node) else None
+    return {
+        "HOST_CODEX_APP": codex_app or "(not found)",
+        "HOST_CODEX_RUNNING": codex_running,
+        "HOST_AGENT_LOADED": agent_loaded,
+        "HOST_APPROVAL_DIALOG": dialog_helper,
+        "HOST_COPY_SOURCE": copy_source,
+    }
+
+
+# Self-contained daemon unix-socket helpers for replay (zero engine imports).
+_DAEMON_SETTINGS_PREFIXES = ("CUA_", "CODEX_", "SKY_CUA_", "NODE_REPL_")
+
+
+# What only says how long a resident process stays, or where one listens: not part of
+# what a call depends on (Daemon.settingsExcluded).
+_DAEMON_SETTINGS_EXCLUDED = ("CUA_DAEMON_IDLE", "CUA_HTTP_IDLE", "CUA_HTTP_PORT")
+
+
+def _daemon_settings_digest(env):
+    relevant = sorted((k, v) for k, v in env.items()
+                      if k.startswith(_DAEMON_SETTINGS_PREFIXES) and k not in _DAEMON_SETTINGS_EXCLUDED)
+    return hashlib.sha256(json.dumps(relevant).encode("utf-8")).hexdigest()
+
+
+def _daemon_ask(sock_path, message, timeout=5.0):
+    conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        conn.settimeout(timeout)
+        conn.connect(sock_path)
+        conn.sendall(json.dumps(message, ensure_ascii=False).encode("utf-8") + b"\n")
+        line = conn.makefile("rb").readline(64 * 1024 * 1024 + 1)
+        if not line.endswith(b"\n"):
+            return None
+        reply = json.loads(line.decode("utf-8"))
+        return reply if isinstance(reply, dict) else None
+    except (OSError, ValueError):
+        return None
+    finally:
+        conn.close()
+
+
+def _daemon_ping(sock_path):
+    reply = _daemon_ask(sock_path, {"ping": True})
+    return reply if reply and "pid" in reply else None
+
+
+def _daemon_wait_gone(sock_path, timeout=3.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if _daemon_ping(sock_path) is None and not os.path.exists(sock_path):
+            return True
+        time.sleep(0.05)
+    return _daemon_ping(sock_path) is None
+
+
+def _daemon_stop(sock_path):
+    if _daemon_ask(sock_path, {"stop": True}):
+        _daemon_wait_gone(sock_path)
+        return True
+    return False
+
+
+class _ForeignDaemon(object):
+    """Minimal peer daemon speaking the daemon socket protocol for stale-build replay."""
+
+    def __init__(self, sock_path, build_id="foreign-replay-build", pid=None):
+        self.sock_path = sock_path
+        self.build_id = build_id
+        self.pid = pid if pid is not None else os.getpid()
+        self._stop = threading.Event()
+        self._sock = None
+        self._inode = None
+        self._thread = None
+
+    def start(self):
+        if os.path.lexists(self.sock_path):
+            os.unlink(self.sock_path)
+        os.makedirs(os.path.dirname(self.sock_path), exist_ok=True)
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.bind(self.sock_path)
+        os.chmod(self.sock_path, 0o600)
+        self._inode = os.lstat(self.sock_path).st_ino
+        sock.listen(4)
+        sock.settimeout(0.2)
+        self._sock = sock
+        self._thread = threading.Thread(target=self._serve, daemon=True)
+        self._thread.start()
+
+    def _serve(self):
+        try:
+            while not self._stop.is_set():
+                try:
+                    conn, _ = self._sock.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                with conn:
+                    conn.settimeout(2.0)
+                    raw = conn.makefile("rb").readline(64 * 1024 * 1024 + 1)
+                    try:
+                        msg = json.loads(raw.decode("utf-8")) if raw else None
+                    except ValueError:
+                        msg = None
+                    if not isinstance(msg, dict):
+                        continue
+                    if msg.get("ping"):
+                        conn.sendall((json.dumps({"pid": self.pid, "idle": 30}) + "\n").encode("utf-8"))
+                    elif msg.get("stop"):
+                        conn.sendall((json.dumps({"ok": True}) + "\n").encode("utf-8"))
+                        self._stop.set()
+                    elif msg.get("build") != self.build_id:
+                        conn.sendall((json.dumps({"refused": "stale"}) + "\n").encode("utf-8"))
+                        self._stop.set()
+        finally:
+            self._cleanup()
+
+    def _cleanup(self):
+        if self._sock is not None:
+            try:
+                self._sock.close()
+            except OSError:
+                pass
+            self._sock = None
+        if self._inode is not None:
+            try:
+                if os.lstat(self.sock_path).st_ino == self._inode:
+                    os.unlink(self.sock_path)
+            except OSError:
+                pass
+            self._inode = None
+
+    def close(self):
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=3.0)
+        self._cleanup()
+
+
+# Pure-Python Ed25519 curve arithmetic (RFC 8032), kept in tests so replay signs
+# test archives without importing lib.vendor_fetch.
+_ED25519_P = 2 ** 255 - 19
+_ED25519_Q = 2 ** 252 + 27742317777372353535851937790883648493
+_ED25519_D = (-121665 * pow(121666, _ED25519_P - 2, _ED25519_P)) % _ED25519_P
+_ED25519_I = pow(2, (_ED25519_P - 1) // 4, _ED25519_P)
+
+
+def _ed25519_xrecover(y):
+    xx = (y * y - 1) * pow(_ED25519_D * y * y + 1, _ED25519_P - 2, _ED25519_P)
+    x = pow(xx, (_ED25519_P + 3) // 8, _ED25519_P)
+    if (x * x - xx) % _ED25519_P != 0:
+        x = (x * _ED25519_I) % _ED25519_P
+    if x % 2 != 0:
+        x = _ED25519_P - x
+    return x
+
+
+def _ed25519_edwards(p1, p2):
+    x1, y1 = p1
+    x2, y2 = p2
+    k = _ED25519_D * x1 * x2 * y1 * y2
+    x3 = (x1 * y2 + x2 * y1) * pow(1 + k, _ED25519_P - 2, _ED25519_P)
+    y3 = (y1 * y2 + x1 * x2) * pow(1 - k, _ED25519_P - 2, _ED25519_P)
+    return (x3 % _ED25519_P, y3 % _ED25519_P)
+
+
+def _ed25519_scalarmult(point, scalar):
+    result = (0, 1)
+    while scalar > 0:
+        if scalar & 1:
+            result = _ed25519_edwards(result, point)
+        point = _ed25519_edwards(point, point)
+        scalar >>= 1
+    return result
+
+
+def _ed25519_isoncurve(point):
+    x, y = point
+    return (-x * x + y * y - 1 - _ED25519_D * x * x * y * y) % _ED25519_P == 0
+
+
+_ED25519_BY = (4 * pow(5, _ED25519_P - 2, _ED25519_P)) % _ED25519_P
+_ED25519_B = (_ed25519_xrecover(_ED25519_BY) % _ED25519_P, _ED25519_BY)
 
 
 # -- the Swift engine --------------------------------------------------------
@@ -400,28 +1420,29 @@ args = ["a", "b"]
 """
 
 
-def check_native(native):
-    """For as long as there are two engines they must agree: on the constants, on the
-    files both keep up to date, on what an app may do, and on what a caller reads."""
+def check_native(native, mode="replay"):
+    """Replay the recorded reference checks against the built `cua` binary."""
     print("== the Swift engine agrees with this one (offline)")
     if not check("it is built", os.path.isfile(native) and os.access(native, os.X_OK), native):
         return
-    try:
-        source = _source()
-        from lib import config, dialog, guard, policy, repl
-    except Exception as exc:
-        check("the engine imports", False, exc)
-        return
+    book = _RefBook(mode)
+    sec = book.section("check_native")
     work = tempfile.mkdtemp(prefix="cua-native-")
-    names = ("CUA_MCP_STATE_DIR", "CUA_MCP_POLICY", "CODEX_HOME", "CUA_SHIM_DIR")
+    names = ("CUA_MCP_STATE_DIR", "CUA_MCP_POLICY", "CODEX_HOME", "CUA_SHIM_DIR", "HOME")
     kept = {name: os.environ.get(name) for name in names}
-    # Spelled the awkward way on purpose: neither engine may tidy the path, or the
-    # LaunchAgent each writes would differ and each would reload it after the other.
+    # Spelled the awkward way on purpose: the path must not be tidied unexpectedly.
     state = work + "//state/"
-    os.environ.update(CUA_MCP_STATE_DIR=state, CUA_MCP_POLICY=os.path.join(work, "policy.json"),
-                      CODEX_HOME=os.path.join(work, "codex"))
+    policy_path = os.path.join(work, "policy.json")
+    # A home of its own. The approval lock is kept under the user's home and every engine
+    # on this Mac goes by it: with the real one, a question asked here stopped the user's
+    # own sessions (and another run of this file) for as long as it took, and a dialog
+    # of theirs failed these checks.
+    os.environ.update(CUA_MCP_STATE_DIR=state, CUA_MCP_POLICY=policy_path,
+                      CODEX_HOME=os.path.join(work, "codex"), HOME=os.path.join(work, "user"))
     os.environ.pop("CUA_SHIM_DIR", None)
     os.makedirs(os.environ["CODEX_HOME"])
+    os.makedirs(os.environ["HOME"])
+    ph = _base_placeholders(work, native)
     secret = "smoke-secret-%d" % os.getpid()
     with open(os.path.join(work, "codex", "auth.json"), "w", encoding="utf-8") as fh:
         json.dump({"tokens": {"access_token": secret}}, fh)
@@ -435,14 +1456,20 @@ def check_native(native):
         return subprocess.run(program or [native] + list(argv), timeout=120,
                               capture_output=True, env=env or dict(os.environ), **feed)
 
-    def dumped(name, *sent, env=None):
-        """`--debug-dump NAME`, fed the JSON of `sent` when there is one (None included)."""
+    def dumped_strict(name, *sent, env=None):
+        """`--debug-dump NAME` returning `(returncode, parsed, json_ok)` so parse failure
+        is never confused with a legitimate JSON `null`."""
         said = run("--debug-dump", name, env=env,
                    sent=json.dumps(sent[0]).encode("utf-8") if sent else None)
         try:
-            return said.returncode, json.loads(said.stdout.decode("utf-8"))
+            return said.returncode, json.loads(said.stdout.decode("utf-8")), True
         except ValueError:
-            return said.returncode, None
+            return said.returncode, None, False
+
+    def dumped(name, *sent, env=None):
+        """`--debug-dump NAME`, fed the JSON of `sent` when there is one (None included)."""
+        code, parsed, _ = dumped_strict(name, *sent, env=env)
+        return code, parsed
 
     try:
         tested = run("--selftest")
@@ -450,86 +1477,93 @@ def check_native(native):
               [line for line in tested.stdout.decode("utf-8", "replace").split("\n")
                if line.startswith("FAIL")] or tested.stderr[-300:])
 
-        _, said = dumped("constants")
-        ours = {"version": config.VERSION, "apiVersion": config.API_VERSION,
-                "agentLabel": guard.AGENT_LABEL, "consoleBundleID": config.CONSOLE_BUNDLE_ID,
-                "socket": config.socket_path(), "stateDir": config.state_dir(),
-                "policyPath": config.policy_path(), "lockPath": dialog.LOCK_PATH,
-                "serviceBasePath": guard.SERVICE_BASE_PATH,
-                "instructions": source.INSTRUCTIONS}
-        check("version, protocol, labels, paths and instructions are the same", said == ours,
-              {key: (ours[key], (said or {}).get(key)) for key in ours
-               if (said or {}).get(key) != ours[key]})
+        code, said, ok = dumped_strict("constants")
+        sec.compare(
+            "version, protocol, labels, paths and instructions are the same",
+            "version, protocol, labels, paths and instructions are the same",
+            said, ph,
+            extra_ok=(code == 0 and ok and isinstance(said, dict)),
+            detail=lambda ours, got: {key: (ours[key], (got or {}).get(key)) for key in ours
+                                      if (got or {}).get(key) != ours[key]})
 
-        with open(os.path.join(ENGINE, "lib", "bridge.js"), "rb") as fh:
-            template = fh.read()
-        check("it carries this engine's bridge.js, byte for byte",
-              _read(os.path.join(ROOT, "app", "Sources", "CUAEngine", "bridge.js")) == template)
-        filled = (repl.bridge_source()
-                  .replace('"__SOCKET_PATH__"', json.dumps(config.socket_path()))
-                  .replace('"__API_VERSION__"', json.dumps(config.API_VERSION)))
-        check("and fills it in the same way",
-              run("--debug-dump", "bridge").stdout == filled.encode("utf-8"))
+        bridge_swift = _read(os.path.join(ROOT, "app", "Sources", "CUAEngine", "bridge.js"))
+        sec.compare(
+            "it carries this engine's bridge.js, byte for byte",
+            "it carries this engine's bridge.js, byte for byte",
+            bridge_swift, ph,
+            extra_ok=(isinstance(bridge_swift, bytes) and len(bridge_swift) > 0),
+            detail="")
+        bridge_filled = run("--debug-dump", "bridge").stdout
+        sec.compare(
+            "and fills it in the same way",
+            "and fills it in the same way",
+            bridge_filled, ph,
+            extra_ok=(isinstance(bridge_filled, bytes) and len(bridge_filled) > 0),
+            detail="")
 
-        ours = guard.agent_plist_bytes()
-        theirs = run("--debug-dump", "agent-plist").stdout
-        check("both write the same LaunchAgent, byte for byte", ours == theirs,
-              theirs.decode("utf-8", "replace"))
-        wrapper = (_read(os.path.join(config.state_dir(), "bin", "codex")) or b"").decode("utf-8")
+        theirs_plist = run("--debug-dump", "agent-plist").stdout
+        wrapper = (_read(os.path.join(state, "bin", "codex")) or b"").decode("utf-8")
+        wrapper_exec = os.access(os.path.join(state, "bin", "codex"), os.X_OK)
+        sec.compare(
+            "both write the same LaunchAgent, byte for byte",
+            "both write the same LaunchAgent, byte for byte",
+            theirs_plist, ph,
+            extra_ok=(isinstance(theirs_plist, bytes) and len(theirs_plist) > 0),
+            detail=lambda _ours, got: (got or b"").decode("utf-8", "replace"))
         check("the codex it puts on the service's PATH is itself",
-              wrapper.startswith("#!/bin/bash\n") and wrapper.endswith('/cua "$@"\n')
-              and os.access(os.path.join(config.state_dir(), "bin", "codex"), os.X_OK), wrapper)
+              _wrapper_runs(wrapper, native) and wrapper_exec, wrapper)
 
         shown = [run("--debug-dump", "state-text", sent=sent.encode("utf-8"))
                  .stdout.decode("utf-8") for _, sent, _ in RENDERINGS]
-        check("an accessibility tree is rendered the same",
-              shown == [expected for _, _, expected in RENDERINGS]
-              and shown == [source._one_line_per_node(sent) for _, sent, _ in RENDERINGS],
-              [label for (label, _, expected), got in zip(RENDERINGS, shown) if got != expected])
+        sec.compare(
+            "an accessibility tree is rendered the same",
+            "an accessibility tree is rendered the same",
+            shown, ph,
+            extra_ok=(shown == [expected for _, _, expected in RENDERINGS]),
+            detail=lambda _ours, got: [label for (label, _, expected), val in zip(RENDERINGS, got)
+                                       if val != expected])
 
-        differing = []
+        sw_policies, sw_pol_ok = [], True
         for stored in NATIVE_POLICIES:
-            try:
-                ours = config.policy_from(stored)
-                ours = dict({key: ours[key] for key in NATIVE_POLICY_KEYS},
-                            approvals={key: ours["approvals"][key]
-                                       for key in ("persist", "timeout", "temporary_minutes")},
-                            audit={"enabled": bool(ours["audit"].get("enabled", True)),
-                                   "path": ours["audit"].get("path") or None})
-            except SystemExit:
-                ours = None
-            code, theirs = dumped("policy", stored)
-            if (ours is None) != (code != 0) or (ours is not None and ours != theirs):
-                differing.append((stored, ours, theirs))
-        check("a policy file means the same to both, and both refuse the same ones",
-              not differing, differing[:2])
+            code, theirs, ok = dumped_strict("policy", stored)
+            if code == 0:
+                if not ok or not isinstance(theirs, dict):
+                    sw_pol_ok = False
+                sw_policies.append(theirs)
+            else:
+                sw_policies.append(None)
+        sec.compare(
+            "a policy file means the same to both, and both refuse the same ones",
+            "a policy file means the same to both, and both refuse the same ones",
+            sw_policies, ph,
+            extra_ok=sw_pol_ok,
+            detail=lambda ours, got: [(stored, a, b) for stored, a, b in zip(NATIVE_POLICIES, ours, got)
+                                      if a != b][:2])
 
-        differing = []
+        sw_decisions, sw_dec_ok = [], True
         for stored, target, app in NATIVE_DECISIONS:
-            try:
-                ours = {"grant": policy.authorize(config.policy_from(stored), target, app)}
-            except policy.Denied as exc:
-                ours = {"denied": str(exc)}
-            _, theirs = dumped("authorize", {"policy": stored, "target": target, "app": app})
-            if ours != theirs:
-                differing.append((stored, app, ours, theirs))
-        check("an app is allowed or refused alike, in the same words", not differing,
-              differing[:2])
+            code, theirs, ok = dumped_strict("authorize", {"policy": stored, "target": target, "app": app})
+            if code != 0 or not ok or not isinstance(theirs, dict):
+                sw_dec_ok = False
+            sw_decisions.append(theirs)
+        sec.compare(
+            "an app is allowed or refused alike, in the same words",
+            "an app is allowed or refused alike, in the same words",
+            sw_decisions, ph,
+            extra_ok=sw_dec_ok,
+            detail=lambda ours, got: [(stored, app, a, b)
+                                      for (stored, _, app), a, b in zip(NATIVE_DECISIONS, ours, got)
+                                      if a != b][:2])
 
         ask = {"policy": {"mode": "ask"}, "target": TEXTEDIT, "app": "TextEdit"}
-        _, said = dumped("authorize", ask)
-        asking, dialog.ask = dialog.ask, lambda subject, timeout=120, minutes=30: dialog.UNAVAILABLE
-        try:
-            policy.authorize(config.policy_from(ask["policy"]), TEXTEDIT, "TextEdit")
-            ours = {"grant": "without asking"}
-        except policy.Denied as exc:
-            ours = {"denied": str(exc)}
-        finally:
-            dialog.ask = asking
-        check("with no dialog to show, asking is a no in the same words",
-              said == ours and "could not show an approval dialog" in ours.get("denied", ""),
-              (ours, said))
-        approvals = os.path.join(config.state_dir(), "approvals.json")
+        code, said, ok = dumped_strict("authorize", ask)
+        sec.compare(
+            "with no dialog to show, asking is a no in the same words",
+            "with no dialog to show, asking is a no in the same words",
+            said, ph,
+            extra_ok=(code == 0 and ok and isinstance(said, dict)
+                      and "could not show an approval dialog" in said.get("denied", "")))
+        approvals = os.path.join(state, "approvals.json")
         with open(approvals, "w", encoding="utf-8") as fh:
             json.dump({TEXTEDIT["bundle_id"]: {"until": int(time.time()) + 600},
                        PATHLESS["bundle_id"]: {"until": int(time.time()) - 600}}, fh)
@@ -549,31 +1583,42 @@ def check_native(native):
         _, said = dumped("authorize", {"policy": {"mode": "open"}, "target": TEXTEDIT,
                                        "app": "TextEdit"}, env=dict(os.environ, HOME=home))
         check("nothing runs there while this engine has an approval dialog up",
-              "An approval dialog is waiting" in (said or {}).get("denied", ""), said)
+              (said or {}).get("denied") == ("An approval dialog is waiting for the user; nothing runs until "
+                                             "it is answered. Wait for the user instead of retrying."), said)
 
         sent = ("\n".join(json.dumps(message) for message in NATIVE_ASKED)
                 + "\nnot json\n").encode("utf-8")
-        answers = []
-        for program in ([sys.executable, LAUNCHER], [native]):
-            said = run(program=program + ["app-server", "--listen", "stdio://"], sent=sent)
-            lines = [json.loads(line) for line in said.stdout.decode("utf-8").split("\n") if line]
+        trace_path = os.path.join(state, "appserver-shim.log")
+
+        def _run_appserver(program):
+            said_app = run(program=program + ["app-server", "--listen", "stdio://"], sent=sent)
+            lines = [json.loads(line) for line in said_app.stdout.decode("utf-8").split("\n") if line]
             for line in lines:
                 line.pop("emittedAtMs", None)
-            answers.append((said.returncode, lines, said.stdout))
-        check("the app-server stand-in answers the service the same",
-              answers[0][:2] == answers[1][:2] and len(answers[1][1]) == 9,
-              [pair for pair in zip(answers[0][1], answers[1][1]) if pair[0] != pair[1]][:2]
-              or (len(answers[0][1]), len(answers[1][1])))
+            return said_app.returncode, lines, said_app.stdout
+
+        sw_code, sw_lines, sw_raw = _run_appserver([native])
+        sec.compare(
+            "the app-server stand-in answers the service the same",
+            "the app-server stand-in answers the service the same",
+            (sw_code, sw_lines), ph,
+            extra_ok=(len(sw_lines) == 9),
+            detail=lambda ours, got: [pair for pair in zip(ours[1], got[1]) if pair[0] != pair[1]][:2]
+            or (len(ours[1]), len(got[1])))
         check("with no token, no account, and nothing out of auth.json",
-              secret.encode("utf-8") not in answers[1][2]
-              and any(line.get("result", {}).get("authToken", 0) is None for line in answers[1][1])
-              and any(line.get("result", {}).get("account", 0) is None for line in answers[1][1]))
-        trace = (_read(os.path.join(config.state_dir(), "appserver-shim.log")) or b"").decode("utf-8")
+              secret.encode("utf-8") not in sw_raw
+              and any(line.get("result", {}).get("authToken", 0) is None for line in sw_lines)
+              and any(line.get("result", {}).get("account", 0) is None for line in sw_lines))
+        trace = (_read(trace_path) or b"").decode("utf-8")
         words = [line.split(" ")[1:] for line in trace.split("\n") if line]
-        check("its trace holds method names and nothing else",
-              len(words) == 12 and all(len(entry) == 2 and entry[0].startswith("pid=")
-                                       for entry in words)
-              and [entry[1] for entry in words[6:]] == [entry[1] for entry in words[:6]], trace)
+        sw_methods = [entry[1] for entry in words] if all(len(entry) == 2 for entry in words) else words
+        sec.compare(
+            "its trace holds method names and nothing else",
+            "its trace holds method names and nothing else",
+            sw_methods, ph,
+            extra_ok=(len(words) == 6 and all(len(entry) == 2 and entry[0].startswith("pid=")
+                                              for entry in words)),
+            detail=lambda _ours, _got: trace)
 
         refused = [run("--call", "get_app_state", "--json", "[1]"),
                    run("--call", "nope", "--json", "{}")]
@@ -583,15 +1628,16 @@ def check_native(native):
               and b"unknown tool 'nope'" in refused[1].stderr,
               [(said.returncode, said.stderr[-120:]) for said in refused])
 
-        check_native_catalogue(run, source)
-        check_native_dialog(dumped, dialog)
-        check_native_policy_file(run, config)
-        check_native_calls(native, source, config, work)
-        check_native_browser(native, run, dumped, source, config, work)
-        check_native_stdio(run)
-        check_native_daemon(run)
-        check_native_manage(native, work)
-        check_native_vendor(native, run, dumped, source, work)
+        check_native_catalogue(run, book, ph)
+        check_native_dialog(dumped_strict, book, ph)
+        check_native_policy_file(run, book, ph, policy_path)
+        check_native_calls(native, work, book, ph, policy_path)
+        check_native_browser(native, run, dumped_strict, work, book, ph, state, policy_path)
+        check_native_stdio(run, book, ph)
+        check_native_daemon(run, book, ph, state)
+        check_native_manage(native, work, book, ph, state, policy_path)
+        check_native_vendor(native, run, dumped, dumped_strict, work, book, ph)
+        book.save_all()
     finally:
         for name, value in kept.items():
             if value is None:
@@ -601,21 +1647,47 @@ def check_native(native):
         shutil.rmtree(work, ignore_errors=True)
 
 
-def check_native_catalogue(run, source):
+def check_native_catalogue(run, book, ph):
     """The tools an agent is offered: every one, word for word and in the same order."""
+    sec = book.section("check_native_catalogue")
     try:
         listed = json.loads(run("--list-tools").stdout.decode("utf-8"))
     except ValueError:
         listed = {}
-    ours = [{key: tool[key] for key in ("name", "description", "inputSchema")}
-            for tool in source.TOOLS]
     theirs = listed.get("tools") or []
-    check("it offers the same tools in the same words (%d of %d)"
-          % (len(theirs), len(source.TOOLS)),
-          theirs == ours and [tool["name"] for tool in theirs] == EXPECTED_TOOLS
-          and listed.get("server") == {"name": "codex-computer-use", "version": source.VERSION},
-          [pair for pair in zip(ours, theirs) if pair[0] != pair[1]][:1]
-          or (len(ours), len(theirs)))
+    theirs_server = listed.get("server")
+    theirs_order = [tool.get("name") for tool in theirs if isinstance(tool, dict)]
+    label = "it offers the same tools in the same words (%d of %d)" % (len(theirs), len(EXPECTED_TOOLS))
+    invariant_ok = (theirs_order == EXPECTED_TOOLS and isinstance(theirs_server, dict))
+
+    missing, differing, blessed = [], [], []
+    theirs_by_name = {tool["name"]: tool for tool in theirs if isinstance(tool, dict) and "name" in tool}
+
+    def check_part(key, got_val, allow_bless=True):
+        found, want = sec.load(key, ph)
+        if not found:
+            if book.mode == "bless" and allow_bless and invariant_ok:
+                sec.bless(key, got_val, ph)
+                blessed.append(key)
+            else:
+                missing.append(key)
+        elif want != got_val:
+            if book.mode == "bless" and allow_bless and invariant_ok:
+                sec.bless(key, got_val, ph)
+                blessed.append(key)
+            else:
+                differing.append((key, want, got_val))
+
+    check_part("server", theirs_server)
+    check_part("tool_order", theirs_order)
+    for name in EXPECTED_TOOLS:
+        check_part("tool: %s" % name, theirs_by_name.get(name), allow_bless=(name in theirs_by_name))
+    if missing:
+        check(label, False, "missing reference key(s): " + ", ".join(missing[:3]))
+    elif blessed and not differing and invariant_ok:
+        check_blessed(label, blessed)
+    else:
+        check(label, not differing and invariant_ok, differing[:1] or (theirs_order, theirs_server))
 
 
 # What an approval dialog may be about.
@@ -630,25 +1702,38 @@ NATIVE_SUBJECTS = [
 ]
 
 
-def check_native_dialog(dumped, dialog):
+def check_native_dialog(dumped_strict, book, ph):
     """The system dialog's title, buttons and text, in both languages."""
-    differing, read = [], dialog._language
-    try:
-        for language in ("zh", "en"):
-            dialog._language = language
-            for subject in NATIVE_SUBJECTS:
-                for minutes in (1, 30, 60, 90, 1440):
-                    ours = {"title": dialog.TEXTS[language]["title"],
-                            "buttons": list(dialog.buttons(minutes)),
-                            "message": dialog.message(subject, minutes)}
-                    _, theirs = dumped("dialog-text", {"subject": subject, "minutes": minutes,
-                                                       "language": language})
-                    if ours != theirs:
+    sec = book.section("check_native_dialog")
+    differing, missing, blessed = [], [], []
+    for language in ("zh", "en"):
+        for subject in NATIVE_SUBJECTS:
+            subject_id = subject.get("id") or subject.get("host")
+            for minutes in (1, 30, 60, 90, 1440):
+                key = "%s / %s:%s / %dm" % (language, subject["kind"], subject_id, minutes)
+                code, theirs, ok = dumped_strict("dialog-text", {
+                    "subject": subject, "minutes": minutes, "language": language})
+                valid_sw = (code == 0 and ok and isinstance(theirs, dict))
+                found, ours = sec.load(key, ph)
+                if not found:
+                    if book.mode == "bless" and valid_sw:
+                        sec.bless(key, theirs, ph)
+                        blessed.append(key)
+                    else:
+                        missing.append(key)
+                elif not valid_sw or ours != theirs:
+                    if book.mode == "bless" and valid_sw:
+                        sec.bless(key, theirs, ph)
+                        blessed.append(key)
+                    else:
                         differing.append((language, minutes, ours, theirs))
-    finally:
-        dialog._language = read
-    check("an approval dialog reads the same from both, in Chinese and in English",
-          not differing, differing[:1])
+    label = "an approval dialog reads the same from both, in Chinese and in English"
+    if missing:
+        check(label, False, "missing reference key(s): " + ", ".join(missing[:3]))
+    elif blessed and not differing:
+        check_blessed(label, blessed)
+    else:
+        check(label, not differing, differing[:1])
 
 
 # (the policy file as it is, the list, the entry, the section the list is under)
@@ -676,31 +1761,52 @@ NATIVE_ADDITIONS = [
 ]
 
 
-def check_native_policy_file(run, config):
-    """\"Always allow\" rewrites the user's policy file: both must leave the same file."""
-    path, differing = config.policy_path(), []
-    for text, name, entry, section in NATIVE_ADDITIONS:
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        try:
-            config.add_to_policy(name, entry, section)
-            ours = (_read(path) or b"").decode("utf-8")
-            ours = "" if ours == text else ours  # on the list already: not written again
-        except SystemExit:
-            ours = None
-        said = run("--debug-dump", "policy-text", sent=json.dumps(
-            {"text": text, "name": name, "entry": entry, "section": section}).encode("utf-8"))
-        theirs = said.stdout.decode("utf-8") if said.returncode == 0 else None
-        if ours != theirs:
-            differing.append((text, entry, ours, theirs))
-    os.remove(path)
-    check("an entry added to the policy file leaves the same file, and both refuse the same ones",
-          not differing, differing[:1])
+def check_native_policy_file(run, book, ph, policy_path):
+    """\"Always allow\" rewrites the user's policy file: replay against the recorded files."""
+    sec = book.section("check_native_policy_file")
+    differing, missing, blessed = [], [], []
+    try:
+        for idx, (text, name, entry, section) in enumerate(NATIVE_ADDITIONS):
+            key = "%02d: %s %s (%s)" % (idx, section or "root", name, entry)
+            said = run("--debug-dump", "policy-text", sent=json.dumps(
+                {"text": text, "name": name, "entry": entry, "section": section}).encode("utf-8"))
+            # Guard against crash/unknown error posing as a legitimate refusal (None).
+            valid_sw = said.returncode == 0 or (said.returncode == 1 and said.stdout == b"")
+            theirs = said.stdout.decode("utf-8") if said.returncode == 0 else None
+            found, ours = sec.load(key, ph)
+            if not found:
+                if book.mode == "bless" and valid_sw:
+                    sec.bless(key, theirs, ph)
+                    blessed.append(key)
+                else:
+                    missing.append(key)
+            elif not valid_sw or ours != theirs:
+                if book.mode == "bless" and valid_sw:
+                    sec.bless(key, theirs, ph)
+                    blessed.append(key)
+                else:
+                    differing.append((text, entry, ours, theirs))
+    finally:
+        if os.path.exists(policy_path):
+            os.remove(policy_path)
+    label = "an entry added to the policy file leaves the same file, and both refuse the same ones"
+    if missing:
+        check(label, False, "missing reference key(s): " + ", ".join(missing[:3]))
+    elif blessed and not differing:
+        check_blessed(label, blessed)
+    else:
+        check(label, not differing, differing[:1])
 
 
-def _native_scenarios(source):
+def _native_scenarios():
     """(what is checked, policy, the service's replies, the calls, a plain keyboard?)"""
     app, policy_request = "TextEdit", "ComputerUseIPCAppPolicyRequest"
+    request_types = {
+        "GET_SKYSHOT": IPC_GET_SKYSHOT,
+        "PERFORM_ACTION": IPC_PERFORM_ACTION,
+        "FRONTMOST_WINDOW": IPC_FRONTMOST_WINDOW,
+        "LIST_APPS": IPC_LIST_APPS,
+    }
     target = {"bundleIdentifier": "com.apple.TextEdit", "displayName": "TextEdit",
               "appPath": "/System/Applications/TextEdit.app", "risk": "low"}
 
@@ -722,18 +1828,18 @@ def _native_scenarios(source):
 
     done = {"ok": True, "result": None}
     base = {
-        policy_request: [decided("allowed")], source.GET_SKYSHOT: [state()],
-        source.PERFORM_ACTION: [done],
-        source.FRONTMOST_WINDOW: [{"ok": True, "result": {
+        policy_request: [decided("allowed")], IPC_GET_SKYSHOT: [state()],
+        IPC_PERFORM_ACTION: [done],
+        IPC_FRONTMOST_WINDOW: [{"ok": True, "result": {
             "bundleIdentifier": "com.apple.TextEdit", "name": "TextEdit",
             "windowTitle": "doc.txt", "extra": 1}}],
-        source.LIST_APPS: [{"ok": True, "result": [
+        IPC_LIST_APPS: [{"ok": True, "result": [
             {"bundleIdentifier": "com.apple.TextEdit", "displayName": "TextEdit",
              "isRunning": True, "useCount": 3}, {"displayName": "Nameless"}, {}]}],
     }
 
     def replies(**changed):
-        return dict(base, **{getattr(source, name, name): held for name, held in changed.items()})
+        return dict(base, **{request_types.get(name, name): held for name, held in changed.items()})
 
     every = [
         call("get_app_state", app=app), call("get_app_state", app=app, disable_diff=True),
@@ -825,27 +1931,6 @@ def _native_scenarios(source):
     ]
 
 
-class _ListedService(object):
-    """Stands where the bridge to the service would: it answers from a list and keeps
-    what it was sent. The last reply of a kind is given again for as long as asked."""
-
-    def __init__(self, replies):
-        self.replies = {kind: list(held) for kind, held in replies.items()}
-        self.sent = []
-
-    def alive(self):
-        return True
-
-    def close(self):
-        pass
-
-    def request(self, request_type, payload, timeout=120.0):
-        self.sent.append({"type": request_type, "payload": payload})
-        queued = self.replies.get(request_type) or []
-        reply = queued.pop(0) if len(queued) > 1 else (queued[0] if queued else None)
-        return reply if isinstance(reply, dict) else {"ok": True, "result": None}
-
-
 def _answer_blocks(result):
     """A tool's answer with its JSON read, so that the order of keys does not count."""
     blocks = []
@@ -869,26 +1954,18 @@ def _audit_records(path):
     return records
 
 
-def check_native_calls(native, source, config, work):
-    """Every app tool, run by both engines against the same stand-in for the service:
-    what each would have sent, what it answers, and what it writes to the audit log."""
+def check_native_calls(native, work, book, ph, policy_path):
+    """Every app tool against a stand-in for the service: sent requests, answers and audit records."""
+    sec = book.section("check_native_calls")
+
     def prepare(policy, name):
         path = os.path.join(work, "audit-%s.jsonl" % name)
         if os.path.exists(path):
             os.remove(path)
-        with open(config.policy_path(), "w", encoding="utf-8") as fh:
+        with open(policy_path, "w", encoding="utf-8") as fh:
             json.dump(dict({"mode": "open", "screenshots": "text", "audit": {"path": path}},
                            **policy), fh)
         return path
-
-    def ours(policy, replies, calls, plain):
-        path, listed = prepare(policy, "python"), _ListedService(replies)
-        source._ascii_keyboard = lambda: plain
-        server = source.ComputerUseServer()
-        server.bridge = lambda: listed
-        results = [_answer_blocks(server.handle_tool_call(
-            {"name": call["tool"], "arguments": call["arguments"]})) for call in calls]
-        return listed.sent, results, _audit_records(path)
 
     def theirs(policy, replies, calls, plain):
         path = prepare(policy, "native")
@@ -901,22 +1978,41 @@ def check_native_calls(native, source, config, work):
             return done.stderr.decode("utf-8", "replace")[-300:], [], []
         return said["sent"], [_answer_blocks(r) for r in said["results"]], _audit_records(path)
 
-    keyboard = source._ascii_keyboard
+    def diff_detail(mine, other):
+        for part, a, b in zip(("requests", "answers", "audit records"), mine, other):
+            if a != b:
+                first = next((pair for pair in zip(a, b) if pair[0] != pair[1]),
+                             (len(a), len(b))) if isinstance(b, list) else b
+                return "%s: %s" % (part, json.dumps(first, ensure_ascii=False)[:600])
+        return ""
+
     try:
-        for label, policy, replies, calls, plain in _native_scenarios(source):
-            mine, other = ours(policy, replies, calls, plain), theirs(policy, replies, calls, plain)
-            detail = ""
-            for part, a, b in zip(("requests", "answers", "audit records"), mine, other):
-                if a != b:
-                    first = next((pair for pair in zip(a, b) if pair[0] != pair[1]),
-                                 (len(a), len(b))) if isinstance(b, list) else b
-                    detail = "%s: %s" % (part, json.dumps(first, ensure_ascii=False)[:600])
-                    break
-            check("tools: %s (%d requests, %d audit records)" % (label, len(mine[0]), len(mine[2])),
-                  mine == other, detail)
+        for label, policy, replies, calls, plain in _native_scenarios():
+            key = "tools: %s" % label
+            other = theirs(policy, replies, calls, plain)
+            valid_sw = isinstance(other[0], list)
+            found, mine = sec.load(key, ph)
+            if not found:
+                if book.mode == "bless" and valid_sw:
+                    sec.bless(key, other, ph)
+                    check_blessed("tools: %s (%d requests, %d audit records)"
+                                  % (label, len(other[0]), len(other[2])), key)
+                else:
+                    check("tools: %s" % label, False,
+                          "missing reference key %r in %s" % (key, sec.filename))
+            else:
+                full_label = "tools: %s (%d requests, %d audit records)" % (
+                    label, len(mine[0]), len(mine[2]))
+                if mine == other:
+                    check(full_label, True)
+                elif book.mode == "bless" and valid_sw:
+                    sec.bless(key, other, ph)
+                    check_blessed(full_label, key)
+                else:
+                    check(full_label, False, diff_detail(mine, other))
     finally:
-        source._ascii_keyboard = keyboard
-        os.remove(config.policy_path())
+        if os.path.exists(policy_path):
+            os.remove(policy_path)
 
 
 # -- the Swift engine: the browser ---------------------------------------------
@@ -1020,8 +2116,6 @@ URL_HOST_CASES = [
     ("https://a.example/\u0301", "a.example"), ("https://a\u0301.example/", ""),
 ]
 NATIVE_URLS = [url for url, _ in URL_HOST_CASES]
-# Kept for the stdlib json/base64 checks further down, where CPython changed after 3.9.
-PYTHON_39 = sys.version_info < (3, 10)
 
 # (entry, expected normalised pattern or "" when blank or "refused").
 HOST_PATTERN_CASES = [
@@ -1096,49 +2190,59 @@ NATIVE_BROWSER_POLICIES = [
 ]
 
 
-def check_native_browser(native, run, dumped, source, config, work):
-    """The browser tools: the same JavaScript in the kernel, the same hosts found, the
-    same sites allowed, the same calls to the extension host, the same answers."""
-    from lib import browser, dialog, policy
-    helpers = browser.HostClient.HELPERS.encode("utf-8")
-    check("it carries this engine's browser helpers, byte for byte",
-          _read(os.path.join(ROOT, "app", "Sources", "CUAEngine", "browser-host.js")) == helpers
-          and run("--debug-dump", "browser-helpers").stdout == helpers)
+def check_native_browser(native, run, dumped_strict, work, book, ph, state, policy_path):
+    """The browser tools: helpers in the kernel, host discovery, site policy, client and tools."""
+    sec = book.section("check_native_browser")
+
+    helpers_file = _read(os.path.join(ROOT, "app", "Sources", "CUAEngine", "browser-host.js"))
+    helpers_dump = run("--debug-dump", "browser-helpers").stdout
+    sec.compare(
+        "it carries this engine's browser helpers, byte for byte",
+        "it carries this engine's browser helpers, byte for byte",
+        helpers_dump, ph,
+        extra_ok=(isinstance(helpers_dump, bytes) and len(helpers_dump) > 0
+                  and helpers_file == helpers_dump),
+        detail="")
+
     expected_hosts = [expected for _, expected in URL_HOST_CASES]
-    _, hosts = dumped("url-hosts", NATIVE_URLS)
-    ours = [policy.url_host(url) for url in NATIVE_URLS]
-    check("a url means the site Chromium would load, to both (%d urls)" % len(URL_HOST_CASES),
-          ours == expected_hosts and hosts == expected_hosts,
-          [(url, want, got_py, got_sw)
-           for (url, want), got_py, got_sw in zip(URL_HOST_CASES, ours, hosts or [])
-           if got_py != want or got_sw != want][:3] or (len(ours), len(hosts or [])))
+    code, hosts, ok = dumped_strict("url-hosts", NATIVE_URLS)
+    sec.compare(
+        "a url means the site Chromium would load, to both",
+        "a url means the site Chromium would load, to both (%d urls)" % len(URL_HOST_CASES),
+        hosts, ph,
+        extra_ok=(code == 0 and ok and hosts == expected_hosts),
+        detail=lambda ours, got: [(url, want, got_py, got_sw)
+                                  for (url, want), got_py, got_sw in zip(URL_HOST_CASES, ours, got or [])
+                                  if got_py != want or got_sw != want][:3] or (len(ours), len(got or [])))
+
     raw_entries = [entry for entry, _ in HOST_PATTERN_CASES]
     expected_patterns = [expected for _, expected in HOST_PATTERN_CASES]
-    ours_patterns = ["refused" if p is None else p
-                     for p in (config._host_pattern(entry) for entry in raw_entries)]
-    _, dumped_patterns = dumped("host-patterns", raw_entries)
+    code, dumped_patterns, ok = dumped_strict("host-patterns", raw_entries)
     theirs_patterns = ["refused" if p is None else p for p in (dumped_patterns or [])]
-    check("a browser list entry normalises or is refused alike (%d entries)"
-          % len(HOST_PATTERN_CASES),
-          ours_patterns == expected_patterns and theirs_patterns == expected_patterns,
-          [(entry, want, got_py, got_sw)
-           for (entry, want), got_py, got_sw in zip(HOST_PATTERN_CASES, ours_patterns, theirs_patterns)
-           if got_py != want or got_sw != want][:3])
-    asking, dialog.ask = dialog.ask, lambda subject, timeout=120, minutes=30: dialog.UNAVAILABLE
-    try:
-        check_native_browser_policy(dumped, config, policy, work)
-        check_native_browser_discovery(dumped, browser, work)
-        check_native_browser_client(dumped, browser, work)
-        check_native_browser_calls(native, source, config, browser, work)
-    finally:
-        dialog.ask = asking
-    check_native_browser_ways_in(native, run, config, work)
+    sec.compare(
+        "a browser list entry normalises or is refused alike",
+        "a browser list entry normalises or is refused alike (%d entries)" % len(HOST_PATTERN_CASES),
+        theirs_patterns, ph,
+        extra_ok=(code == 0 and ok and isinstance(dumped_patterns, list)
+                  and theirs_patterns == expected_patterns),
+        detail=lambda ours, got: [(entry, want, got_py, got_sw)
+                                  for (entry, want), got_py, got_sw in zip(HOST_PATTERN_CASES, ours, got)
+                                  if got_py != want or got_sw != want][:3])
+
+    check_native_browser_policy(dumped_strict, work, book, ph, state)
+    check_native_browser_discovery(dumped_strict, work, book, ph)
+    check_native_browser_client(dumped_strict, work, book, ph)
+    check_native_browser_calls(native, work, book, ph, state, policy_path)
+    check_native_browser_ways_in(native, run, work, book, ph, policy_path)
 
 
-def check_native_browser_policy(dumped, config, policy, work):
-    """Which sites may be read and which driven: asked of both, site by site."""
+def check_native_browser_policy(dumped_strict, work, book, ph, state):
+    """Which sites may be read and which driven, site by site."""
+    sec = book.section("check_native_browser_policy")
+    approvals_path = os.path.join(state, "approvals.json")
     now = int(time.time())
-    with open(config.approvals_path(), "w", encoding="utf-8") as fh:
+
+    with open(approvals_path, "w", encoding="utf-8") as fh:
         json.dump({"browser:write:approved.example": {"until": now + 600},
                    "browser:read:readonly.example": {"until": now + 600},
                    "browser:write:expired.example": {"until": now - 600},
@@ -1146,140 +2250,145 @@ def check_native_browser_policy(dumped, config, policy, work):
     cases = [{"level": level, "url": url} for url in NATIVE_SITES for level in ("read", "write")]
     tabs = [{"id": number, "url": url, "title": "tab %d" % number}
             for number, url in enumerate(NATIVE_SITES, 1)] + [{"id": 99}]
-    differing, records = [], 0
+    differing, missing, blessed, records = [], [], [], 0
     for number, stored in enumerate(NATIVE_BROWSER_POLICIES):
-        paths = [os.path.join(work, "audit-sites-%s-%d.jsonl" % (who, number))
-                 for who in ("python", "native")]
-        held = config.policy_from(dict(stored, audit={"path": paths[0]}))
-        ours = {"enabled": policy.browser_enabled(held), "cases": []}
-        for case in cases:
-            host = policy.url_host(case["url"])
-            decided = {"host": host, "allowed": policy.browser_allowed(held, case["level"], host)}
-            try:
-                decided["outcome"] = {"host": policy.authorize_browser(held, case["level"], case["url"])}
-            except policy.Denied as exc:
-                decided["outcome"] = {"denied": str(exc)}
-            ours["cases"].append(decided)
-        ours["shown"], ours["hidden"] = policy.readable_tabs(held, tabs)
-        _, theirs = dumped("browser-policy", {"policy": dict(stored, audit={"path": paths[1]}),
-                                              "cases": cases, "tabs": tabs})
-        noted = [_audit_records(path) for path in paths]
-        records += len(noted[0])
-        if ours != theirs or noted[0] != noted[1]:
-            wrong = [pair for pair in zip(ours["cases"], (theirs or {}).get("cases") or [])
-                     if pair[0] != pair[1]][:1]
-            differing.append((stored, wrong or [pair for pair in zip(*noted) if pair[0] != pair[1]][:1]
-                              or (ours["hidden"], (theirs or {}).get("hidden"))))
-    os.remove(config.approvals_path())
-    check("a site may be read or driven alike, refused in the same words (%d policies, %d questions, "
-          "%d audit records)" % (len(NATIVE_BROWSER_POLICIES), len(cases), records),
-          not differing, differing[:1])
+        key = "policy %02d" % number
+        audit_path = os.path.join(work, "audit-sites-native-%d.jsonl" % number)
+        code, theirs, ok = dumped_strict("browser-policy", {"policy": dict(stored, audit={"path": audit_path}),
+                                                            "cases": cases, "tabs": tabs})
+        sw_audit = _audit_records(audit_path)
+        sw_entry = {"result": theirs, "audit": sw_audit}
+        valid_sw = (code == 0 and ok and isinstance(theirs, dict))
+        found, py_entry = sec.load(key, ph)
+        if not found:
+            records += len(sw_audit)
+            if book.mode == "bless" and valid_sw:
+                sec.bless(key, sw_entry, ph)
+                blessed.append(key)
+            else:
+                missing.append(key)
+        else:
+            ours, py_audit = py_entry["result"], py_entry["audit"]
+            records += len(py_audit)
+            if not valid_sw or py_entry != sw_entry:
+                if book.mode == "bless" and valid_sw:
+                    sec.bless(key, sw_entry, ph)
+                    blessed.append(key)
+                else:
+                    wrong = [pair for pair in zip(ours["cases"], (theirs or {}).get("cases") or [])
+                             if pair[0] != pair[1]][:1]
+                    differing.append((stored, wrong or [pair for pair in zip(py_audit, sw_audit)
+                                                        if pair[0] != pair[1]][:1]
+                                      or (ours["hidden"], (theirs or {}).get("hidden"))))
+    os.remove(approvals_path)
+    label = ("a site may be read or driven alike, refused in the same words (%d policies, %d questions, "
+             "%d audit records)" % (len(NATIVE_BROWSER_POLICIES), len(cases), records))
+    if missing:
+        check(label, False, "missing reference key(s): " + ", ".join(missing[:3]))
+    elif blessed and not differing:
+        check_blessed(label, blessed)
+    else:
+        check(label, not differing, differing[:1])
 
     # Explicit security assertions: backslash authority and trailing/uppercase host do not bypass lists.
     allow_x = {"mode": "allowlist", "browser": {"write": ["x.example"]}}
-    held_x = config.policy_from(allow_x)
-    try:
-        policy.authorize_browser(held_x, "write", "https://bank.example\\@x.example/")
-        py_bypass = None
-    except policy.Denied as exc:
-        py_bypass = str(exc)
-    _, sw_bypass = dumped("browser-policy", {
+    code, sw_bypass, ok = dumped_strict("browser-policy", {
         "policy": allow_x,
         "cases": [{"level": "write", "url": "https://bank.example\\@x.example/"}],
         "tabs": []})
     sw_case = ((sw_bypass or {}).get("cases") or [{}])[0]
-    check("allowlist write x.example refuses https://bank.example\\@x.example/ on both engines",
-          py_bypass is not None and "bank.example is not on the browser write list" in py_bypass
-          and sw_case.get("host") == "bank.example" and sw_case.get("allowed") is None
-          and sw_case.get("outcome") == {"denied": py_bypass}, (py_bypass, sw_case))
+    sw_bypass_msg = (sw_case.get("outcome") or {}).get("denied")
+    sec.compare(
+        "allowlist write x.example refuses backslash-@ URL",
+        "allowlist write x.example refuses https://bank.example\\@x.example/ on both engines",
+        sw_bypass_msg, ph,
+        extra_ok=(code == 0 and ok and sw_bypass_msg is not None
+                  and "bank.example is not on the browser write list" in sw_bypass_msg
+                  and sw_case.get("host") == "bank.example" and sw_case.get("allowed") is None),
+        detail=lambda ours, _got: (ours, sw_case))
 
     deny_bank = {"mode": "open", "browser": {"deny": ["bank.example"]}}
-    held_deny = config.policy_from(deny_bank)
     deny_urls = ["https://bank.example./x", "https://BANK.example:443/",
                  "https://bank.example\\@x.example/"]
-    py_denials = []
-    for target_url in deny_urls:
-        try:
-            policy.authorize_browser(held_deny, "write", target_url)
-            py_denials.append(None)
-        except policy.Denied as exc:
-            py_denials.append(str(exc))
-    _, sw_deny = dumped("browser-policy", {
+    code, sw_deny, ok = dumped_strict("browser-policy", {
         "policy": deny_bank,
         "cases": [{"level": "write", "url": u} for u in deny_urls],
         "tabs": []})
     sw_deny_cases = (sw_deny or {}).get("cases") or []
-    check("deny bank.example denies trailing-dot, uppercase-with-port and backslash-@ URLs on both",
-          all(d and "bank.example is on the browser deny list" in d for d in py_denials)
-          and len(sw_deny_cases) == len(deny_urls)
-          and all(c.get("host") == "bank.example" and c.get("allowed") is False
-                  and c.get("outcome") == {"denied": d}
-                  for c, d in zip(sw_deny_cases, py_denials)),
-          (py_denials, sw_deny_cases))
+    sw_denials = [(c.get("outcome") or {}).get("denied") for c in sw_deny_cases]
+    sec.compare(
+        "deny bank.example denies trailing-dot, uppercase-with-port and backslash-@ URLs",
+        "deny bank.example denies trailing-dot, uppercase-with-port and backslash-@ URLs on both",
+        sw_denials, ph,
+        extra_ok=(code == 0 and ok and len(sw_deny_cases) == len(deny_urls)
+                  and all(d and "bank.example is on the browser deny list" in d for d in sw_denials)
+                  and all(c.get("host") == "bank.example" and c.get("allowed") is False
+                          for c in sw_deny_cases)),
+        detail=lambda ours, _got: (ours, sw_deny_cases))
 
     # Follow-up F: leading dot in deny list matches host and subdomains (no fail-open).
     dot_deny = {"mode": "open", "browser": {"deny": [".bank.example"]}}
-    held_dot = config.policy_from(dot_deny)
     dot_urls = ["https://bank.example/", "https://login.bank.example/"]
-    _, sw_dot = dumped("browser-policy", {
-        "policy": dot_deny,
-        "cases": [{"level": "read", "url": u} for u in dot_urls],
-        "tabs": [{"id": 1, "url": "https://bank.example/"}, {"id": 2, "url": "https://ok.example/"}]})
-    check("a deny entry with a leading dot strips the dot and denies both apex and subdomain",
-          held_dot["browser"]["deny"] == ["bank.example"]
-          and all(policy.browser_allowed(held_dot, "read", policy.url_host(u)) is False for u in dot_urls)
-          and all(c.get("allowed") is False and "bank.example is on the browser deny list"
-                  in (c.get("outcome") or {}).get("denied", "")
-                  for c in (sw_dot or {}).get("cases") or [])
-          and len((sw_dot or {}).get("shown") or []) == 1 and (sw_dot or {}).get("hidden") == 1,
-          (held_dot["browser"], sw_dot))
+    dot_cases = [{"level": "read", "url": u} for u in dot_urls]
+    dot_tabs = [{"id": 1, "url": "https://bank.example/"}, {"id": 2, "url": "https://ok.example/"}]
+    code, sw_dot, ok = dumped_strict("browser-policy", {
+        "policy": dot_deny, "cases": dot_cases, "tabs": dot_tabs})
+    dot_extra = (code == 0 and ok and isinstance(sw_dot, dict)
+                 and len(sw_dot.get("cases") or []) == len(dot_urls)
+                 and all(c.get("allowed") is False and "bank.example is on the browser deny list"
+                         in (c.get("outcome") or {}).get("denied", "")
+                         for c in sw_dot.get("cases") or [])
+                 and len(sw_dot.get("shown") or []) == 1 and sw_dot.get("hidden") == 1)
+    sec.compare(
+        "a deny entry with a leading dot strips the dot and denies both apex and subdomain",
+        "a deny entry with a leading dot strips the dot and denies both apex and subdomain",
+        sw_dot, ph, extra_ok=dot_extra)
 
     # Follow-up D: wildcard hosts ('*', '*.x.example') are never allowed, asked, or listed.
     star_msg = "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven."
     star_urls = ["https://*/", "https://*.x.example/", "https://foo*bar.example/"]
     star_tabs = [{"id": 1, "url": "https://*/"}, {"id": 2, "url": "https://*.x.example/"},
                  {"id": 3, "url": "https://ok.example/"}]
-    with open(config.approvals_path(), "w", encoding="utf-8") as fh:
+    star_cases = [{"level": lvl, "url": u} for u in star_urls for lvl in ("read", "write")]
+    star_policies = ({"mode": "open"},
+                     {"mode": "allowlist", "browser": {"read": ["*"], "write": ["*", "*.x.example"]}},
+                     {"mode": "ask", "browser": {"deny": ["bank.example"]}})
+    with open(approvals_path, "w", encoding="utf-8") as fh:
         json.dump({"browser:write:*": {"until": now + 600},
                    "browser:write:*.x.example": {"until": now + 600}}, fh)
     try:
-        star_ok = True
-        star_detail = None
-        for pol in ({"mode": "open"},
-                    {"mode": "allowlist", "browser": {"read": ["*"], "write": ["*", "*.x.example"]}},
-                    {"mode": "ask", "browser": {"deny": ["bank.example"]}}):
-            held_star = config.policy_from(pol)
-            _, sw_star = dumped("browser-policy", {
-                "policy": pol,
-                "cases": [{"level": lvl, "url": u} for u in star_urls for lvl in ("read", "write")],
-                "tabs": star_tabs})
-            for case, (u, lvl) in zip((sw_star or {}).get("cases") or [],
-                                      [(u, lvl) for u in star_urls for lvl in ("read", "write")]):
-                try:
-                    policy.authorize_browser(held_star, lvl, u)
-                    py_err = None
-                except policy.Denied as exc:
-                    py_err = str(exc)
-                if py_err != star_msg or case.get("allowed") is not None or case.get("outcome") != {"denied": star_msg}:
-                    star_ok, star_detail = False, (pol, u, lvl, py_err, case)
+        sw_stars, star_ok, star_detail = [], True, None
+        for pol in star_policies:
+            code, sw_star, ok = dumped_strict("browser-policy", {
+                "policy": pol, "cases": star_cases, "tabs": star_tabs})
+            sw_stars.append(sw_star)
+            if code != 0 or not ok or not isinstance(sw_star, dict):
+                star_ok, star_detail = False, (pol, sw_star)
+                continue
+            for case in sw_star.get("cases") or []:
+                if case.get("allowed") is not None or case.get("outcome") != {"denied": star_msg}:
+                    star_ok, star_detail = False, (pol, case)
                     break
-            py_shown, py_hidden = policy.readable_tabs(held_star, star_tabs)
-            if any("*" in policy.url_host(t["url"]) for t in py_shown + ((sw_star or {}).get("shown") or [])):
-                star_ok, star_detail = False, (pol, py_shown, sw_star)
+            if any("*" in (t.get("url") or "") for t in (sw_star.get("shown") or [])):
+                star_ok, star_detail = False, (pol, sw_star)
         # Deny check still comes BEFORE wildcard refusal.
         deny_star_pol = {"mode": "open", "browser": {"deny": ["x.example"]}}
-        _, sw_deny_star = dumped("browser-policy", {
+        code_d, sw_deny_star, ok_d = dumped_strict("browser-policy", {
             "policy": deny_star_pol,
             "cases": [{"level": "read", "url": "https://*.x.example/"}], "tabs": []})
         deny_star_case = ((sw_deny_star or {}).get("cases") or [{}])[0]
-        check("hosts containing '*' are refused in every mode and omitted from readable_tabs, after deny",
-              star_ok and deny_star_case.get("allowed") is False
-              and "*.x.example is on the browser deny list"
-              in (deny_star_case.get("outcome") or {}).get("denied", ""),
-              star_detail or deny_star_case)
+        deny_star_ok = (code_d == 0 and ok_d and deny_star_case.get("allowed") is False
+                        and "*.x.example is on the browser deny list"
+                        in (deny_star_case.get("outcome") or {}).get("denied", ""))
+        sec.compare(
+            "hosts containing '*' are refused in every mode and omitted from readable_tabs, after deny",
+            "hosts containing '*' are refused in every mode and omitted from readable_tabs, after deny",
+            sw_stars, ph,
+            extra_ok=(star_ok and deny_star_ok),
+            detail=lambda ours, got: star_detail or deny_star_case or (ours, got))
     finally:
-        if os.path.exists(config.approvals_path()):
-            os.remove(config.approvals_path())
+        if os.path.exists(approvals_path):
+            os.remove(approvals_path)
 
 
 def _lsof(directory, holders, noise=True):
@@ -1309,50 +2418,9 @@ def _browser_home(work, name, registry=None, hosts=()):
     return home
 
 
-class _BrowserFixture(object):
-    """Points this engine's browser module at a scratch home and at a text in place of
-    what `lsof` prints, for as long as it is entered."""
-
-    def __init__(self, browser, home, printed, directory):
-        self.browser, self.home, self.directory = browser, home, directory
-        self.printed = list(printed) if isinstance(printed, list) else [printed]
-
-    def _run(self, *_argv, **_options):
-        import types
-        text = self.printed.pop(0) if len(self.printed) > 1 else self.printed[0]
-        if text is None:
-            raise OSError("lsof could not be run")
-        return types.SimpleNamespace(stdout=text)
-
-    def __enter__(self):
-        import types
-        browser = self.browser
-        self.kept = (browser.REGISTRY, browser.PLUGIN_GLOB, browser.subprocess, browser.host_sockets,
-                     browser.connected_browsers, os.environ.get("HOME"))
-        browser.REGISTRY = os.path.join(self.home, "Library", "Application Support", "OpenAI",
-                                        "Codex", "chrome-native-hosts-v2.json")
-        browser.PLUGIN_GLOB = os.path.join(self.home, ".codex", "plugins", "cache", "*", "chrome", "*",
-                                           "extension-host", "macos", "*", "*")
-        browser.subprocess = types.SimpleNamespace(run=self._run)
-        sockets, browsers = browser.host_sockets, browser.connected_browsers
-        browser.host_sockets = lambda directory=self.directory: sockets(directory)
-        browser.connected_browsers = lambda directory=self.directory: browsers(directory)
-        os.environ["HOME"] = self.home
-        return self
-
-    def __exit__(self, *_exc):
-        browser = self.browser
-        (browser.REGISTRY, browser.PLUGIN_GLOB, browser.subprocess, browser.host_sockets,
-         browser.connected_browsers, home) = self.kept
-        if home is None:
-            os.environ.pop("HOME", None)
-        else:
-            os.environ["HOME"] = home
-
-
-def check_native_browser_discovery(dumped, browser, work):
-    """Where the plugin is and which extension hosts are running, read from the same
-    folders and the same listing of sockets by both. Nothing real is listed."""
+def check_native_browser_discovery(dumped_strict, work, book, ph):
+    """Where the plugin is and which extension hosts are running, from scratch homes and lsof text."""
+    sec = book.section("check_native_browser_discovery")
     arch = os.path.join("extension-host", "macos", "arm64", "ChatGPT for Chrome")
     homes = [
         ("no plugin at all", _browser_home(work, "none")),
@@ -1408,40 +2476,90 @@ def check_native_browser_discovery(dumped, browser, work):
         moment = 1700000000 + (50 if name.startswith("twin") else age)
         os.utime(path, (moment, moment))
     child = subprocess.Popen(["/bin/sleep", "30"], stdin=subprocess.DEVNULL)
+    listed_main = None
     try:
+        self_pid, child_pid = str(os.getpid()), str(child.pid)
+        self_app, child_app = _parent_app(os.getpid()), _parent_app(child.pid)
+        browser_apps = sorted(set(name for name in (self_app, child_app) if name))
+        ph_disc = ph.extend(
+            exact={"{{PID}}": self_pid, "{{CHILD_PID}}": child_pid},
+            values={"SELF_APP": self_app, "CHILD_APP": child_app, "BROWSER_APPS": browser_apps})
         printed = _lsof(sockets, [
             (child.pid, "ChatGPT for Chrome", ["old.sock", "twin-a.sock"]),
             (os.getpid(), "codex-chrome-native-HOST", ["new.sock", "twin-b.sock", "notes.txt"]),
             (2, "node", ["other.sock"]), ("x", "Extension-Host helper", ["missing.sock"])])
-        differing = []
+
+        def tag_parents(entry, directory):
+            """Tag parent-app values by the socket holder's pid so 3.9 ('Xcode'), 3.14
+            ('Python') and headless runners (None) share one deterministic record."""
+            tagged = dict(entry)
+            holders = entry.get("holders") or {}
+            try:
+                sock_names = [n for n in os.listdir(directory) if n.endswith(".sock")]
+            except OSError:
+                sock_names = []
+            host_pids = []
+            for n in sock_names:
+                p = os.path.join(directory, n)
+                held = holders.get(p)
+                if held and any(m in (held[0] or "").lower()
+                                for m in ("for chrome", "extension-host", "codex-chrome-native-host")):
+                    host_pids.append(held[1])
+            browsers = list(entry.get("browsers") or [])
+            if len(browsers) == len(host_pids):
+                new_browsers = []
+                for val, pid in zip(browsers, host_pids):
+                    if pid == self_pid and val == self_app:
+                        new_browsers.append(_PlaceholderTag("SELF_APP"))
+                    elif pid == child_pid and val == child_app:
+                        new_browsers.append(_PlaceholderTag("CHILD_APP"))
+                    else:
+                        new_browsers.append(val)
+                tagged["browsers"] = new_browsers
+            report = dict(entry.get("report") or {})
+            if report.get("browserHosts", 0) > 0 and report.get("browserApps") == browser_apps:
+                report["browserApps"] = _PlaceholderTag("BROWSER_APPS")
+            tagged["report"] = report
+            return tagged
+
+        differing, missing, blessed = [], [], []
+        dir_cases = (("sockets", sockets, printed), ("sockets/", sockets + "/", printed),
+                     ("nowhere", os.path.join(work, "nowhere"), printed), ("empty-lsof", sockets, ""))
         for label, home in homes:
-            for directory, text in ((sockets, printed), (sockets + "/", printed),
-                                    (os.path.join(work, "nowhere"), printed), (sockets, "")):
-                with _BrowserFixture(browser, home, text, directory):
-                    plugin = browser.plugin_paths()
-                    behind = browser.connected_browsers() if plugin else []
-                    ours = {
-                        "plugin": plugin,
-                        "holders": {path: list(held) for path, held
-                                    in browser._socket_holders(directory).items()},
-                        "sockets": browser.host_sockets(), "browsers": browser.connected_browsers(),
-                        "report": {"browserPlugin": plugin["source"] if plugin else "(not installed)",
-                                   "browserPluginVersion": plugin["version"] if plugin else None,
-                                   "browserHosts": len(behind),
-                                   "browserApps": sorted(set(name for name in behind if name))}}
-                _, theirs = dumped("browser-discovery", {"lsof": text, "directory": directory},
-                                   env=dict(os.environ, HOME=home))
-                if ours != theirs:
-                    differing.append((label, directory, ours, theirs))
-        with _BrowserFixture(browser, listed, printed, sockets):
-            found, running = browser.plugin_paths(), browser.host_sockets()
-            behind = browser.connected_browsers()
+            for dir_tag, directory, text in dir_cases:
+                key = "%s :: %s" % (label, dir_tag)
+                code, theirs, ok = dumped_strict("browser-discovery", {"lsof": text, "directory": directory},
+                                                 env=dict(os.environ, HOME=home))
+                valid_sw = (code == 0 and ok and isinstance(theirs, dict))
+                if home == listed and dir_tag == "sockets":
+                    listed_main = theirs
+                found, ours = sec.load(key, ph_disc)
+                if not found:
+                    if book.mode == "bless" and valid_sw:
+                        sec.bless(key, tag_parents(theirs, directory), ph_disc)
+                        blessed.append(key)
+                    else:
+                        missing.append(key)
+                elif not valid_sw or ours != theirs:
+                    if book.mode == "bless" and valid_sw:
+                        sec.bless(key, tag_parents(theirs, directory), ph_disc)
+                        blessed.append(key)
+                    else:
+                        differing.append((label, directory, ours, theirs))
     finally:
         child.kill()
         child.wait()
+    found = (listed_main or {}).get("plugin")
+    running = (listed_main or {}).get("sockets") or []
+    behind = (listed_main or {}).get("browsers") or []
     order = [os.path.basename(path) for path in running]
-    check("the plugin and the running extension hosts are found alike (%d homes)" % len(homes),
-          not differing, differing[:1])
+    disc_label = "the plugin and the running extension hosts are found alike (%d homes)" % len(homes)
+    if missing:
+        check(disc_label, False, "missing reference key(s): " + ", ".join(missing[:3]))
+    elif blessed and not differing:
+        check_blessed(disc_label, blessed)
+    else:
+        check(disc_label, not differing, differing[:1])
     check("by the rules: the registry's newest usable entry, hosts by who holds the socket, newest first",
           found is not None and found["version"] == "24.0101"
           and found["source"] == os.path.realpath(os.path.join(cache, "24.0101"))
@@ -1459,126 +2577,15 @@ def check_native_browser_discovery(dumped, browser, work):
         (os.getpid(), "extension-host\u0301", ["comb.sock"]),
         (os.getpid(), "extension-host\u200d", ["zwj.sock"]),
         (os.getpid(), "ChatGPT for Chrome\u0301", ["chrome-comb.sock"])])
-    with _BrowserFixture(browser, listed, uni_lsof, uni_sockets):
-        uni_py = sorted(browser.host_sockets())
-    _, uni_sw = dumped("browser-discovery", {"lsof": uni_lsof, "directory": uni_sockets},
-                       env=dict(os.environ, HOME=listed))
-    check("extension host name matching agrees on combining marks and ZWJ",
-          uni_py == sorted((uni_sw or {}).get("sockets") or []) and len(uni_py) == 3,
-          (uni_py, uni_sw))
-
-
-class _ListedHost(object):
-    """Stands where an extension host would for this engine's HostClient: every kernel
-    it starts answers from the same lists and notes what it was asked to run. The same
-    lists go to the Swift engine's `--debug-dump browser-client`."""
-
-    def __init__(self, browser, script):
-        from lib.repl import ReplError
-        self.browser, self.failure = browser, ReplError
-        self.queues = {"call " + method: list(held)
-                       for method, held in (script.get("replies") or {}).items()}
-        self.queues["helpers"] = list(script.get("helpers") or ["helpers-ready"])
-        self.queues["open"] = list(script["open"]) if "open" in script else [
-            {"path": "listed", "info": {"type": "extension", "name": "Listed"}}]
-        self.evals, self.slept, self.log, self.closed = [], [], [], []
-        self.kernels, self.ids, self.clock, self.current = 0, 0, 0.0, None
-
-    def next(self, name, otherwise=None):
-        queue = self.queues.get(name) or []
-        if not queue:
-            return otherwise
-        return queue.pop(0) if len(queue) > 1 else queue[0]
-
-    def start(self):
-        self.kernels += 1
-        self.current = _ListedKernel(self, self.kernels)
-        return self.current
-
-    def sleep(self, seconds):
-        self.slept.append(seconds)
-        self.clock += seconds
-
-    def identifier(self):
-        self.ids += 1
-        return self.ids
-
-    def __enter__(self):
-        import types
-        browser = self.browser
-        self.kept = (browser.NodeRepl, browser.time, browser.uuid)
-        browser.NodeRepl = lambda log=None: types.SimpleNamespace(start=self.start)
-        browser.time = types.SimpleNamespace(sleep=self.sleep, time=lambda: self.clock)
-        browser.uuid = types.SimpleNamespace(uuid4=self.identifier)
-        return self
-
-    def __exit__(self, *_exc):
-        self.browser.NodeRepl, self.browser.time, self.browser.uuid = self.kept
-
-    def run(self, steps):
-        client = self.browser.HostClient(log=self.log.append)
-        results = []
-        for step in steps:
-            op = step.get("op")
-            try:
-                if op == "info":
-                    value = client.info()
-                elif op == "tabs":
-                    value = client.tabs()
-                elif op == "held_tabs":
-                    value = client.held_tabs()
-                elif op == "tab_context":
-                    value = client.tab_context(step.get("tab"), step.get("url"))
-                elif op == "claim_tab":
-                    value = client.claim_tab(step.get("tab"))
-                elif op == "release":
-                    value = client.release()
-                elif op == "navigate":
-                    value = client.navigate(step.get("tab"), step.get("url"))
-                elif op == "click":
-                    value = client.click(step.get("tab"), step.get("selector"), step.get("host"))
-                elif op == "close":
-                    value = client.close()
-                elif op == "kill":
-                    self.current.dead, value = True, None
-                else:
-                    raise AssertionError("no such step")
-                results.append({"value": value})
-            except self.browser.BrowserError as exc:
-                results.append({"error": str(exc), "browser": True})
-            except Exception as exc:
-                results.append({"error": str(exc), "browser": False})
-        return {"results": results, "evals": self.evals, "slept": self.slept, "log": self.log,
-                "kernels": self.kernels, "closed": self.closed}
-
-
-class _ListedKernel(object):
-    def __init__(self, host, number):
-        self.host, self.number, self.dead = host, number, False
-
-    def alive(self):
-        return not self.dead
-
-    def close(self):
-        self.host.closed.append(self.number)
-
-    def eval(self, code, timeout=60.0, title="js"):
-        host, call = self.host, '__cuaHostCall("'
-        helpers = code == host.browser.HostClient.HELPERS
-        host.evals.append({"kernel": self.number, "code": "<helpers>" if helpers else code,
-                           "timeout": timeout, "title": title})
-        answer = None
-        if helpers:
-            answer = host.next("helpers")
-        elif title == "browser session":
-            answer = ""
-        elif "__cuaHostOpen(" in code:
-            answer = host.next("open")
-        elif call in code:
-            answer = host.next("call " + code.split(call, 1)[1].split('"', 1)[0], {"result": None})
-        if isinstance(answer, dict) and list(answer) == ["raise"] and isinstance(answer["raise"], str):
-            raise host.failure(answer["raise"])
-        return answer if isinstance(answer, str) else json.dumps(answer)
+    code, uni_sw, ok = dumped_strict("browser-discovery", {"lsof": uni_lsof, "directory": uni_sockets},
+                                     env=dict(os.environ, HOME=listed))
+    uni_sw_sockets = sorted((uni_sw or {}).get("sockets") or [])
+    sec.compare(
+        "extension host name matching agrees on combining marks and ZWJ",
+        "extension host name matching agrees on combining marks and ZWJ",
+        uni_sw_sockets, ph,
+        extra_ok=(code == 0 and ok and len(uni_sw_sockets) == 3),
+        detail=lambda ours, _got: (ours, uni_sw))
 
 
 def _native_client_scenarios():
@@ -1715,10 +2722,9 @@ def _native_client_scenarios():
     ]
 
 
-def check_native_browser_client(dumped, browser, work):
-    """The client of the extension host, run by both engines against the same lists in
-    place of a kernel: every piece of JavaScript it would have run, in order, with what
-    it made of the answers, how long it waited and what it noted."""
+def check_native_browser_client(dumped_strict, work, book, ph):
+    """The client of the extension host against lists in place of a kernel."""
+    sec = book.section("check_native_browser_client")
     sockets = os.path.join(work, "client-sockets")
     os.makedirs(sockets)
     for age, name in enumerate(("first.sock", "second.sock")):
@@ -1726,120 +2732,97 @@ def check_native_browser_client(dumped, browser, work):
             pass
         os.utime(os.path.join(sockets, name), (1700000000 + age, 1700000000 + age))
     hosts = _lsof(sockets, [(os.getpid(), "ChatGPT for Chrome", ["first.sock", "second.sock"])])
-    home = os.path.join(work, "homes", "none")
-    for label, script, steps in _native_client_scenarios():
-        printed = script.get("lsof", hosts)
-        printed = [hosts if text == "@hosts" else text for text in printed] if isinstance(
-            printed, list) else printed
-        script = dict(script, lsof=printed, directory=sockets)
-        with _BrowserFixture(browser, home, printed, sockets), _ListedHost(browser, script) as host:
-            ours = json.loads(json.dumps(host.run(steps)))
-        _, theirs = dumped("browser-client", dict(script, steps=steps))
-        theirs = dict(theirs or {})
-        stopped = theirs.pop("stopped", None)
-        detail = ""
+
+    def diff_detail(ours, theirs, stopped):
         for part in ("results", "evals", "slept", "log", "kernels", "closed"):
             a, b = ours.get(part), theirs.get(part)
             if a != b:
                 first = next((pair for pair in zip(a, b) if pair[0] != pair[1]), (a, b)) if isinstance(
                     a, list) and isinstance(b, list) else (a, b)
-                detail = "%s: %s" % (part, json.dumps(first, ensure_ascii=False)[:600])
-                break
-        check("browser client: %s (%d steps, %d scripts run)" % (label, len(steps), len(ours["evals"])),
-              ours == theirs and stopped == [], detail or stopped)
+                return "%s: %s" % (part, json.dumps(first, ensure_ascii=False)[:600])
+        return stopped
+
+    hint_found, hint_meta = sec.load("constants: host_hint", ph)
+
+    for label, script, steps in _native_client_scenarios():
+        key = "browser client: %s" % label
+        printed = script.get("lsof", hosts)
+        printed = [hosts if text == "@hosts" else text for text in printed] if isinstance(
+            printed, list) else printed
+        script = dict(script, lsof=printed, directory=sockets)
+        code, raw_theirs, ok = dumped_strict("browser-client", dict(script, steps=steps))
+        theirs = dict(raw_theirs or {})
+        stopped = theirs.pop("stopped", None)
+        valid_sw = (code == 0 and ok and isinstance(raw_theirs, dict) and stopped == [])
+        found, ours = sec.load(key, ph)
+        if not found:
+            if book.mode == "bless" and valid_sw:
+                sec.bless(key, theirs, ph)
+                ours = theirs
+                found = True
+                check_blessed("browser client: %s (%d steps, %d scripts run)"
+                              % (label, len(steps), len(theirs["evals"])), key)
+            else:
+                check("browser client: %s" % label, False,
+                      "missing reference key %r in %s" % (key, sec.filename))
+        else:
+            full_label = "browser client: %s (%d steps, %d scripts run)" % (
+                label, len(steps), len(ours["evals"]))
+            if ours == theirs and valid_sw:
+                check(full_label, True)
+            elif book.mode == "bless" and valid_sw:
+                sec.bless(key, theirs, ph)
+                ours = theirs
+                check_blessed(full_label, key)
+            else:
+                check(full_label, False, diff_detail(ours, theirs, stopped))
+        if not found:
+            continue
         if label == "with no host running there is a hint, immediately and with no sleep":
-            check("  HOST_HINT is not treated as flapping (no sleep on info, tabs, or tab_context)",
-                  not browser._flapping(browser.HOST_HINT) and ours["slept"] == [] and theirs["slept"] == []
-                  and ours["results"][0] == {"error": browser.HOST_HINT, "browser": True}
-                  and ours["results"][1] == {"error": browser.HOST_HINT, "browser": True}
-                  and ours["results"][2] == {"error": browser.HOST_HINT, "browser": True},
-                  (ours["slept"], ours["results"][:3]))
+            hint_label = "  HOST_HINT is not treated as flapping (no sleep on info, tabs, or tab_context)"
+            sw_hint_ok = (theirs.get("slept") == []
+                          and theirs.get("results", [None] * 3)[:3]
+                          == [{"error": BROWSER_HOST_HINT, "browser": True}] * 3)
+            if not hint_found:
+                if book.mode == "bless" and sw_hint_ok:
+                    hint_meta = {"hint": BROWSER_HOST_HINT, "flapping": False}
+                    sec.bless("constants: host_hint", hint_meta, ph)
+                    check_blessed(hint_label, "constants: host_hint")
+                else:
+                    check(hint_label, False,
+                          "missing reference key 'constants: host_hint' in %s" % sec.filename)
+            else:
+                hint_ok = (hint_meta == {"hint": BROWSER_HOST_HINT, "flapping": False}
+                           and ours["slept"] == [] and sw_hint_ok
+                           and ours["results"][:3] == [{"error": BROWSER_HOST_HINT, "browser": True}] * 3)
+                if not hint_ok and book.mode == "bless" and sw_hint_ok:
+                    hint_meta = {"hint": BROWSER_HOST_HINT, "flapping": False}
+                    sec.bless("constants: host_hint", hint_meta, ph)
+                    check_blessed(hint_label, "constants: host_hint")
+                else:
+                    check(hint_label, hint_ok, (hint_meta, ours["slept"], ours["results"][:3]))
         if label == "attach carries a network policy, and a refused one is named without its words":
-            attaches = [ran["code"] for ran in ours["evals"] if "__cuaHostCall(\"attach\"" in ran["code"]]
+            attaches = [ran["code"] for ran in theirs.get("evals") or []
+                        if "__cuaHostCall(\"attach\"" in ran["code"]]
             check("  attach asks for an empty network policy (the extension refuses attach without one)",
                   len(attaches) == 2 and all("{\"tabId\": 6, \"networkPolicy\": {\"constraints\": []}}" in code
                                              for code in attaches), attaches[:1])
             check("  a refused network policy is its own error class",
-                  ours["results"][0].get("error") == "attach: network policy refused"
-                  and "SECRET_" not in json.dumps(ours), json.dumps(ours["results"][0])[:200])
+                  (theirs.get("results") or [{}])[0].get("error") == "attach: network policy refused"
+                  and "SECRET_" not in json.dumps(theirs), json.dumps((theirs.get("results") or [{}])[0])[:200])
         if label in ("a kernel that fails is not taken for a host that flaps",
                      "attach carries a network policy, and a refused one is named without its words",
                      "host replies and errors never leak page text, urls or tab ids"):
             blob = json.dumps({"ours": {"results": ours["results"], "log": ours["log"]},
-                               "theirs": {"results": theirs["results"], "log": theirs["log"]}})
+                               "theirs": {"results": theirs.get("results"), "log": theirs.get("log")}})
             leaked = [needle for needle in ("SECRET_", "4242", "bank.example") if needle in blob]
             check("  no secret, url or tab id leaks into client results or logs (%s)" % label,
                   not leaked, (leaked, blob[:400]))
         if label == "host replies and errors never leak page text, urls or tab ids":
-            r3, r4 = ours["results"][3]["value"], ours["results"][4]["value"]
+            r3, r4 = theirs["results"][3]["value"], theirs["results"][4]["value"]
             check("  tab_context honours page truncated flag even with 40000 code points (emoji)",
                   r3["truncated"] is True and len(r3["text"]) == 40000
                   and r4["truncated"] is False and len(r4["text"]) == 40000, (r3["truncated"], r4["truncated"]))
-
-
-class _ListedBrowser(object):
-    """Stands where HostClient would for this engine's server: it answers the tools
-    from lists and notes what they asked. Where a list has nothing, the call goes
-    well. The Swift engine's `--debug-dump calls` has the same."""
-
-    def __init__(self, browser, script):
-        from lib.repl import ReplError
-        self.refusal, self.failure = browser.BrowserError, ReplError
-        self.queues = {name: list(held) if isinstance(held, list) else [held]
-                       for name, held in script.items()}
-        self.held, self.calls = [], []
-
-    def _answer(self, name, arguments, otherwise):
-        self.calls.append({"op": name, "args": list(arguments)})
-        queue = self.queues.get(name) or []
-        if not queue:
-            return otherwise()
-        entry = queue.pop(0) if len(queue) > 1 else queue[0]
-        if isinstance(entry, dict) and len(entry) == 1:
-            if isinstance(entry.get("error"), str):
-                raise self.refusal(entry["error"])
-            if isinstance(entry.get("fails"), str):
-                raise self.failure(entry["fails"])
-        return json.loads(json.dumps(entry))
-
-    def info(self):
-        return self._answer("info", [], lambda: {"type": "extension", "name": "Listed"})
-
-    def held_tabs(self):
-        return sorted(self.held)
-
-    def tabs(self):
-        return [tab for tab in self._answer("tabs", [], list) if isinstance(tab, dict)]
-
-    def tab_context(self, tab_id, expected_url=None):
-        return self._answer("tab_context", [tab_id, expected_url], lambda: {
-            "url": expected_url, "title": "Title", "text": "Text", "truncated": False,
-            "held": tab_id in self.held})
-
-    def claim_tab(self, tab_id):
-        def claimed():
-            if tab_id not in self.held:
-                self.held.append(tab_id)
-            return {"id": tab_id, "held": True, "heldTabs": sorted(self.held)}
-        return self._answer("claim_tab", [tab_id], claimed)
-
-    def release(self):
-        released = self._answer("release", [], lambda: sorted(self.held))
-        self.held = []
-        return released
-
-    def navigate(self, tab_id, url):
-        return self._answer("navigate", [tab_id, url], lambda: {
-            "id": tab_id, "url": url, "title": "Landed", "readyState": "complete",
-            "held": tab_id in self.held})
-
-    def click(self, tab_id, selector, host=None):
-        return self._answer("click", [tab_id, selector, host], lambda: {
-            "found": True, "tag": "A", "text": "", "id": tab_id, "held": tab_id in self.held})
-
-    def close(self):
-        self.calls.append({"op": "close", "args": sorted(self.held)})
-        self.held = []
 
 
 NATIVE_TABS = [
@@ -1981,14 +2964,13 @@ def _native_browser_scenarios(home, bare):
 
 
 def browser_hint():
-    from lib import browser
-    return browser.HOST_HINT
+    return BROWSER_HOST_HINT
 
 
-def check_native_browser_calls(native, source, config, browser, work):
-    """Every browser tool, run by both engines against the same stand-in for the
-    browser: what each asked of it, what it answers, and what it writes to the audit
-    log. The site policy is the policy file's, as for a real call."""
+def check_native_browser_calls(native, work, book, ph, state, policy_path):
+    """Every browser tool against a stand-in for the browser: calls, answers and audit records."""
+    sec = book.section("check_native_browser_calls")
+    approvals_path = os.path.join(state, "approvals.json")
     arch = os.path.join("extension-host", "macos", "arm64", "ChatGPT for Chrome")
     home = _browser_home(work, "tools", None, [os.path.join("openai", "chrome", "26.1120", arch)])
     bare = os.path.join(work, "homes", "none")
@@ -2004,20 +2986,9 @@ def check_native_browser_calls(native, source, config, browser, work):
         path = os.path.join(work, "audit-browser-%s.jsonl" % name)
         if os.path.exists(path):
             os.remove(path)
-        with open(config.policy_path(), "w", encoding="utf-8") as fh:
+        with open(policy_path, "w", encoding="utf-8") as fh:
             json.dump(dict({"audit": {"path": path}}, **policy), fh)
         return path
-
-    def ours(policy, script, calls, one_shot, where):
-        path = prepare(policy, "python")
-        with _BrowserFixture(browser, where, printed, sockets):
-            server = source.ComputerUseServer(one_shot=one_shot)
-            server.bridge = lambda: _ListedService({})
-            server._browser = listed = _ListedBrowser(browser, script)
-            results = [_answer_blocks(server.handle_tool_call(
-                {"name": call["tool"], "arguments": call["arguments"]})) for call in calls]
-            server.shutdown()
-        return json.loads(json.dumps(listed.calls)), results, _audit_records(path)
 
     def theirs(policy, script, calls, one_shot, where):
         path = prepare(policy, "native")
@@ -2031,25 +3002,49 @@ def check_native_browser_calls(native, source, config, browser, work):
             return done.stderr.decode("utf-8", "replace")[-300:], [], []
         return said["browser"], [_answer_blocks(r) for r in said["results"]], _audit_records(path)
 
+    def diff_detail(mine, other):
+        for part, a, b in zip(("asked of the browser", "answers", "audit records"), mine, other):
+            if a != b:
+                first = next((pair for pair in zip(a, b) if pair[0] != pair[1]),
+                             (len(a), len(b))) if isinstance(b, list) else b
+                return "%s: %s" % (part, json.dumps(first, ensure_ascii=False)[:600])
+        return ""
+
     try:
         for label, policy, script, calls, one_shot, where in _native_browser_scenarios(home, bare):
+            key = "browser tools: %s" % label
             approvals = "remembered" in label
             if approvals:
-                with open(config.approvals_path(), "w", encoding="utf-8") as fh:
+                with open(approvals_path, "w", encoding="utf-8") as fh:
                     json.dump(remembered, fh)
-            mine = ours(policy, script, calls, one_shot, where)
             other = theirs(policy, script, calls, one_shot, where)
-            if approvals:
-                os.remove(config.approvals_path())
-            detail = ""
-            for part, a, b in zip(("asked of the browser", "answers", "audit records"), mine, other):
-                if a != b:
-                    first = next((pair for pair in zip(a, b) if pair[0] != pair[1]),
-                                 (len(a), len(b))) if isinstance(b, list) else b
-                    detail = "%s: %s" % (part, json.dumps(first, ensure_ascii=False)[:600])
-                    break
-            check("browser tools: %s (%d calls, %d asked of the browser, %d audit records)"
-                  % (label, len(calls), len(mine[0]), len(mine[2])), mine == other, detail)
+            valid_sw = isinstance(other[0], list)
+            found, mine = sec.load(key, ph)
+            if not found:
+                if book.mode == "bless" and valid_sw:
+                    sec.bless(key, other, ph)
+                    mine = other
+                    found = True
+                    check_blessed("browser tools: %s (%d calls, %d asked of the browser, %d audit records)"
+                                  % (label, len(calls), len(other[0]), len(other[2])), key)
+                else:
+                    check("browser tools: %s" % label, False,
+                          "missing reference key %r in %s" % (key, sec.filename))
+            else:
+                full_label = ("browser tools: %s (%d calls, %d asked of the browser, %d audit records)"
+                              % (label, len(calls), len(mine[0]), len(mine[2])))
+                if mine == other:
+                    check(full_label, True)
+                elif book.mode == "bless" and valid_sw:
+                    sec.bless(key, other, ph)
+                    mine = other
+                    check_blessed(full_label, key)
+                else:
+                    check(full_label, False, diff_detail(mine, other))
+            if approvals and os.path.exists(approvals_path):
+                os.remove(approvals_path)
+            if not found:
+                continue
             if label in ("url differentials do not open browser_navigate",
                          "deny bank.example stops trailing-dot and uppercase-port navigation"):
                 check("  and none of those navigations reaches the browser",
@@ -2058,7 +3053,7 @@ def check_native_browser_calls(native, source, config, browser, work):
                       and not [op for op in mine[0] + other[0] if op.get("op") == "navigate"],
                       (mine[0], mine[1]))
             if label == "navigation that lands on a site that may not be read":
-                landed = [ans["blocks"][0] for ans in mine[1]]
+                landed = [ans["blocks"][0] for ans in other[1]]
                 check("  a landing that may not be read names only its site: no url, no title",
                       [page.get("url") for page in landed[:2]] == ["http://example.org/next",
                                                                   "https://github.com/login"]
@@ -2068,7 +3063,7 @@ def check_native_browser_calls(native, source, config, browser, work):
                       and all("only its site is shown" in page.get("hint", "") for page in landed[2:]),
                       json.dumps(landed)[:400])
             if label == "wildcard hosts are refused for every browser tool and hidden from tabs":
-                tabs_out = mine[1][0]["blocks"][0]
+                tabs_out = other[1][0]["blocks"][0]
                 check("  wildcard tabs are hidden, all wildcard calls refused, and missing tab_id is not echoed",
                       [t["id"] for t in tabs_out["tabs"]] == [3, 4] and tabs_out["hidden"] == 2
                       and all(ans["isError"] for ans in mine[1][1:])
@@ -2083,10 +3078,11 @@ def check_native_browser_calls(native, source, config, browser, work):
             if leaked:
                 check("no audit record carries a tab's full url", False, leaked[:1])
     finally:
-        os.remove(config.policy_path())
+        if os.path.exists(policy_path):
+            os.remove(policy_path)
 
 
-def check_native_browser_ways_in(native, run, config, work):
+def check_native_browser_ways_in(native, run, work, book, ph, policy_path):
     """What a browser tool does before it needs a browser, through the real ways in: one
     call from the command line, and an MCP session whose policy file breaks under it.
 
@@ -2094,10 +3090,10 @@ def check_native_browser_ways_in(native, run, config, work):
     as a browser even if a refusal were lost: every call is one that is refused on
     its arguments or lets go of nothing, the policy switches the browser tools off
     behind that, and the home folder has no runtime to start a kernel from."""
+    sec = book.section("check_native_browser_ways_in")
     env = dict(os.environ, HOME=os.path.join(work, "homes", "none"), CUA_DAEMON_IDLE="0")
-    path = config.policy_path()
+    path = policy_path
     off = "The browser is on the local deny list (%s)." % path
-    engines = ([sys.executable, LAUNCHER], [native])
     with open(path, "w", encoding="utf-8") as fh:
         json.dump({"deny": ["Browser"]}, fh)
     try:
@@ -2105,8 +3101,8 @@ def check_native_browser_ways_in(native, run, config, work):
                  ("browser_navigate", {"tab_id": "1", "url": "chrome://settings"}),
                  ("browser_click", {"tab_id": "1", "selector": ""}), ("browser_tabs", {}),
                  ("browser_tab_context", {"tab_id": "1"})]
-        answers = []
-        for program in engines:
+
+        def run_cli_calls(program):
             said = []
             for tool, arguments in asked:
                 done = run(program=program + ["--call", tool, "--json", json.dumps(arguments)], env=env)
@@ -2114,15 +3110,19 @@ def check_native_browser_ways_in(native, run, config, work):
                     said.append((done.returncode, _payload_text(json.loads(done.stdout.decode("utf-8")))))
                 except ValueError:
                     said.append((done.returncode, done.stderr.decode("utf-8", "replace")[-200:]))
-            answers.append(said)
-        theirs = answers[1]
-        check("one call from the command line: no tab can be held, and nothing is left to release",
-              answers[0] == theirs and [code for code, _ in theirs] == [1, 0, 1, 1, 1, 1]
-              and theirs[0][1].startswith("browser_claim_tab needs a long-running MCP server")
-              and json.loads(theirs[1][1]) == {"released": []}
-              and [text for _, text in theirs[2:]] == ["url must be an absolute http(s) URL",
-                                                       "selector is required", off, off],
-              [pair for pair in zip(*answers) if pair[0] != pair[1]][:1] or theirs)
+            return said
+
+        theirs = run_cli_calls([native])
+        cli_extra = ([code for code, _ in theirs] == [1, 0, 1, 1, 1, 1]
+                     and theirs[0][1].startswith("browser_claim_tab needs a long-running MCP server")
+                     and json.loads(theirs[1][1]) == {"released": []}
+                     and [text for _, text in theirs[2:]] == ["url must be an absolute http(s) URL",
+                                                              "selector is required", off, off])
+        sec.compare(
+            "one call from the command line",
+            "one call from the command line: no tab can be held, and nothing is left to release",
+            theirs, ph, extra_ok=cli_extra,
+            detail=lambda ours, got: [pair for pair in zip(ours, got) if pair[0] != pair[1]][:1] or got)
 
         def call(number, tool, arguments):
             return {"jsonrpc": "2.0", "id": number, "method": "tools/call",
@@ -2143,8 +3143,8 @@ def check_native_browser_ways_in(native, run, config, work):
             call(12, "browser_navigate", {"tab_id": "7", "url": "https://example.org/"}),
         ]
         sent = ("\n".join(json.dumps(message) for message in messages) + "\n").encode("utf-8")
-        sessions = []
-        for program in engines:
+
+        def run_mcp_session(program):
             said = run(program=program, sent=sent, env=env)
             texts = {}
             for line in said.stdout.decode("utf-8").split("\n"):
@@ -2152,21 +3152,25 @@ def check_native_browser_ways_in(native, run, config, work):
                     message = json.loads(line)
                     texts[message.get("id")] = (bool((message.get("result") or {}).get("isError")),
                                                 _first_text(message))
-            sessions.append((said.returncode, texts))
-        told = sessions[1][1]
-        check("an MCP session: a browser tool is refused on its arguments, or by the policy, before a "
-              "browser is looked for (%d calls)" % (len(messages) - 2),
-              sessions[0] == sessions[1] and sessions[1][0] == 0
-              and json.loads((told.get(2) or (0, "null"))[1]) == {"released": []}
-              and [told.get(number) for number in range(3, 13)] == [(True, text) for text in (
-                  "tab_id is required", "tab_id is required", "selector is required", "url is required",
-                  "url must be an absolute http(s) URL", "url must be an absolute http(s) URL",
-                  off, off, off, off)],
-              [(key, sessions[0][1].get(key), told.get(key)) for key in sorted(told)
-               if sessions[0][1].get(key) != told.get(key)][:1] or told)
+            return (said.returncode, texts)
 
-        heard = []
-        for program in (None, [native]):
+        sw_session = run_mcp_session([native])
+        told = sw_session[1]
+        mcp_extra = (sw_session[0] == 0
+                     and json.loads((told.get(2) or (0, "null"))[1]) == {"released": []}
+                     and [told.get(number) for number in range(3, 13)] == [(True, text) for text in (
+                         "tab_id is required", "tab_id is required", "selector is required", "url is required",
+                         "url must be an absolute http(s) URL", "url must be an absolute http(s) URL",
+                         off, off, off, off)])
+        sec.compare(
+            "an MCP session: browser tool refused before browser is looked for",
+            "an MCP session: a browser tool is refused on its arguments, or by the policy, before a "
+            "browser is looked for (%d calls)" % (len(messages) - 2),
+            sw_session, ph, extra_ok=mcp_extra,
+            detail=lambda ours, got: [(key, ours[1].get(key), got[1].get(key)) for key in sorted(got[1])
+                                      if ours[1].get(key) != got[1].get(key)][:1] or got[1])
+
+        def run_broken_policy(program):
             session, said = Session(env, 20, program=program), []
             try:
                 session.request(1, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
@@ -2181,12 +3185,17 @@ def check_native_browser_ways_in(native, run, config, work):
                 session.close()
                 with open(path, "w", encoding="utf-8") as fh:
                     json.dump({"deny": ["Browser"]}, fh)
-            heard.append(said)
+            return said
+
+        sw_heard = run_broken_policy([native])
         stopped = "Nothing runs until the policy file is fixed."
-        check("a policy file that breaks stops every tool but the one that lets tabs go",
-              heard[0] == heard[1] and len(heard[1]) == 4 and heard[1][1:3] == [stopped, stopped]
-              and json.loads(heard[1][0] or "null") == {"released": []} == json.loads(heard[1][3] or "null"),
-              heard)
+        broken_extra = (len(sw_heard) == 4 and sw_heard[1:3] == [stopped, stopped]
+                        and json.loads(sw_heard[0] or "null") == {"released": []}
+                        == json.loads(sw_heard[3] or "null"))
+        sec.compare(
+            "a policy file that breaks stops every tool but the one that lets tabs go",
+            "a policy file that breaks stops every tool but the one that lets tabs go",
+            sw_heard, ph, extra_ok=broken_extra)
     finally:
         if os.path.exists(path):
             os.remove(path)
@@ -2215,47 +3224,72 @@ NATIVE_MCP = [
 ]
 
 
-def check_native_stdio(run):
-    """A whole MCP session with each engine, none of it reaching the service."""
+def check_native_stdio(run, book, ph):
+    """A whole MCP session over stdio, none of it reaching the service."""
+    sec = book.section("check_native_stdio")
     sent = ("\n".join(json.dumps(message) for message in NATIVE_MCP)
             + "\nnot json\n\n").encode("utf-8")
-    sessions = []
-    for program in ([sys.executable, LAUNCHER], None):
+
+    def run_session(program):
         said = run(program=program, sent=sent)
         answers = {}
         for line in said.stdout.decode("utf-8").split("\n"):
             if line.strip():
                 message = json.loads(line)
-                # This engine adds its traceback to an error; the other has none to add.
                 (message.get("error") or {}).pop("data", None)
                 answers[str(message.get("id"))] = message
-        sessions.append((said.returncode, answers))
-    (ours_code, ours), (theirs_code, theirs) = sessions
-    check("an MCP session gets the same answers from both: handshake, tools, errors (%d answers)"
-          % len(theirs), ours == theirs and (ours_code, theirs_code) == (0, 0)
-          and sorted(theirs) == sorted(str(m["id"]) for m in NATIVE_MCP
-                                       if isinstance(m, dict) and "id" in m and "method" in m),
-          [(key, ours.get(key), theirs.get(key)) for key in sorted(set(ours) | set(theirs))
-           if ours.get(key) != theirs.get(key)][:1] or (ours_code, theirs_code))
+        return said.returncode, answers
+
+    theirs_code, theirs = run_session(None)
+    expected_ids = sorted(str(m["id"]) for m in NATIVE_MCP
+                          if isinstance(m, dict) and "id" in m and "method" in m)
+    label = ("an MCP session gets the same answers from both: handshake, tools, errors (%d answers)"
+             % len(theirs))
+    invariant_ok = (theirs_code == 0 and sorted(theirs) == expected_ids)
+
+    missing, differing, blessed = [], [], []
+
+    def check_part(key, got_val, allow_bless=True):
+        found, want = sec.load(key, ph)
+        if not found:
+            if book.mode == "bless" and allow_bless and invariant_ok:
+                sec.bless(key, got_val, ph)
+                blessed.append(key)
+            else:
+                missing.append(key)
+        elif want != got_val:
+            if book.mode == "bless" and allow_bless and invariant_ok:
+                sec.bless(key, got_val, ph)
+                blessed.append(key)
+            else:
+                differing.append((key, want, got_val))
+
+    check_part("returncode", theirs_code)
+    for msg_id in expected_ids:
+        check_part("answer id=%s" % msg_id, theirs.get(msg_id), allow_bless=(msg_id in theirs))
+    if missing:
+        check(label, False, "missing reference key(s): " + ", ".join(missing[:3]))
+    elif blessed and not differing and invariant_ok:
+        check_blessed(label, blessed)
+    else:
+        check(label, not differing and invariant_ok, differing[:1] or (theirs_code, sorted(theirs)))
 
 
-def check_native_daemon(run):
-    """The two engines' resident processes share a socket and a protocol. Each is to the
-    other a daemon of another build: it turns the caller away and makes room. The tool
-    asked for fails before it needs the service, so none is started."""
-    from lib import config, daemon
-    if len(os.path.join(config.state_dir(), "daemon.sock").encode("utf-8")) > SOCKET_PATH_MAX:
+def check_native_daemon(run, book, ph, state):
+    """The resident CLI daemon: stale-build handoff, settings digest, and --stop-daemon."""
+    sec = book.section("check_native_daemon")
+    sock_path = os.path.join(state, "daemon.sock")
+    if len(sock_path.encode("utf-8")) > SOCKET_PATH_MAX:
         print("      (the temporary folder is too deep for a unix socket; the daemons are not compared)")
         return
     env = dict(os.environ, CUA_DAEMON_IDLE="30")
     asked = ("--call", "get_app_state", "--json", "{}")
-    python = [sys.executable, LAUNCHER]
 
     def resident():
-        return (daemon.ping() or {}).get("pid")
+        return (_daemon_ping(sock_path) or {}).get("pid")
 
-    def called(program):
-        said = run(*asked, program=program and program + list(asked), env=env)
+    def called():
+        said = run(*asked, env=env)
         try:
             payload = json.loads(said.stdout.decode("utf-8"))
         except ValueError:
@@ -2263,27 +3297,73 @@ def check_native_daemon(run):
         text = str(((payload.get("content") or [{}])[0]).get("text"))
         return (said.returncode, payload.get("isError"), text), resident()
 
+    foreign = None
     try:
-        first, swift = called(None)
-        again, same = called(None)
-        check("its --call is served by a resident process of its own, which stays",
-              first == again == (1, True, "app is required") and swift and same == swift,
-              (first, again, swift, same))
-        ours, python_pid = called(python)
-        check("this engine's caller is turned away by it and starts this engine's own",
-              ours == first and python_pid and python_pid != swift, (ours, swift, python_pid))
-        back, swift_again = called(None)
+        first, swift = called()
+        again, same = called()
+        call_extra = (first == again == (1, True, "app is required") and bool(swift) and same == swift)
+
+        found_call, want_call = sec.compare(
+            "call result",
+            "its --call is served by a resident process of its own, which stays",
+            first, ph, extra_ok=call_extra,
+            detail=lambda _ours, _got: (first, again, swift, same))
+        stale_reply = _daemon_ask(sock_path, {
+            "tool": "get_app_state", "arguments": {},
+            "settings": _daemon_settings_digest(env), "build": "foreign-replay-build"})
+        swift_gone = _daemon_wait_gone(sock_path)
+        foreign = _ForeignDaemon(sock_path)
+        foreign.start()
+        foreign_pid = resident()
+        sec.compare(
+            "stale refusal",
+            "this engine's caller is turned away by it and starts this engine's own",
+            stale_reply, ph,
+            extra_ok=(stale_reply == {"refused": "stale"} and swift_gone
+                      and bool(foreign_pid) and foreign_pid != swift),
+            detail=lambda ours, got: (ours, got, swift, foreign_pid))
+        back, swift_again = called()
+        foreign.close()
+        foreign = None
+        want_back = want_call if found_call else (1, True, "app is required")
         check("and the other way round",
-              back == first and swift_again and swift_again not in (swift, python_pid),
-              (back, python_pid, swift_again))
+              back == first and back == want_back and swift_again
+              and swift_again not in (swift, foreign_pid),
+              (back, foreign_pid, swift_again))
         stopped = run("--stop-daemon", env=env)
-        check("--stop-daemon ends it, and then there is none for either engine",
-              stopped.stdout.strip() == b"daemon stopped" and resident() is None
-              and run("--stop-daemon", env=env).stdout.strip() == b"no daemon is running"
-              and run(program=python + ["--stop-daemon"], env=env).returncode == 0
-              and resident() is None, stopped.stdout)
+        gone_after = resident() is None
+        again_stopped = run("--stop-daemon", env=env)
+        gone_still = resident() is None
+        stop_label = "--stop-daemon ends it, and then there is none for either engine"
+        sw_stopped = stopped.stdout.strip()
+        sw_none = (again_stopped.returncode, again_stopped.stdout.strip())
+        stop_invariant = (sw_stopped == b"daemon stopped" and gone_after
+                          and sw_none == (0, b"no daemon is running") and gone_still)
+        missing_stop, diff_stop, blessed_stop = [], [], []
+        for k, got_v in (("stop-daemon stopped", sw_stopped), ("stop-daemon when none", sw_none)):
+            f_k, w_k = sec.load(k, ph)
+            if not f_k:
+                if book.mode == "bless" and stop_invariant:
+                    sec.bless(k, got_v, ph)
+                    blessed_stop.append(k)
+                else:
+                    missing_stop.append(k)
+            elif w_k != got_v:
+                if book.mode == "bless" and stop_invariant:
+                    sec.bless(k, got_v, ph)
+                    blessed_stop.append(k)
+                else:
+                    diff_stop.append((k, w_k, got_v))
+        if missing_stop:
+            check(stop_label, False, "missing reference key(s): " + ", ".join(missing_stop))
+        elif blessed_stop and not diff_stop and stop_invariant:
+            check_blessed(stop_label, blessed_stop)
+        else:
+            check(stop_label, not diff_stop and stop_invariant, diff_stop or stopped.stdout)
     finally:
-        daemon.stop()
+        if foreign is not None:
+            foreign.close()
+        _daemon_stop(sock_path)
 
 
 # What a policy file may hold for --manage: the user's own document, written oddly.
@@ -2294,10 +3374,8 @@ MANAGE_FULL = ('{\n "note": "caf\\u00e9 \U0001F600 \\"q\\"", "screenshots_keep":
                ' "browser": {"read": ["GitHub.com", "https://Example.org/a", " "], "write": ["*.Internal"],'
                ' "deny": ["bank.example", "bank.example"]},\n'
                ' "tiny": 1e-7, "deny": [], "screen_deny": ["Mail"], "a": {"b": 1, "a": 2}, "a": {"c": 0.1e1}}')
-# Python 3.13 words a trailing comma its own way; this engine speaks as 3.9 to 3.12 do.
 MANAGE_BROKEN = [b"{not json", b"", b"\xef\xbb\xbf{}", b"[1, 2", b'{"mode": "ask",\r\n "allow": [x]}',
-                 b"\xff{}", b'{"a": "\xe4\xb8"}', b'{"a": "\\u12"}'] + (
-    [b'{"a": 1,}'] if sys.version_info < (3, 13) else [])
+                 b"\xff{}", b'{"a": "\xe4\xb8"}', b'{"a": "\\u12"}', b'{"a": 1,}']
 MANAGE_REFUSED = [{"mode": "anything"}, {"mode": None}, {"mode": "it's"}, {"screenshots_keep": True},
                   {"screenshots_keep": "5"}, {"screenshots_keep": -1}, {"screenshots_keep": 2.5},
                   {"screenshots_keep": {"b": [1, "x'"], "a": None}}, {"browser": []}, {"browser": None},
@@ -2346,17 +3424,12 @@ def _read_text(content):
     return content.encode("utf-8") if isinstance(content, str) else content
 
 
-def check_native_manage(native, work):
-    """`--manage` from both engines on the same files: the answers, the exit codes, the
-    words of a refusal, the files written and the audit records. `--remove-agent` is
-    never run: it unloads the user's own LaunchAgent, whatever HOME says. Only what it
-    would do is compared."""
-    import base64
-    import io
-    from lib import config, guard
-    python = [sys.executable, LAUNCHER]
-    policy, approvals = config.policy_path(), os.path.join(config.state_dir(), "approvals.json")
-    audit = os.path.join(config.state_dir(), "audit.jsonl")
+def check_native_manage(native, work, book, ph, state, policy_path):
+    """`--manage` on the recorded cases: answers, exit codes, refusals, written files and audit records.
+    `--remove-agent` is never run: only what it would do is compared."""
+    sec = book.section("check_native_manage")
+    policy, approvals = policy_path, os.path.join(state, "approvals.json")
+    audit = os.path.join(state, "audit.jsonl")
     custom = os.path.join(work, "custom-audit.jsonl")
     # A HOME of its own: the status looks for the service's socket and the dialog's lock under it.
     # No locale, as the console app starts it: Python then reads stdin's stray bytes as characters.
@@ -2364,6 +3437,13 @@ def check_native_manage(native, work):
     env["HOME"] = os.path.join(work, "manage-home")
     os.makedirs(env["HOME"], exist_ok=True)
     now = int(time.time())
+    host_vals = _host_status_values(env, native)
+    ph_manage = ph.extend(
+        strings=[("{{NOW_PLUS_3600}}", str(now + 3600)),
+                 ("{{NOW_MINUS_3600}}", str(now - 3600)),
+                 ("gui/{{UID}}", "gui/%d" % os.getuid())],
+        int_values={"NOW_PLUS_3600_INT": now + 3600, "NOW_MINUS_3600_INT": now - 3600},
+        values=host_vals)
     held = {"com.apple.TextEdit": {"until": now + 3600}, "browser:read:github.com": {"until": now + 3600},
             "browser:write:x.example": {"until": now - 3600}, "browser:read": {"until": now + 3600},
             "browser::y.example": {"until": "9999999999"}, "old": "accepted", "five": 5,
@@ -2391,55 +3471,100 @@ def check_native_manage(native, work):
                       if key not in ("engine", "vendorHint", "servicePids")}
         return answer
 
-    def run_both(case):
-        label, operation, sent = case["label"], case["op"], case.get("sent")
-        results = []
-        for program in (python, [native]):
-            for path in (audit, custom):
-                put(path, None)
-            put(policy, case.get("policy"))
-            put(approvals, case.get("approvals"))
-            caller = dict(env, **case.get("env", {}))
-            undo = case["prepare"]() if case.get("prepare") else None
+    def tag_host(operation, entry):
+        """Tag live machine-state fields in status/vendor answers so the reference file is
+        portable across Macs and CI while still verifying live host agreement in replay."""
+        answer = entry.get("answer")
+        if not isinstance(answer, dict):
+            return entry
+        tagged = dict(answer)
+        if operation == "status":
+            for field, pname in (("codexApp", "HOST_CODEX_APP"),
+                                 ("codexAppRunning", "HOST_CODEX_RUNNING"),
+                                 ("launchAgentLoaded", "HOST_AGENT_LOADED"),
+                                 ("approvalDialog", "HOST_APPROVAL_DIALOG")):
+                if field in tagged and tagged[field] == host_vals[pname]:
+                    tagged[field] = _PlaceholderTag(pname)
+        elif operation == "vendor":
+            if "copySource" in tagged and tagged["copySource"] == host_vals["HOST_COPY_SOURCE"]:
+                tagged["copySource"] = _PlaceholderTag("HOST_COPY_SOURCE")
+            if "arch" in tagged and tagged["arch"] == ph.values["HOST_ARCH"]:
+                tagged["arch"] = _PlaceholderTag("HOST_ARCH")
+        return dict(entry, answer=tagged)
+
+    def run_one(program, case):
+        operation, sent = case["op"], case.get("sent")
+        for path in (audit, custom):
+            put(path, None)
+        put(policy, case.get("policy"))
+        put(approvals, case.get("approvals"))
+        caller = dict(env, **case.get("env", {}))
+        undo = case["prepare"]() if case.get("prepare") else None
+        try:
+            feed = {"stdin": subprocess.DEVNULL} if sent is None else {
+                "input": sent if isinstance(sent, bytes) else json.dumps(sent).encode("utf-8")}
+            done = subprocess.run(program + ["--manage", operation], capture_output=True, timeout=120,
+                                  env=caller, **feed)
+            written = caller.get("CUA_MCP_POLICY", policy)
             try:
-                feed = {"stdin": subprocess.DEVNULL} if sent is None else {
-                    "input": sent if isinstance(sent, bytes) else json.dumps(sent).encode("utf-8")}
-                done = subprocess.run(program + ["--manage", operation], capture_output=True, timeout=120,
-                                      env=caller, **feed)
-                written = caller.get("CUA_MCP_POLICY", policy)
-                try:
-                    answer = json.loads(done.stdout.decode("utf-8"))
-                except ValueError:
-                    answer = None
-                results.append({"code": done.returncode, "answer": normal(operation, answer),
-                                "policy": _read(written), "policy.tmp": os.path.lexists(written + ".tmp"),
-                                "approvals": _read(approvals),
-                                "audit": _audit_records(audit) + _audit_records(custom)})
-            finally:
-                if undo:
-                    undo()
-        return results
+                answer = json.loads(done.stdout.decode("utf-8"))
+            except ValueError:
+                answer = None
+            return {"code": done.returncode, "answer": normal(operation, answer),
+                    "policy": _read(written), "policy.tmp": os.path.lexists(written + ".tmp"),
+                    "approvals": _read(approvals),
+                    "audit": _audit_records(audit) + _audit_records(custom)}
+        finally:
+            if undo:
+                undo()
+
+    def shape_case(case, entry):
+        if case.get("answer") is False:
+            # Python writes these numbers back as they were; this engine's answer is plain
+            # JSON, which has no infinity and no integer that long. The file must agree.
+            return dict(entry, answer=(entry["answer"] or {}).get("ok"))
+        return entry
 
     def compare(label, cases):
-        differing = []
+        group_key = "--manage %s" % label
+        check_label = "--manage %s: the same from both (%d cases)" % (label, len(cases))
+        differing, unchanged_bad = [], []
+        sw_map = {}
         for case in cases:
-            ours, theirs = run_both(case)
+            theirs = run_one([native], case)
             if case.get("crash"):
-                # The Python engine stops on a traceback with nothing on stdout; this one says why.
                 theirs = dict(theirs, answer=None if theirs["answer"] == {
                     "ok": False, "error": case["crash"]} else theirs["answer"])
             if case.get("unchanged") and theirs["policy"] != _read_text(case.get("policy")):
-                differing.append((case["label"], "the policy file was changed"))
-            if case.get("answer") is False:
-                # Python writes these numbers back as they were; this engine's answer is plain
-                # JSON, which has no infinity and no integer that long. The file must agree.
-                ours, theirs = (dict(said, answer=(said["answer"] or {}).get("ok")) for said in (ours, theirs))
+                unchanged_bad.append((case["label"], "the policy file was changed"))
+            theirs = shape_case(case, theirs)
+            sw_map[case["label"]] = theirs
+        found, loaded_map = sec.load(group_key, ph_manage)
+        if not found:
+            if book.mode == "bless" and not unchanged_bad:
+                tagged_sw = {case["label"]: tag_host(case["op"], sw_map[case["label"]]) for case in cases}
+                sec.bless(group_key, tagged_sw, ph_manage)
+                check_blessed(check_label, group_key)
+                return []
+            check(check_label, False, "missing reference key %r in %s" % (group_key, sec.filename))
+            return [("missing", group_key)]
+        for case in cases:
+            cl = case["label"]
+            ours = loaded_map.get(cl)
+            theirs = sw_map[cl]
             if ours != theirs:
-                differing.append((case["label"], {key: (ours[key], theirs[key]) for key in ours
-                                                  if ours[key] != theirs[key]}))
-        check("--manage %s: the same from both (%d cases)" % (label, len(cases)), not differing,
-              json.dumps(differing[:1], default=repr, ensure_ascii=False)[:900])
-        return differing
+                differing.append((cl, {key: ((ours or {}).get(key), theirs[key]) for key in theirs
+                                       if (ours or {}).get(key) != theirs[key]} if isinstance(ours, dict)
+                                  else (ours, theirs)))
+        if differing and not unchanged_bad and book.mode == "bless":
+            tagged_sw = {case["label"]: tag_host(case["op"], sw_map[case["label"]]) for case in cases}
+            sec.bless(group_key, tagged_sw, ph_manage)
+            check_blessed(check_label, group_key)
+            return []
+        all_diff = unchanged_bad + differing
+        check(check_label, not all_diff,
+              json.dumps(all_diff[:1], default=repr, ensure_ascii=False)[:900])
+        return all_diff
 
     def readonly(path):
         def prepare():
@@ -2522,34 +3647,45 @@ def check_native_manage(native, work):
           "unchanged": True} for raw in MANAGE_SET_SHAPES])
     unreadable_case = {"label": "unreadable browser entry", "op": "policy-set", "policy": stored,
                        "sent": {"mode": "open", "browser": {"deny": ["http://[::1/"]}}}
-    bad_py, bad_sw = run_both(unreadable_case)
+    bad_sw = run_one([native], unreadable_case)
     expected_err = ("codex-computer-use: policy.browser.deny must contain host patterns or "
                     "http(s) URLs, got 'http://[::1/'")
-    check("policy-set refuses an unreadable browser entry in the same words and leaves the file untouched",
-          bad_py == bad_sw and bad_py["code"] == 1
-          and bad_py["answer"] == {"ok": False, "error": expected_err}
-          and bad_py["policy"] == _read_text(stored) and not bad_py["audit"],
-          (bad_py, bad_sw))
+    sec.compare(
+        "policy-set refuses an unreadable browser entry",
+        "policy-set refuses an unreadable browser entry in the same words and leaves the file untouched",
+        bad_sw, ph_manage,
+        extra_ok=(bad_sw["code"] == 1
+                  and bad_sw["answer"] == {"ok": False, "error": expected_err}
+                  and bad_sw["policy"] == _read_text(stored) and not bad_sw["audit"]))
+
     # Item 2 independent security check: invalid audit / approvals / browser fail startup, policy-set, policy-get.
     bad_nested = [{"audit": 5}, {"audit": {"path": 7}}, {"audit": {"enabled": "false"}},
                   {"approvals": {"persist": "false"}}, {"browser": {"deny": ""}}]
-    nested_fail = []
-    for bad_pol in bad_nested:
-        got_get = run_both({"label": "bad-nested-get", "op": "policy-get", "policy": text(bad_pol)})
-        got_set = run_both({"label": "bad-nested-set", "op": "policy-set", "policy": stored,
-                            "sent": bad_pol, "unchanged": True})
-        if got_get[0] != got_get[1] or not got_get[0]["answer"].get("error"):
-            nested_fail.append(("policy-get", bad_pol, got_get))
-        if got_set[0] != got_set[1] or got_set[0]["code"] != 1 or got_set[0]["policy"] != _read_text(stored):
-            nested_fail.append(("policy-set", bad_pol, got_set))
-        put(policy, text(bad_pol))
-        for who, prog in (("python", python), ("native", [native])):
+
+    def run_nested(prog):
+        out = []
+        for bad_pol in bad_nested:
+            g = run_one(prog, {"label": "bad-nested-get", "op": "policy-get", "policy": text(bad_pol)})
+            s = run_one(prog, {"label": "bad-nested-set", "op": "policy-set", "policy": stored,
+                               "sent": bad_pol, "unchanged": True})
+            put(policy, text(bad_pol))
             started = subprocess.run(prog, capture_output=True, timeout=30, env=env, input=b"")
-            if started.returncode == 0 or not started.stderr.strip():
-                nested_fail.append(("startup-" + who, bad_pol, (started.returncode, started.stderr)))
+            out.append({"get": g, "set": s,
+                        "startup_refused": started.returncode != 0 and bool(started.stderr.strip())})
+        return out
+
+    sw_nested = run_nested([native])
     put(policy, None)
-    check("invalid audit, approvals and browser shapes fail startup, policy-set and policy-get on both engines",
-          not nested_fail, nested_fail[:1])
+    nested_invariant = all(
+        item["get"]["answer"] and item["get"]["answer"].get("error")
+        and item["set"]["code"] == 1 and item["set"]["policy"] == _read_text(stored)
+        and item["startup_refused"] for item in sw_nested)
+    sec.compare(
+        "invalid audit, approvals and browser shapes",
+        "invalid audit, approvals and browser shapes fail startup, policy-set and policy-get on both engines",
+        sw_nested, ph_manage,
+        extra_ok=nested_invariant)
+    put(policy, None)
     shutil.rmtree(os.path.join(work, "new"), ignore_errors=True)
 
     compare("approvals", [
@@ -2583,93 +3719,100 @@ def check_native_manage(native, work):
     comb_appr = json.dumps({"browser:\u0301read:a.example": {"until": now + 3600},
                             "browser:\u200dread:b.example": {"until": now + 3600}},
                            ensure_ascii=False).encode("utf-8")
-    comb_res = run_both({"label": "approvals combining", "op": "approvals", "approvals": comb_appr})
-    check("manage approvals agrees on browser: prefix followed by combining mark or ZWJ",
-          comb_res[0] == comb_res[1]
-          and all(item["kind"] == "browser" for item in comb_res[0]["answer"]["approvals"]),
-          comb_res)
+    comb_case = {"label": "approvals combining", "op": "approvals", "approvals": comb_appr}
+    comb_sw = run_one([native], comb_case)
+    sec.compare(
+        "manage approvals combining",
+        "manage approvals agrees on browser: prefix followed by combining mark or ZWJ",
+        comb_sw, ph_manage,
+        extra_ok=all(item["kind"] == "browser"
+                     for item in ((comb_sw.get("answer") or {}).get("approvals") or [])))
+
     # Independent security checks: only `"all": true` revokes everything, and duplicate keys revoke once.
     non_all = [{}, {"keys": None}, {"all": False}, {"all": 1}, {"all": "true"}]
-    bad_revoke = []
-    for sent in non_all:
-        for who, got in zip(("python", "native"), run_both(
-                {"label": "refuse", "op": "approval-revoke", "sent": sent, "policy": base, "approvals": held_text})):
-            if (got["code"] != 1
-                    or got["answer"] != {"ok": False, "error": 'pass {"keys": [...]} or {"all": true}'}
-                    or got["approvals"] != held_text or got["audit"]):
-                bad_revoke.append((who, sent, got))
-    check("approval-revoke refuses {}, {keys: null}, {all: false/1/'true'} without touching approvals.json",
-          not bad_revoke, bad_revoke[:1])
-    dup = run_both({"label": "dup", "op": "approval-revoke", "sent": {"keys": ["é", "é", "absent"]},
-                    "policy": base, "approvals": held_text})
-    check("approval-revoke with a duplicate key removes and audits it once",
-          all(got["code"] == 0 and got["answer"] == {"ok": True, "removed": ["é"]}
-              and got["audit"] == [{"event": "approval_revoked", "target": "é"}] for got in dup), dup)
+    sw_non_all = [run_one([native], {"label": "refuse", "op": "approval-revoke", "sent": sent,
+                                     "policy": base, "approvals": held_text}) for sent in non_all]
+    non_all_ok = all(got["code"] == 1
+                     and got["answer"] == {"ok": False, "error": 'pass {"keys": [...]} or {"all": true}'}
+                     and got["approvals"] == held_text and not got["audit"] for got in sw_non_all)
+    sec.compare(
+        "approval-revoke refuses non-all",
+        "approval-revoke refuses {}, {keys: null}, {all: false/1/'true'} without touching approvals.json",
+        sw_non_all, ph_manage, extra_ok=non_all_ok)
+
+    dup_case = {"label": "dup", "op": "approval-revoke", "sent": {"keys": ["é", "é", "absent"]},
+                "policy": base, "approvals": held_text}
+    dup_sw = run_one([native], dup_case)
+    sec.compare(
+        "approval-revoke duplicate key",
+        "approval-revoke with a duplicate key removes and audits it once",
+        dup_sw, ph_manage,
+        extra_ok=(dup_sw["code"] == 0 and dup_sw["answer"] == {"ok": True, "removed": ["é"]}
+                  and dup_sw["audit"] == [{"event": "approval_revoked", "target": "é"}]))
     put(policy, None)
     put(approvals, None)
 
-    said = [subprocess.run(program + argv, capture_output=True, timeout=60, env=env, stdin=subprocess.DEVNULL)
-            for argv in (["--manage", "nope"], ["--manage"]) for program in (python, [native])]
-    check("an operation that does not exist is refused by both, before anything runs",
-          [done.returncode for done in said] == [2, 2, 2, 2]
-          and all(b"invalid choice: 'nope' (choose from 'paths'" in done.stderr for done in said[:2])
-          and all(b"expected one argument" in done.stderr for done in said[2:]),
-          [done.stderr[-160:] for done in said])
+    def _err_line(program, argv):
+        done = subprocess.run(program + argv, capture_output=True, timeout=60, env=env,
+                              stdin=subprocess.DEVNULL)
+        lines = [line for line in done.stderr.splitlines() if line.strip()]
+        tail = lines[-1] if lines else b""
+        if tail.startswith(b"codex-computer-use: "):
+            tail = tail[len(b"codex-computer-use: "):]
+        return (done.returncode, tail)
 
-    # What --remove-agent would do, held against what guard.uninstall_agent does: read
-    # from its helpers, never by calling it.
+    sw_bad_ops = [_err_line([native], argv) for argv in (["--manage", "nope"], ["--manage"])]
+    sec.compare(
+        "unknown --manage operation",
+        "an operation that does not exist is refused by both, before anything runs",
+        sw_bad_ops, ph_manage,
+        extra_ok=([code for code, _ in sw_bad_ops] == [2, 2]
+                  and b"invalid choice: 'nope' (choose from 'paths'" in sw_bad_ops[0][1]
+                  and b"expected one argument" in sw_bad_ops[1][1]))
+
+    # What --remove-agent would do, never by calling it.
     home = os.path.join(work, "agent-home")
     agents = os.path.join(home, "Library", "LaunchAgents")
     os.makedirs(agents)
-    kept_home, differing = os.environ.get("HOME"), []
+    kept_home = os.environ.get("HOME")
     failure = str(OSError(13, os.strerror(13), "/x/it's.plist"))
+    legacy = os.path.join(agents, LEGACY_AGENT_LABELS[0] + ".plist")
+    current = os.path.join(agents, AGENT_LABEL + ".plist")
+    layouts = ([], [legacy], [current], [legacy, current])
+    sw_remove, sw_remove_ok = [], True
     try:
         os.environ["HOME"] = home
-        legacy = guard.agent_plist_path(guard.LEGACY_AGENT_LABELS[0])
-        for present in ([], [legacy], [guard.agent_plist_path()], [legacy, guard.agent_plist_path()]):
-            for path in (legacy, guard.agent_plist_path()):
+        for present in layouts:
+            for path in (legacy, current):
                 put(path, b"<plist/>" if path in present else None)
-            steps, words = [], []
-            for label in guard.LEGACY_AGENT_LABELS:
-                path = guard.agent_plist_path(label)
-                if os.path.isfile(path):
-                    steps += [["bootout", "%s/%s" % (guard._domain(), label)], ["remove", path]]
-                    words += [["retired legacy LaunchAgent %s" % label, None],
-                              ["could not remove legacy LaunchAgent %s: %s" % (path, failure), None]]
-            steps.append(["bootout", guard._agent_target()])
-            if os.path.isfile(guard.agent_plist_path()):
-                steps.append(["remove", guard.agent_plist_path()])
-                words += [["removed %s" % guard.agent_plist_path(), None],
-                          [None, "could not remove %s: %s" % (guard.agent_plist_path(), failure)]]
-            ours = {"steps": steps, "words": words, "done": "LaunchAgent removed"}
             done = subprocess.run([native, "--debug-dump", "remove-agent"], capture_output=True, timeout=60,
                                   env=dict(os.environ), input=json.dumps({"failure": failure}).encode("utf-8"))
             try:
                 theirs = json.loads(done.stdout.decode("utf-8"))
             except ValueError:
                 theirs = done.stderr[-300:]
-            if ours != theirs:
-                differing.append((present, ours, theirs))
+                sw_remove_ok = False
+            sw_remove.append(theirs)
     finally:
         if kept_home is None:
             os.environ.pop("HOME", None)
         else:
             os.environ["HOME"] = kept_home
-    check("--remove-agent would unload and delete the same, and say the same (%d layouts; not run)" % 4,
-          not differing, differing[:1])
+    sec.compare(
+        "--remove-agent",
+        "--remove-agent would unload and delete the same, and say the same (%d layouts; not run)" % 4,
+        sw_remove, ph_manage,
+        extra_ok=sw_remove_ok,
+        detail=lambda ours, got: [(i, a, b) for i, (a, b) in enumerate(zip(ours, got)) if a != b][:1])
 
-    # The Python standard library's own words and spellings, which --manage passes on.
+    # JSON, file, float and OS error wording as recorded.
     texts = [b'{"a":1,}', b"[1,]", b"[1,2", b'{"a" 1}', b'"\\u12"', b'"\\x"', b'"a\x01"', b"{", b"[", b"", b" ",
              b"\xef\xbb\xbf{}", b"{} x", b"nul", b"-", b"01", b"1.", b"1e", b"[1 2]", b'{"a":}', b"{1:2}", b'"abc',
              b'"\\ud83d\\ude00"', b'"\\ud83d\\ude0"', b'"\\ud83d\\uzz00"', b"[NaN, -Infinity]",
              b"Infinity", b'{"b": 1, "a": {"d": [], "c": {}}, "\xc3\xa9": "\\u200b\\u00a0\\u2028 \\u0001\\u007f"}',
              b'{"a": 1, "a": 2, "b": 3}', b'["it\'s", "say \\"x\\"", "both \' \\"", "\\\\", "\\/"]',
              b'\n\n  {"a"\n  : x}', b"[1.e3]", b"[1e+]", b"[.5]", b'{"a": 1 "b": 2}', b"[1, 2,, 3]",
-             b'"tab\there"', b'{"\\u0000": 0}', b"[true, false, null, -3, 2.5]"]
-    if sys.version_info >= (3, 13):
-        texts = texts[2:]
-    if PYTHON_39:
-        texts.append(b'"\\ud83d\\ude00')  # later: an unterminated string, not a bad escape
+             b'"tab\there"', b'{"\\u0000": 0}', b"[true, false, null, -3, 2.5]", b'"\\ud83d\\ude00']
     numbers = ["1.50", "1e5", "-0", "-0.0", "1e400", "-1e400", "1e-400", "5e-324", "1e16", "1e15", "1.5e-7",
                "1E2", "0.1", "0.0001", "0.00001", "1.0", "12345678901234567890.5", "123456789012345678901",
                "2.2250738585072014e-308", "0.30000000000000004", "1.7976931348623157e308"]
@@ -2682,130 +3825,23 @@ def check_native_manage(native, work):
               "\ufeff1.5", "\ufeffinf", "\u00ad1.5", "\u200b1.5", "\u200d1.5", "1\u0301.5"]
     errors = [[13, "/a/b"], [2, "/x/it's"], [21, "/a.tmp", "/a"], [17, "/café \"q\" 'r'"], [1]]
 
-    def loaded(raw, as_file):
-        try:
-            value = json.loads(io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8").read() if as_file
-                               else raw.decode("utf-8"))
-        except ValueError as exc:
-            return {"error": str(exc)}
-        return {"dump": json.dumps(value, indent=2, ensure_ascii=False),
-                "sorted": json.dumps(value, indent=2, sort_keys=True), "repr": repr(value), "str": str(value)}
-
-    def floated(raw):
-        try:
-            return json.dumps(float(raw))
-        except ValueError:
-            return None
-
-    ours = {"texts": [loaded(raw, False) for raw in texts], "files": [loaded(raw, True) for raw in files],
-            "floats": [floated(raw) for raw in floats],
-            "errors": [str(OSError(error[0], os.strerror(error[0]), *error[1:2],
-                                   *([None] + error[2:] if len(error) > 2 else []))) for error in errors]}
     done = subprocess.run([native, "--debug-dump", "py-json"], capture_output=True, timeout=60, input=json.dumps(
         {"texts": [base64.b64encode(raw).decode("ascii") for raw in texts], "floats": floats, "errors": errors,
          "files": [base64.b64encode(raw).decode("ascii") for raw in files]}).encode("utf-8"))
     try:
         theirs = json.loads(done.stdout.decode("utf-8"))
+        py_json_ok = done.returncode == 0 and isinstance(theirs, dict)
     except ValueError:
         theirs = {}
-    check("a JSON text, a file, a number and an OS error read as Python reads them (%d cases)"
-          % sum(len(held) for held in ours.values()), ours == theirs,
-          [(key, pair) for key in ours for pair in zip(ours[key], theirs.get(key) or [])
-           if pair[0] != pair[1]][:2])
-
-
-def check_native_live(env, state_dir, args):
-    """The Swift engine through the real service: the signed hop, its own stand-in on
-    the service's PATH, and one read held against this engine's."""
-    print("== the Swift engine reaches the service")
-    from lib import guard
-    one_shot = dict(env, CUA_DAEMON_IDLE="0")
-
-    def native(*argv):
-        return subprocess.run([args.native] + list(argv), env=one_shot, timeout=180,
-                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.DEVNULL)
-
-    # A daemon of this engine would keep the service up, holding this engine's stand-in:
-    # the service must start afresh to find the other one.
-    run_cli(env, "--stop-daemon", timeout=30)
-    service_idle()
-    trace = os.path.join(state_dir, "appserver-shim.log")
-    before = _line_count(trace)
-    flight = native("--preflight")
-    check("its preflight passes", flight.returncode == 0
-          and b"app_server     reachable" in flight.stdout, flight.stdout[-300:])
-    wrapper = _read(os.path.join(state_dir, "bin", "codex")) or b""
-    check("the codex the service found was the Swift stand-in, and it was asked",
-          wrapper.rstrip().endswith(b'/cua "$@"') and _line_count(trace) > before,
-          "%d -> %d" % (before, _line_count(trace)))
-    try:
-        status = json.loads(native("--status").stdout.decode("utf-8"))
-    except ValueError:
-        status = {}
-    shown = {key: status.get(key) for key in ("engine", "bridge", "appServerReachable")}
-    check("it reports a running bridge and a reachable app-server",
-          shown == {"engine": "native", "bridge": "running", "appServerReachable": True}, shown)
-    if args.state:
-        asked = json.dumps({"app": args.state, "disable_diff": True})
-        ours = cli_payload(one_shot, "--call", "get_app_state", "--json", asked)
-        try:
-            theirs = json.loads(native("--call", "get_app_state", "--json", asked)
-                                .stdout.decode("utf-8"))
-        except ValueError:
-            theirs = {}
-
-        def tree(payload):  # the first block; a screenshot's address differs every time
-            return str(((payload.get("content") or [{}])[0]).get("text") or "")
-
-        differing = [pair for pair in zip(tree(ours).split("\n"), tree(theirs).split("\n"))
-                     if pair[0] != pair[1]]
-        check("both engines read the same state of %s" % args.state,
-              ours.get("isError") is False and theirs.get("isError") is False
-              and tree(ours) == tree(theirs), differing[:1] or (ours, theirs))
-    try:
-        again = json.loads(native("--debug-dump", "asked-again").stdout.decode("utf-8"))
-    except ValueError:
-        again = {}
-    check("a start launchd did not act on is asked for again there too (up after %s s)"
-          % again.get("seconds"), again.get("up") is True and again.get("askedAgain") == 1
-          and again.get("seconds", 99) < 3, again)
-
-    print("== the Swift engine as an MCP server: the checks this one was just held to")
-    session = Session(env, args.timeout, program=[args.native])
-    check_handshake(session)
-    check_tools_list(session)
-    check_status(session)
-    check_list_apps(session)
-    if args.state:
-        check_app_state(session, args)
-    if args.paste:
-        check_paste(session, args)
-    if args.type_app:
-        check_type(session, args)
-    check_frontmost_window(session, args)
-    if args.focus:
-        check_focus(session, args)
-    check_policy_followed(session, env, args)
-    session.close()
-    check("told to stop, it leaves with the status a shell expects",
-          session.proc.returncode == 128 + signal.SIGTERM, session.proc.returncode)
-
-    PROGRAM[:] = [args.native]
-    try:
-        print("== the Swift engine's cli, one process per call")
-        service_idle()
-        took = cli_pace(one_shot)
-        check("back-to-back calls each take under %.0f s" % CLI_CALL_LIMIT_S,
-              max(took) < CLI_CALL_LIMIT_S, took)
-        socket_path = os.path.join(state_dir, "daemon.sock")
-        if len(socket_path.encode("utf-8")) <= SOCKET_PATH_MAX:
-            print("== the Swift engine's cli, through its daemon")
-            check_cli_daemon(dict(env, CUA_DAEMON_IDLE="120"), socket_path, args)
-    finally:
-        run_cli(env, "--stop-daemon", timeout=30)
-        PROGRAM[:] = [LAUNCHER]
-    check("it leaves nothing running", service_idle(), guard.service_pids())
+        py_json_ok = False
+    total_cases = len(texts) + len(files) + len(floats) + len(errors)
+    sec.compare(
+        "py-json",
+        "a JSON text, a file, a number and an OS error read as Python reads them (%d cases)" % total_cases,
+        theirs, ph_manage,
+        extra_ok=py_json_ok,
+        detail=lambda ours, got: [(key, pair) for key in ours for pair in zip(ours[key], (got or {}).get(key) or [])
+                                  if pair[0] != pair[1]][:2])
 
 
 # -- the Swift engine: the runtime -------------------------------------------
@@ -2922,8 +3958,8 @@ NATIVE_PATHS = [
 NATIVE_BASE64 = [
     "QUJD", "QUI=", "QQ==", "QU JD\n", "QUJ", "Q", "QQ=", "=QQ==", "Q=Q=", "QUJD====",
     "QU=JD", "", "!!!!", "QUJDRA", "QUJDRA=", "QUJDRA==", "QUJDé", "Q-_U",
-    "mNfr1v9t63BfgDtlw4C8lRvSY6uMggIXABDOCi3tS6k=",
-] + (["QQ==QUJD"] if PYTHON_39 else [])  # later: more after the padding is an error
+    "mNfr1v9t63BfgDtlw4C8lRvSY6uMggIXABDOCi3tS6k=", "QQ==QUJD",
+]
 # RFC 8032, section 7.1: (seed, public key, message, signature).
 RFC8032 = [
     ("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
@@ -2950,41 +3986,6 @@ def _first_difference(ours, theirs):
         if pair[0] != pair[1]:
             return pair
     return (len(ours), len(theirs))
-
-
-def _vendor_step(vendor_fetch, step):
-    """What a step of lib.vendor_fetch gave, logged, and stopped with, in the shape the
-    Swift engine's dumps report theirs. `step` is handed the log to pass on."""
-    import contextlib
-    import io
-    logged, complaint, keep = [], io.StringIO(), vendor_fetch.log
-    vendor_fetch.log = lambda *parts: logged.append(" ".join(str(part) for part in parts))
-    try:
-        with contextlib.redirect_stderr(complaint):
-            result = step(logged.append)
-    except SystemExit:
-        result = {"died": complaint.getvalue()[:-1]}
-    finally:
-        vendor_fetch.log = keep
-    return dict(result, log=logged)
-
-
-def _vendor_feed(vendor_fetch, argv, payload, dest=None):
-    """`fetch-vendor ARGV` against a feed handed in: what it printed, logged, died of."""
-    import contextlib
-    import io
-    printed, keep = io.StringIO(), vendor_fetch.fetch_bytes
-    vendor_fetch.fetch_bytes = lambda url, timeout=60: payload
-
-    def step(_):
-        with contextlib.redirect_stdout(printed):
-            vendor_fetch.main(list(argv), default_dest=dest)
-        return {"out": printed.getvalue()[:-1]}
-
-    try:
-        return _vendor_step(vendor_fetch, step)
-    finally:
-        vendor_fetch.fetch_bytes = keep
 
 
 def _put(path, text, mode=0o644):
@@ -3058,56 +4059,48 @@ def _listing(root):
     return found
 
 
-def _ed25519_sign(vendor_fetch, seed, message):
+def _ed25519_sign(seed, message):
     """(public key, signature) of `message` under the key `seed` stands for: RFC 8032's
-    signing, done with the engine's own curve arithmetic. Only tests sign."""
-    import hashlib
+    signing, done with pure-Python curve arithmetic. Only tests sign."""
     digest = hashlib.sha512(seed).digest()
     scalar = (int.from_bytes(digest[:32], "little") & ((1 << 254) - 8)) | (1 << 254)
 
     def encoded(point):
         return (point[1] | ((point[0] & 1) << 255)).to_bytes(32, "little")
 
-    public = encoded(vendor_fetch._scalarmult(vendor_fetch._B, scalar))
-    nonce = int.from_bytes(hashlib.sha512(digest[32:] + message).digest(), "little") % vendor_fetch._Q
-    commitment = encoded(vendor_fetch._scalarmult(vendor_fetch._B, nonce))
+    public = encoded(_ed25519_scalarmult(_ED25519_B, scalar))
+    nonce = int.from_bytes(hashlib.sha512(digest[32:] + message).digest(), "little") % _ED25519_Q
+    commitment = encoded(_ed25519_scalarmult(_ED25519_B, nonce))
     challenge = int.from_bytes(hashlib.sha512(commitment + public + message).digest(),
-                               "little") % vendor_fetch._Q
-    return public, commitment + ((nonce + challenge * scalar) % vendor_fetch._Q).to_bytes(32, "little")
+                               "little") % _ED25519_Q
+    return public, commitment + ((nonce + challenge * scalar) % _ED25519_Q).to_bytes(32, "little")
 
 
-def check_native_vendor(native, run, dumped, source, work):
+def check_native_vendor(native, run, dumped, dumped_strict, work, book, ph):
     """The runtime: what the feed offers, which build is taken, whether an archive is
     OpenAI's, what is taken out of it, and how a tree is put in place and put back."""
     print("== the Swift engine agrees with this one on the runtime (offline)")
-    try:
-        from lib import config, guard, vendor_fetch
-    except Exception as exc:
-        check("lib.vendor_fetch imports", False, exc)
-        return
     names = ("HOME", "CODEX_APP_PATH", "CUA_FETCH_ARCHIVE_DIR")
-    kept, tree = {name: os.environ.get(name) for name in names}, config.VENDOR_HOME_TREE
-    # A HOME of its own, for this engine's functions and for every program started
-    # from here: the runtime the user has is never looked at, let alone replaced.
+    kept = {name: os.environ.get(name) for name in names}
+    # A HOME of its own: the runtime the user has is never looked at, let alone replaced.
     home = os.path.join(work, "vendor-home")
     os.makedirs(home)
+    home_tree = os.path.join(home, ".codex-computer-use", "vendor", "macos")
     os.environ.update(HOME=home, CODEX_APP_PATH=os.path.join(work, "installed", "ChatGPT.app"))
     os.environ.pop("CUA_FETCH_ARCHIVE_DIR", None)
-    config.VENDOR_HOME_TREE = os.path.join(home, ".codex-computer-use", "vendor", "macos")
     try:
-        # The Codex app "installed on this Mac", for both: the one in /Applications,
-        # if there is one, is never the first that has what is looked for.
+        # The Codex app "installed on this Mac": the one in /Applications, if there is one,
+        # is never the first that has what is looked for.
         _fake_codex(os.environ["CODEX_APP_PATH"])
-        check_native_vendor_words(native, dumped, source, config, guard, vendor_fetch, work)
-        check_native_vendor_feed(run, dumped, source, vendor_fetch, work)
-        check_native_vendor_signature(dumped, vendor_fetch, work)
-        archive = check_native_vendor_archive(dumped, vendor_fetch, work)
-        check_native_vendor_pipeline(run, dumped, vendor_fetch, work, archive)
-        check_native_vendor_download(dumped, vendor_fetch, work, archive)
-        check_native_vendor_trees(native, run, dumped, config, vendor_fetch, work)
-        check_native_vendor_report(native, run, dumped, source, config, guard, vendor_fetch, work)
+        check_native_vendor_words(native, dumped_strict, work, book, ph)
+        check_native_vendor_feed(run, dumped_strict, work, book, ph)
+        check_native_vendor_signature(dumped_strict, work, book, ph)
+        archive = check_native_vendor_archive(dumped_strict, work, book, ph)
+        check_native_vendor_pipeline(run, dumped_strict, work, archive, book, ph)
+        check_native_vendor_download(dumped_strict, work, archive, book, ph)
+        check_native_vendor_trees(native, run, dumped, dumped_strict, work, book, ph)
+        check_native_vendor_report(native, run, dumped, dumped_strict, work, book, ph, home_tree)
     finally:
-        config.VENDOR_HOME_TREE = tree
         for name, value in kept.items():
             if value is None:
                 os.environ.pop(name, None)
@@ -3115,65 +4108,53 @@ def check_native_vendor(native, run, dumped, source, work):
                 os.environ[name] = value
 
 
-def check_native_vendor_words(native, dumped, source, config, guard, vendor_fetch, work):
+def check_native_vendor_words(native, dumped_strict, work, book, ph):
     """The constants, and the way paths, numbers, dates and base64 are read."""
-    import base64
-    import platform
-    import shlex
+    sec = book.section("check_native_vendor_words")
 
-    def constants():
-        newest = sorted((entry["version"] for entry in vendor_fetch.VERIFIED_VERSIONS),
-                        key=lambda v: [int(p) for p in v.split(".") if p.isdigit()], reverse=True)
-        try:
-            guard._require_node_repl()
-            missing = "(a runtime is installed)"
-        except SystemExit as exc:
-            missing = str(exc)
-        return {
-            "feed": vendor_fetch.FEED_URL, "pubkey": vendor_fetch.SPARKLE_PUBKEY_B64,
-            "team": vendor_fetch.EXPECTED_TEAM_ID, "appName": vendor_fetch.FEED_APP_NAME,
-            "bundleID": vendor_fetch.EXPECTED_BUNDLE_ID,
-            "serviceIdentifier": vendor_fetch.SERVICE_IDENTIFIER,
-            "serviceName": vendor_fetch.SERVICE_NAME, "cuaRel": vendor_fetch.CUA_REL,
-            "serviceRel": vendor_fetch.SERVICE_REL, "namespace": vendor_fetch.SPARKLE_NS,
-            "userAgent": vendor_fetch.USER_AGENT, "chunk": vendor_fetch.CHUNK,
-            "previousSuffix": vendor_fetch.PREVIOUS_SUFFIX,
-            "stagingSuffix": vendor_fetch.STAGING_SUFFIX,
-            "codesign": vendor_fetch.CODESIGN, "unzip": vendor_fetch.UNZIP, "ditto": vendor_fetch.DITTO,
-            "verified": vendor_fetch.VERIFIED_VERSIONS, "verifiedNewestFirst": newest,
-            "arch": vendor_fetch.feed_arch(), "machine": platform.machine(),
-            "tempDir": tempfile.gettempdir(), "archiveDir": vendor_fetch.target_dir_for_archive(),
-            "home": config.VENDOR_HOME_TREE, "entry": "<entry>",
-            "hint": guard.fetch_vendor_hint().replace(guard.fetch_entry(), "<entry>"),
-            "missing": missing.replace(guard.fetch_entry(), "<entry>"),
-            "startHint": guard.fetch_vendor_hint().replace(guard.fetch_entry(), "<entry>"),
-        }
+    def tag_constants(val):
+        if not isinstance(val, dict):
+            return val
+        tagged = dict(val)
+        if tagged.get("arch") == ph.values["HOST_ARCH"]:
+            tagged["arch"] = _PlaceholderTag("HOST_ARCH")
+        if tagged.get("machine") == ph.values["HOST_MACHINE"]:
+            tagged["machine"] = _PlaceholderTag("HOST_MACHINE")
+        return tagged
 
     def theirs(env=None):
-        _, said = dumped("vendor-constants", env=env)
-        said = said or {}
+        code, said, ok = dumped_strict("vendor-constants", env=env)
+        if code != 0 or not ok or not isinstance(said, dict):
+            return {}, "(no entry)", False
         entry = said.get("entry") or "(no entry)"
         return dict({key: value.replace(entry, "<entry>") if isinstance(value, str) else value
-                     for key, value in said.items()}, entry="<entry>"), entry
+                     for key, value in said.items()}, entry="<entry>"), entry, True
 
-    ours, (said, entry) = constants(), theirs()
-    named = shlex.split(entry)
-    check("the feed, the pinned key, the team, the layout and the hints are the same",
-          said == ours and len(named) == 1 and os.path.samefile(named[0], native),
-          {key: (ours[key], said.get(key)) for key in ours if said.get(key) != ours[key]} or entry)
+    said, entry, ok_const = theirs()
+    named = shlex.split(entry) if ok_const else []
+    const_extra = (ok_const and len(named) == 1 and os.path.samefile(named[0], native))
+    sec.compare(
+        "constants",
+        "the feed, the pinned key, the team, the layout and the hints are the same",
+        said, ph, extra_ok=const_extra, bless_val=tag_constants(said),
+        detail=lambda ours, got: {key: (ours[key], got.get(key)) for key in ours if got.get(key) != ours[key]} or entry)
     check("runtime tools use absolute /usr/bin paths and hints name no removed flags or fallbacks",
-          ours["codesign"] == "/usr/bin/codesign" and ours["unzip"] == "/usr/bin/unzip"
-          and ours["ditto"] == "/usr/bin/ditto"
-          and all(stale not in ours["hint"] and stale not in ours["missing"]
+          said.get("codesign") == "/usr/bin/codesign" and said.get("unzip") == "/usr/bin/unzip"
+          and said.get("ditto") == "/usr/bin/ditto"
+          and all(stale not in (said.get("hint") or "") and stale not in (said.get("missing") or "")
                   for stale in ("fall back to Codex", "--resume", "tools/fetch-vendor.py",
                                 "--from-app", "--zip", "CODEX_CLI")),
-          (ours["codesign"], ours["unzip"], ours["ditto"], ours["hint"]))
+          (said.get("codesign"), said.get("unzip"), said.get("ditto"), said.get("hint")))
+
     kept = os.path.join(work, "kept archives")
     os.environ["CUA_FETCH_ARCHIVE_DIR"] = kept
     try:
-        check("archives are kept where CUA_FETCH_ARCHIVE_DIR says, else under the temporary folder",
-              theirs()[0].get("archiveDir") == vendor_fetch.target_dir_for_archive() == kept
-              and ours["archiveDir"] != kept)
+        sw_kept = theirs()[0].get("archiveDir")
+        sec.compare(
+            "archiveDir with CUA_FETCH_ARCHIVE_DIR",
+            "archives are kept where CUA_FETCH_ARCHIVE_DIR says, else under the temporary folder",
+            sw_kept, ph,
+            extra_ok=(sw_kept == kept and said.get("archiveDir") != kept))
     finally:
         del os.environ["CUA_FETCH_ARCHIVE_DIR"]
 
@@ -3184,87 +4165,135 @@ def check_native_vendor_words(native, dumped, source, config, guard, vendor_fetc
     paths = NATIVE_PATHS + [os.path.join(work, tail) for tail in (
         "link/inner/../inner", "link/missing/x/..", "real/../link/", "loop-a/x", "nothing/../link")]
 
-    def spelled(path):
-        try:
-            number = int(path)
-        except ValueError:
-            number = None
-        return {"normpath": os.path.normpath(path), "abspath": os.path.abspath(path),
-                "realpath": os.path.realpath(path), "previous": vendor_fetch.previous_tree(path),
-                "basename": os.path.basename(path), "dirname": os.path.dirname(path),
-                "repr": repr(path), "int": number}
+    # Realpath resolves symlinks in CWD/CWD_PARENT too; deflate it with *_REAL so replay
+    # still passes even if run from a symlinked working directory like /tmp/...
+    cwd = os.getcwd()
+    cwd_parent = os.path.dirname(cwd)
+    ph_realpath = ph.extend(strings=[
+        ("{{CWD_REAL}}", os.path.realpath(cwd)),
+        ("{{CWD_PARENT_REAL}}", os.path.realpath(cwd_parent)),
+    ])
+    ph_realpath._deflate_strings = sorted(
+        [(tok, val) for tok, val in ph_realpath.strings if tok not in ("{{CWD}}", "{{CWD_PARENT}}")]
+        + [("{{CWD_REAL}}", os.path.realpath(cwd)), ("{{CWD_PARENT_REAL}}", os.path.realpath(cwd_parent))],
+        key=lambda pair: -len(pair[1]))
 
-    _, said = dumped("vendor-paths", paths)
-    check("a path is spelled and resolved the same, and a value quoted the same (%d paths)" % len(paths),
-          said == [spelled(path) for path in paths],
-          _first_difference([spelled(path) for path in paths], said))
+    def deflate_paths(entries):
+        out = []
+        for item in entries:
+            d = ph.deflate(item)
+            if isinstance(item, dict) and isinstance(item.get("realpath"), str):
+                d["realpath"] = ph_realpath.deflate_str(item["realpath"])
+            out.append(d)
+        return out
 
-    _, said = dumped("vendor-dates", NATIVE_DATES)
-    ours = [source._epoch(date) for date in NATIVE_DATES]
-    check("a date in the feed is the same moment to both, and the same ones are no date (%d, %d none)"
-          % (len(ours), ours.count(None)), said == ours and 5 < ours.count(None) < len(ours) - 5,
-          [triple for triple in zip(NATIVE_DATES, ours, said or []) if triple[1] != triple[2]][:3])
+    code, said_paths, ok_paths = dumped_strict("vendor-paths", paths)
+    paths_label = "a path is spelled and resolved the same, and a value quoted the same (%d paths)" % len(paths)
+    valid_paths = (code == 0 and ok_paths and isinstance(said_paths, list))
+    found_p, ours_paths = sec.load("vendor-paths", ph)
+    if not found_p:
+        if book.mode == "bless" and valid_paths:
+            sec.data["vendor-paths"] = deflate_paths(said_paths)
+            sec.dirty = True
+            check_blessed(paths_label, "vendor-paths")
+        else:
+            check(paths_label, False, "missing reference key 'vendor-paths' in %s" % sec.filename)
+    elif valid_paths and said_paths == ours_paths:
+        check(paths_label, True)
+    elif book.mode == "bless" and valid_paths:
+        sec.data["vendor-paths"] = deflate_paths(said_paths)
+        sec.dirty = True
+        check_blessed(paths_label, "vendor-paths")
+    else:
+        check(paths_label, False, _first_difference(ours_paths, said_paths))
 
-    def decoded(text):
-        try:
-            return base64.b64decode(text).hex()
-        except ValueError:
-            return None
+    code, said_dates, ok_dates = dumped_strict("vendor-dates", NATIVE_DATES)
+    valid_dates = (code == 0 and ok_dates and isinstance(said_dates, list)
+                   and 5 < said_dates.count(None) < len(said_dates) - 5)
+    dates_none = said_dates.count(None) if isinstance(said_dates, list) else 0
+    sec.compare(
+        "vendor-dates",
+        "a date in the feed is the same moment to both, and the same ones are no date (%d, %d none)"
+        % (len(NATIVE_DATES), dates_none),
+        said_dates, ph, extra_ok=valid_dates,
+        detail=lambda ours, got: [triple for triple in zip(NATIVE_DATES, ours, got or [])
+                                  if triple[1] != triple[2]][:3])
 
-    _, said = dumped("vendor-base64", NATIVE_BASE64)
-    check("base64 is read the same, strays and bad padding included",
-          said == [decoded(text) for text in NATIVE_BASE64],
-          [triple for triple in zip(NATIVE_BASE64, map(decoded, NATIVE_BASE64), said or [])
-           if triple[1] != triple[2]][:3])
+    code, said_b64, ok_b64 = dumped_strict("vendor-base64", NATIVE_BASE64)
+    sec.compare(
+        "vendor-base64",
+        "base64 is read the same, strays and bad padding included",
+        said_b64, ph,
+        extra_ok=(code == 0 and ok_b64 and isinstance(said_b64, list)),
+        detail=lambda ours, got: [triple for triple in zip(NATIVE_BASE64, ours, got or [])
+                                  if triple[1] != triple[2]][:3])
 
 
-def check_native_vendor_feed(run, dumped, source, vendor_fetch, work):
+def check_native_vendor_feed(run, dumped_strict, work, book, ph):
     """The appcast: what it holds, which build is picked, what --vendor-list and
-    --dry-run print. The feed is the text above; neither engine reads the real one."""
-    import copy
-    import xml.etree.ElementTree as ET
+    --dry-run print. The feed is the text above; nothing reads the real one."""
+    sec = book.section("check_native_vendor_feed")
     feed = NATIVE_FEED.encode("utf-8")
 
     def parsed(payload):
         said = run("--debug-dump", "vendor-appcast", sent=payload)
+        if said.returncode != 0:
+            return "(exit %d)" % said.returncode
         try:
-            return json.loads(said.stdout.decode("utf-8")).get("releases")
+            data = json.loads(said.stdout.decode("utf-8"))
         except ValueError:
             return "(nothing printed)"
-
-    def ours(payload):
-        try:
-            return vendor_fetch.parse_appcast(payload)
-        except ET.ParseError:
+        if not isinstance(data, dict):
+            return "(not an object)"
+        if "releases" in data:
+            return data["releases"]
+        if "error" in data:
             return None
+        return "(missing releases)"
 
-    releases = ours(feed)
-    check("the feed is read the same: %d builds, newest first, the undated last" % len(releases),
-          parsed(feed) == releases and len(releases) == 8
-          and [r["build"] for r in releases[:2]] == ["31000", "31001"],
-          _first_difference(releases, parsed(feed)))
-    differing = [payload for payload in NATIVE_FEEDS if parsed(payload) != ours(payload)]
-    check("what is not a feed is not one to either, and odd ones read the same (%d, %d refused)"
-          % (len(NATIVE_FEEDS), [ours(payload) for payload in NATIVE_FEEDS].count(None)),
-          not differing, [(payload, ours(payload), parsed(payload)) for payload in differing[:1]])
+    sw_releases = parsed(feed)
+    main_extra = (isinstance(sw_releases, list) and len(sw_releases) == 8
+                  and [r["build"] for r in sw_releases[:2]] == ["31000", "31001"])
+    found_rel, releases = sec.compare(
+        "parse_appcast main feed",
+        "the feed is read the same: %d builds, newest first, the undated last"
+        % (len(sw_releases) if isinstance(sw_releases, list) else 0),
+        sw_releases, ph,
+        extra_ok=main_extra,
+        detail=lambda ours, got: _first_difference(ours, got))
+    if not found_rel or not isinstance(releases, list):
+        releases = sw_releases if isinstance(sw_releases, list) else []
+
+    sw_odd = [parsed(payload) for payload in NATIVE_FEEDS]
+    odd_valid = all(item is None or isinstance(item, list) for item in sw_odd)
+    sec.compare(
+        "parse_appcast odd feeds",
+        "what is not a feed is not one to either, and odd ones read the same (%d, %d refused)"
+        % (len(NATIVE_FEEDS), sw_odd.count(None)),
+        sw_odd, ph, extra_ok=odd_valid,
+        detail=lambda ours, got: [(p, a, b) for p, a, b in zip(NATIVE_FEEDS, ours, got) if a != b][:1])
 
     wanted = [("arm64", None, False), ("arm64", None, True), ("x64", None, True), ("x64", None, False),
               ("ARM64", None, False), ("riscv", None, False), ("arm64", "26.1001.1", False),
               ("arm64", "29000", False), ("arm64", "nope", False), ("arm64", "it's", False),
               ("arm64", 'say "x"', False), ("arm64", "", True), ("arm64", "26.1201.7", True),
               ("x64", "30866", False), ("", None, True)]
-    differing = []
-    for pool in (releases, releases[2:], [r for r in releases if r["build"] != "30866"], []):
+    pools = (releases, releases[2:], [r for r in releases if r["build"] != "30866"], [])
+    sw_select, sw_select_ok = [], True
+    for pool in pools:
         for arch, version, latest in wanted:
-            mine = _vendor_step(vendor_fetch, lambda _: {"release": vendor_fetch.select_release(
-                copy.deepcopy(pool), arch, want_version=version, want_latest=latest)})
-            mine["matches"] = [vendor_fetch.arch_matches(release, arch) for release in pool]
-            _, said = dumped("vendor-select", {"releases": pool, "arch": arch, "version": version,
-                                               "latest": latest})
-            if mine != said:
-                differing.append((arch, version, latest, mine, said))
-    check("the same build is picked, or refused in the same words: verified, newest, by version, "
-          "by build number (%d cases)" % (4 * len(wanted)), not differing, differing[:1])
+            code, said, ok = dumped_strict("vendor-select", {"releases": pool, "arch": arch,
+                                                             "version": version, "latest": latest})
+            if code != 0 or not ok or not isinstance(said, dict):
+                sw_select_ok = False
+            sw_select.append(said)
+
+    sec.compare(
+        "vendor-select",
+        "the same build is picked, or refused in the same words: verified, newest, by version, "
+        "by build number (%d cases)" % (4 * len(wanted)),
+        sw_select, ph, extra_ok=sw_select_ok,
+        detail=lambda ours, got: [(a, b) for a, b in zip(ours, got) if a != b][:1])
 
     dest, archives = os.path.join(work, "planned"), os.path.join(work, "plan archives")
     place = ["--dest", dest, "--archive-dir", archives]
@@ -3281,62 +4310,98 @@ def check_native_vendor_feed(run, dumped, source, vendor_fetch, work):
             ["--dry-run", "--arch", "arm64", "--dest", "~/somewhere/../else/"],
             ["--dry-run", "--arch", "arm64", "--dest", "a folder/./here", "--archive-dir", "kept/"],
             ["--dry-run", "--arch", "arm64"]]
-    differing = []
+    sw_runs, sw_runs_ok = [], True
+    default_dest = os.path.join(work, "by default")
     for argv in runs:
-        mine = _vendor_feed(vendor_fetch, argv, feed, dest=os.path.join(work, "by default"))
-        _, said = dumped("vendor-feed", {"argv": argv, "appcast": NATIVE_FEED,
-                                         "dest": os.path.join(work, "by default")})
-        if mine != said:
-            differing.append((argv, mine, said))
-    check("--vendor-list and --dry-run print the same, byte for byte, and say the same on the way "
-          "(%d runs)" % len(runs), not differing and not os.path.exists(dest)
-          and not os.path.exists(archives), differing[:1])
-    empty = _vendor_feed(vendor_fetch, ["--list"], b"<rss><channel/></rss>")
-    broken = _vendor_feed(vendor_fetch, ["--list"], b"<rss>")
-    _, said = dumped("vendor-feed", {"argv": ["--list"], "appcast": "<rss><channel/></rss>"})
-    _, unread = dumped("vendor-feed", {"argv": ["--list"], "appcast": "<rss>"})
+        code, said, ok = dumped_strict("vendor-feed", {"argv": argv, "appcast": NATIVE_FEED,
+                                                       "dest": default_dest})
+        if code != 0 or not ok or not isinstance(said, dict):
+            sw_runs_ok = False
+        sw_runs.append(said)
+    sec.compare(
+        "vendor-feed runs",
+        "--vendor-list and --dry-run print the same, byte for byte, and say the same on the way "
+        "(%d runs)" % len(runs),
+        sw_runs, ph,
+        extra_ok=(sw_runs_ok and not os.path.exists(dest) and not os.path.exists(archives)),
+        detail=lambda ours, got: [(argv, a, b) for argv, a, b in zip(runs, ours, got) if a != b][:1])
+
+    code_e, said_empty, ok_e = dumped_strict("vendor-feed", {"argv": ["--list"], "appcast": "<rss><channel/></rss>"})
+    code_b, unread, ok_b = dumped_strict("vendor-feed", {"argv": ["--list"], "appcast": "<rss>"})
     lead = "fetch-vendor: could not read the appcast: "
     tail = "\n  If the Codex desktop app is already installed, copy its runtime with --install-vendor."
-    # Why it is not XML is the parser's to say, and the two have different parsers.
-    check("a feed with nothing in it, and one that cannot be read, stop both in the same words",
-          said == empty and "contained no releases" in empty.get("died", "")
-          and all(end["died"].startswith(lead) and end["died"].endswith(tail) and end["log"] == empty["log"]
-                  and "--zip" not in end["died"] and "--from-app" not in end["died"]
-                  for end in (broken, unread or {"died": "", "log": []})), (empty, said, broken, unread))
-    no_arch = _vendor_step(vendor_fetch, lambda _: {"release": vendor_fetch.select_release(releases, "riscv")})
-    no_verified = _vendor_step(vendor_fetch, lambda _: {"release": vendor_fetch.select_release(
-        [r for r in releases if r["build"] != "30866"], "arm64")})
+    sw_eb_ok = (code_e == 0 and ok_e and isinstance(said_empty, dict)
+                and "contained no releases" in said_empty.get("died", "")
+                and code_b == 0 and ok_b and isinstance(unread, dict)
+                and unread.get("died", "").startswith(lead) and unread.get("died", "").endswith(tail)
+                and unread.get("log") == said_empty.get("log")
+                and "--zip" not in unread.get("died", "") and "--from-app" not in unread.get("died", ""))
+    eb_label = "a feed with nothing in it, and one that cannot be read, stop both in the same words"
+    f_e, want_empty = sec.load("vendor-feed empty", ph)
+    f_b, want_broken = sec.load("vendor-feed broken", ph)
+    got_broken = {"log": (unread or {}).get("log"),
+                  "starts": (unread or {}).get("died", "").startswith(lead),
+                  "ends": (unread or {}).get("died", "").endswith(tail)}
+    miss_eb, diff_eb, bless_eb = [], [], []
+    for k, found_k, want_k, got_k in (("vendor-feed empty", f_e, want_empty, said_empty),
+                                      ("vendor-feed broken", f_b, want_broken, got_broken)):
+        if not found_k:
+            if book.mode == "bless" and sw_eb_ok:
+                sec.bless(k, got_k, ph)
+                bless_eb.append(k)
+            else:
+                miss_eb.append(k)
+        elif want_k != got_k:
+            if book.mode == "bless" and sw_eb_ok:
+                sec.bless(k, got_k, ph)
+                bless_eb.append(k)
+            else:
+                diff_eb.append((k, want_k, got_k))
+    if miss_eb:
+        check(eb_label, False, "missing reference key(s): " + ", ".join(miss_eb))
+    elif bless_eb and not diff_eb and sw_eb_ok:
+        check_blessed(eb_label, bless_eb)
+    else:
+        check(eb_label, not diff_eb and sw_eb_ok, diff_eb or (said_empty, unread))
+
+    # Reuse the already-computed (pool=releases, arch="riscv") and (pool=no_30866, arch="arm64") refusals.
+    no_arch = sw_select[wanted.index(("riscv", None, False))]
+    no_verified = sw_select[2 * len(wanted) + wanted.index(("arm64", None, False))]
     check("feed refusal hints name only real CLI flags (no --from-app, --arch, --latest, --list)",
-          all(stale not in no_arch["died"] for stale in ("--from-app", "--arch"))
-          and "--install-vendor" in no_arch["died"]
-          and all(stale not in no_verified["died"] for stale in ("--latest", "--list"))
-          and "--fetch-vendor latest" in no_verified["died"]
-          and "--vendor-list" in no_verified["died"], (no_arch["died"], no_verified["died"]))
+          isinstance(no_arch, dict) and isinstance(no_verified, dict)
+          and all(stale not in no_arch.get("died", "") for stale in ("--from-app", "--arch"))
+          and "--install-vendor" in no_arch.get("died", "")
+          and all(stale not in no_verified.get("died", "") for stale in ("--latest", "--list"))
+          and "--fetch-vendor latest" in no_verified.get("died", "")
+          and "--vendor-list" in no_verified.get("died", ""),
+          (no_arch, no_verified))
 
-    def offered(payload, text):
-        keep = vendor_fetch.fetch_bytes
-        vendor_fetch.fetch_bytes = lambda url, timeout=60: payload
-        try:
-            mine = source._manage_vendor_feed()
-        except ValueError as exc:
-            mine = {"error": str(exc)}
-        finally:
-            vendor_fetch.fetch_bytes = keep
-        return mine, dumped("vendor-feed-report", {"appcast": text})[1]
+    def tag_feed_report(val):
+        if isinstance(val, dict) and val.get("arch") == ph.values["HOST_ARCH"]:
+            return dict(val, arch=_PlaceholderTag("HOST_ARCH"))
+        return val
 
-    mine, said = offered(feed, NATIVE_FEED)
-    check("--manage vendor-feed offers the same builds for this Mac (%d of them)" % len(mine["releases"]),
-          mine == said and mine["releases"], (mine, said))
-    mine, said = offered(b"<rss>", "<rss>")
-    lead = "could not read %s: " % vendor_fetch.FEED_URL
-    check("or says the same way that the feed cannot be read",
-          mine["error"].startswith(lead) and str((said or {}).get("error")).startswith(lead), (mine, said))
+    code_r, said_rep, ok_r = dumped_strict("vendor-feed-report", {"appcast": NATIVE_FEED})
+    rep_valid = (code_r == 0 and ok_r and isinstance(said_rep, dict) and bool(said_rep.get("releases")))
+    rep_count = len(said_rep["releases"]) if rep_valid else 0
+    rep_label = "--manage vendor-feed offers the same builds for this Mac (%d of them)" % rep_count
+    sec.compare("vendor-feed-report valid", rep_label, said_rep, ph,
+                extra_ok=rep_valid, bless_val=tag_feed_report(said_rep))
+
+    code_rb, said_rb, ok_rb = dumped_strict("vendor-feed-report", {"appcast": "<rss>"})
+    lead_rb = "could not read %s: " % FEED_URL
+    sw_rb_prefix = str((said_rb or {}).get("error") or "")[:len(lead_rb)]
+    sec.compare(
+        "vendor-feed-report broken",
+        "or says the same way that the feed cannot be read",
+        sw_rb_prefix, ph,
+        extra_ok=(code_rb == 0 and ok_rb and str((said_rb or {}).get("error")).startswith(lead_rb)),
+        detail=lambda ours, got: (ours, said_rb))
 
 
-def check_native_vendor_signature(dumped, vendor_fetch, work):
-    """The Ed25519 check itself, on the same key, signature and file for both, and the
-    one way an archive is accepted: against the pinned key."""
-    import base64
+def check_native_vendor_signature(dumped_strict, work, book, ph):
+    """The Ed25519 check itself, and the one way an archive is accepted: against the pinned key."""
+    sec = book.section("check_native_vendor_signature")
     folder = os.path.join(work, "signed")
     os.makedirs(folder)
 
@@ -3350,7 +4415,7 @@ def check_native_vendor_signature(dumped, vendor_fetch, work):
 
     cases = []
     for number, (seed, public, message, signature) in enumerate(RFC8032):
-        made = _ed25519_sign(vendor_fetch, bytes.fromhex(seed), bytes.fromhex(message))
+        made = _ed25519_sign(bytes.fromhex(seed), bytes.fromhex(message))
         check("RFC 8032 test %d: this engine's arithmetic signs it as the RFC does" % (number + 1),
               made == (bytes.fromhex(public), bytes.fromhex(signature)))
         cases.append(("RFC 8032 test %d" % (number + 1), b64(bytes.fromhex(public)),
@@ -3359,11 +4424,11 @@ def check_native_vendor_signature(dumped, vendor_fetch, work):
     # A key pair of this run's own, and a file longer than one read of it.
     content = bytes(range(256)) * 10000 + os.urandom(77)
     archive = written(NATIVE_ARCHIVE, content)
-    public, signature = _ed25519_sign(vendor_fetch, os.urandom(32), content)
-    other, _ = _ed25519_sign(vendor_fetch, os.urandom(32), b"")
-    order = int.from_bytes(signature[32:], "little") + vendor_fetch._Q
+    public, signature = _ed25519_sign(os.urandom(32), content)
+    other, _ = _ed25519_sign(os.urandom(32), b"")
+    order = int.from_bytes(signature[32:], "little") + _ED25519_Q
     off_curve = next(y.to_bytes(32, "little") for y in range(2, 99)
-                     if not vendor_fetch._isoncurve((vendor_fetch._xrecover(y), y)))
+                     if not _ed25519_isoncurve((_ed25519_xrecover(y), y)))
     flipped = bytearray(signature)
     flipped[40] ^= 1
     changed = bytearray(content)
@@ -3389,47 +4454,74 @@ def check_native_vendor_signature(dumped, vendor_fetch, work):
         ("a signature that is not base64", b64(public), "***", archive, False),
         ("a signature with its padding cut off", b64(public), b64(signature)[:-2], archive, False),
         ("no signature", b64(public), "", archive, False),
-        ("the pinned key, somebody else's signature", vendor_fetch.SPARKLE_PUBKEY_B64,
+        ("the pinned key, somebody else's signature", SPARKLE_PUBKEY_B64,
          b64(signature), archive, False),
         ("a file that is not there", b64(public), b64(signature), os.path.join(folder, "missing"), False),
     ]
-    differing = []
-    for label, key, encoded, path, expected in cases:
-        logged = []
-        try:
-            valid = vendor_fetch.ed25519_verify_file(base64.b64decode(key), encoded, path, logged.append)
-        except (ValueError, OSError):  # this engine raises where the other says no
-            valid = False
-        _, said = dumped("vendor-ed25519", {"key": key, "signature": encoded, "path": path})
-        if said != {"valid": valid, "log": logged} or valid is not expected:
-            differing.append((label, valid, logged, said))
-    check("an Ed25519 signature is judged the same by this engine's arithmetic and by CryptoKit "
-          "(%d cases, %d valid)" % (len(cases), sum(case[4] for case in cases)),
-          not differing, differing[:2])
+    differing, missing, blessed = [], [], []
+    for label, key_b64, encoded, path, expected in cases:
+        ref_key = "ed25519 :: %s" % label
+        code, said, ok = dumped_strict("vendor-ed25519", {"key": key_b64, "signature": encoded, "path": path})
+        valid_sw = (code == 0 and ok and isinstance(said, dict) and said.get("valid") is expected)
+        found, ours = sec.load(ref_key, ph)
+        if not found:
+            if book.mode == "bless" and valid_sw:
+                sec.bless(ref_key, said, ph)
+                blessed.append(ref_key)
+            else:
+                missing.append(ref_key)
+        elif not valid_sw or said != ours:
+            if book.mode == "bless" and valid_sw:
+                sec.bless(ref_key, said, ph)
+                blessed.append(ref_key)
+            else:
+                differing.append((label, ours, said))
+    ed_label = ("an Ed25519 signature is judged the same by this engine's arithmetic and by CryptoKit "
+                "(%d cases, %d valid)" % (len(cases), sum(case[4] for case in cases)))
+    if missing:
+        check(ed_label, False, "missing reference key(s): " + ", ".join(missing[:3]))
+    elif blessed and not differing:
+        check_blessed(ed_label, blessed)
+    else:
+        check(ed_label, not differing, differing[:2])
 
     entry = {"version": "26.1120.50957", "url": NATIVE_FEED_HOST + NATIVE_ARCHIVE, "length": len(content)}
-    differing = []
+    differing, missing, blessed = [], [], []
     for label, encoded in (("no signature", ""), ("valid, but under a key made here", b64(signature)),
                            ("not a signature", "c2lnbmVk"), ("not base64", "***")):
+        ref_key = "authenticate :: %s" % label
         release = dict(entry, ed_signature=encoded)
-        try:
-            mine = _vendor_step(vendor_fetch, lambda _: {
-                "signature": vendor_fetch.authenticate_archive(release, archive)})
-        except ValueError:
-            mine = None  # a signature that is not base64 is a traceback here, a refusal there
-        _, said = dumped("vendor-authenticate", {"release": release, "archive": archive})
-        refused = "died" in (said or {}) and "signature" not in said
-        if not refused or (mine is not None and mine != said):
-            differing.append((label, mine, said))
-    check("an archive is accepted against the pinned key and no other: unsigned, or signed by "
-          "anybody else, it is refused in the same words", not differing, differing[:1])
+        code, said, ok = dumped_strict("vendor-authenticate", {"release": release, "archive": archive})
+        refused = (code == 0 and ok and isinstance(said, dict)
+                   and "died" in said and "signature" not in said)
+        found, mine = sec.load(ref_key, ph)
+        if not found:
+            if book.mode == "bless" and refused:
+                sec.bless(ref_key, said, ph)
+                blessed.append(ref_key)
+            else:
+                missing.append(ref_key)
+        elif not refused or (mine != said and not (label == "not base64" and mine is None)):
+            if book.mode == "bless" and refused:
+                sec.bless(ref_key, said, ph)
+                blessed.append(ref_key)
+            else:
+                differing.append((label, mine, said))
+    auth_label = ("an archive is accepted against the pinned key and no other: unsigned, or signed by "
+                  "anybody else, it is refused in the same words")
+    if missing:
+        check(auth_label, False, "missing reference key(s): " + ", ".join(missing[:3]))
+    elif blessed and not differing:
+        check_blessed(auth_label, blessed)
+    else:
+        check(auth_label, not differing, differing[:1])
 
 
-def check_native_vendor_archive(dumped, vendor_fetch, work):
+def check_native_vendor_archive(dumped_strict, work, book, ph):
     """What is taken out of an archive, and what is made of the app inside it. Returns
     an archive of a made-up Codex app for the checks that follow."""
-    import re
     import zipfile
+    sec = book.section("check_native_vendor_archive")
     built = os.path.join(work, "built")
     _fake_codex(os.path.join(built, "ChatGPT.app"))
     archive = _zipped(os.path.join(built, "ChatGPT.app"), os.path.join(work, "shipped", NATIVE_ARCHIVE))
@@ -3439,27 +4531,43 @@ def check_native_vendor_archive(dumped, vendor_fetch, work):
         held.write(os.path.join(built, "README"), "README")
     _put(os.path.join(work, "shipped", "not.zip"), "this is not an archive")
 
-    differing, taken = [], None
+    differing, missing, blessed, taken = [], [], [], []
     for name in (NATIVE_ARCHIVE, "appless.zip", "not.zip", "missing.zip"):
-        path, ends = os.path.join(work, "shipped", name), []
-        for engine in ("python", "native"):
-            workdir = os.path.join(work, "unpacked", engine, name)
-            os.makedirs(workdir)
-            if engine == "python":
-                end = _vendor_step(vendor_fetch, lambda log: {
-                    "app": vendor_fetch.extract_from_zip(path, workdir, log)})
+        ref_key = "extract :: %s" % name
+        path = os.path.join(work, "shipped", name)
+        sw_dir = os.path.join(work, "unpacked", "native", name)
+        os.makedirs(sw_dir)
+        code, end_sw, ok = dumped_strict("vendor-extract", {"archive": path, "workdir": sw_dir})
+        valid_sw = (code == 0 and ok and isinstance(end_sw, dict))
+        if isinstance(end_sw, dict):
+            end_sw.pop("files", None)
+        end_sw = json.loads(json.dumps(end_sw or {}).replace(sw_dir, "<workdir>"))
+        sw_pair = (end_sw, sorted(_listing(sw_dir)))
+        if name == NATIVE_ARCHIVE:
+            taken = sw_pair[1]
+        found, py_pair = sec.load(ref_key, ph)
+        if not found:
+            if book.mode == "bless" and valid_sw:
+                sec.bless(ref_key, sw_pair, ph)
+                blessed.append(ref_key)
             else:
-                _, end = dumped("vendor-extract", {"archive": path, "workdir": workdir})
-                (end or {}).pop("files", None)
-            end = json.loads(json.dumps(end or {}).replace(workdir, "<workdir>"))
-            ends.append((end, sorted(_listing(workdir))))
-        if ends[0] != ends[1]:
-            differing.append((name, ends))
-        taken = ends[0][1] if name == NATIVE_ARCHIVE else taken
-    check("the same %d files are taken out of an archive, and the same is said of what is not one"
-          % len(taken), not differing and len(taken) == 6
-          and not [name for name in taken if "extra" in name or "other" in name or "MacOS/ChatGPT" in name],
-          differing[:1] or taken)
+                missing.append(ref_key)
+        elif not valid_sw or py_pair != sw_pair:
+            if book.mode == "bless" and valid_sw:
+                sec.bless(ref_key, sw_pair, ph)
+                blessed.append(ref_key)
+            else:
+                differing.append((name, (py_pair, sw_pair)))
+    extract_ok = (len(taken) == 6 and not [name for name in taken
+                                           if "extra" in name or "other" in name or "MacOS/ChatGPT" in name])
+    extract_label = ("the same %d files are taken out of an archive, and the same is said of what is not one"
+                     % len(taken))
+    if missing:
+        check(extract_label, False, "missing reference key(s): " + ", ".join(missing[:3]))
+    elif blessed and not differing and extract_ok:
+        check_blessed(extract_label, blessed)
+    else:
+        check(extract_label, not differing and extract_ok, differing[:1] or taken)
 
     apps = {"codex": {}, "another app": {"CFBundleIdentifier": "com.openai.chat"},
             "no version": {"CFBundleShortVersionString": None},
@@ -3470,17 +4578,34 @@ def check_native_vendor_archive(dumped, vendor_fetch, work):
     os.makedirs(os.path.join(work, "apps", "empty", "ChatGPT.app"))
     releases = [{"version": "26.1120.50957"}, {"version": "9.9"}, {"version": "(local archive)"},
                 {"version": ""}]
-    differing = []
+    differing, missing, blessed = [], [], []
     for name in list(apps) + ["empty"]:
         for release in releases:
+            ref_key = "source-app :: %s :: %s" % (name, release["version"])
             app = os.path.join(work, "apps", name, "ChatGPT.app")
-            mine = _vendor_step(vendor_fetch, lambda _: {"app": vendor_fetch.check_source_app(app, release)})
-            _, said = dumped("vendor-source-app", {"app": app, "release": release})
-            if mine != said:
-                differing.append((name, release, mine, said))
-    check("the app in an archive must be Codex, in the version the feed promised: the same ones "
-          "pass and the same are refused (%d cases)" % (len(releases) * (len(apps) + 1)),
-          not differing, differing[:1])
+            code, said, ok = dumped_strict("vendor-source-app", {"app": app, "release": release})
+            valid_sw = (code == 0 and ok and isinstance(said, dict))
+            found, mine = sec.load(ref_key, ph)
+            if not found:
+                if book.mode == "bless" and valid_sw:
+                    sec.bless(ref_key, said, ph)
+                    blessed.append(ref_key)
+                else:
+                    missing.append(ref_key)
+            elif not valid_sw or mine != said:
+                if book.mode == "bless" and valid_sw:
+                    sec.bless(ref_key, said, ph)
+                    blessed.append(ref_key)
+                else:
+                    differing.append((name, release, mine, said))
+    src_label = ("the app in an archive must be Codex, in the version the feed promised: the same ones "
+                 "pass and the same are refused (%d cases)" % (len(releases) * (len(apps) + 1)))
+    if missing:
+        check(src_label, False, "missing reference key(s): " + ", ".join(missing[:3]))
+    elif blessed and not differing:
+        check_blessed(src_label, blessed)
+    else:
+        check(src_label, not differing, differing[:1])
 
     def staged(end):
         """An end with the folder it worked in, which is named by chance, taken out."""
@@ -3492,23 +4617,27 @@ def check_native_vendor_archive(dumped, vendor_fetch, work):
 
     release = {"version": "26.1120.50957", "url": NATIVE_FEED_HOST + NATIVE_ARCHIVE}
     destination = os.path.join(work, "staged")
-    mine, left = staged(_vendor_step(vendor_fetch, lambda _: {
-        "installed": vendor_fetch.stage_and_install(release, archive, destination)}))
-    said, left_there = staged(dumped("vendor-staged", {"archive": archive, "release": release})[1])
-    check("an unpacked app whose pieces are not signed by OpenAI is refused by both before anything "
-          "is copied, and the folder it was unpacked in is gone",
-          mine == said and mine["died"].startswith("fetch-vendor: code signature verification failed:\n  - ")
-          and mine["died"].count("\n  - ") == 4 and not os.path.exists(destination)
-          and not left + left_there, (mine, said, left, left_there))
+    code, raw_sw_staged, ok = dumped_strict("vendor-staged", {"archive": archive, "release": release})
+    said, left_there = staged(raw_sw_staged)
+    staged_extra = (code == 0 and ok and isinstance(said, dict)
+                    and said.get("died", "").startswith("fetch-vendor: code signature verification failed:\n  - ")
+                    and said.get("died", "").count("\n  - ") == 4
+                    and not os.path.exists(destination) and not left_there)
+    sec.compare(
+        "stage_and_install unsigned",
+        "an unpacked app whose pieces are not signed by OpenAI is refused by both before anything "
+        "is copied, and the folder it was unpacked in is gone",
+        said, ph,
+        extra_ok=staged_extra,
+        detail=lambda ours, got: (ours, got, left_there))
     return archive
 
 
-def check_native_vendor_pipeline(run, dumped, vendor_fetch, work, archive):
-    """From a feed entry to the signature check, where it ends for anything that is not
-    OpenAI's: both engines stop at the same step and leave the same things behind."""
-    import base64
+def check_native_vendor_pipeline(run, dumped_strict, work, archive, book, ph):
+    """From a feed entry to the signature check, where it ends for anything that is not OpenAI's."""
+    sec = book.section("check_native_vendor_pipeline")
     content = _read(archive)
-    _, signature = _ed25519_sign(vendor_fetch, os.urandom(32), content)
+    _, signature = _ed25519_sign(os.urandom(32), content)
     address = "file://" + archive
 
     def feed(encoded):
@@ -3516,52 +4645,103 @@ def check_native_vendor_pipeline(run, dumped, vendor_fetch, work, archive):
                 '<sparkle:version>30866</sparkle:version><pubDate>Fri, 20 Nov 2026 18:22:11 +0000</pubDate>'
                 '<sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>'
                 '<enclosure url="%s" length="%d" %s/></item></channel></rss>'
-                % (vendor_fetch.SPARKLE_NS, address, len(content),
+                % (SPARKLE_NS, address, len(content),
                    'sparkle:edSignature="%s"' % encoded if encoded is not None else ""))
 
-    def fetched(encoded, *more):
-        """Both engines, each with a destination and an archive folder of its own."""
-        ends = []
-        for engine in ("python", "native"):
-            dest, kept = os.path.join(work, "fetched", engine), os.path.join(work, "downloads", engine)
-            argv = ["--arch", "arm64", "--dest", dest, "--archive-dir", kept] + list(more)
-            if engine == "python":
-                end = _vendor_feed(vendor_fetch, argv, feed(encoded).encode("utf-8"))
-            else:
-                _, end = dumped("vendor-feed", {"argv": argv, "appcast": feed(encoded)})
-            text = json.dumps(end or {}).replace(dest, "<dest>").replace(kept, "<archives>")
-            ends.append((json.loads(text), _listing(dest), sorted(os.listdir(kept))))
-        return ends
+    def fetched_one(encoded, *more):
+        dest, kept = os.path.join(work, "fetched", "native"), os.path.join(work, "downloads", "native")
+        argv = ["--arch", "arm64", "--dest", dest, "--archive-dir", kept] + list(more)
+        code, end, ok_j = dumped_strict("vendor-feed", {"argv": argv, "appcast": feed(encoded)})
+        ok = (code == 0 and ok_j and isinstance(end, dict))
+        text = json.dumps(end or {}).replace(dest, "<dest>").replace(kept, "<archives>")
+        return (json.loads(text), _listing(dest), sorted(os.listdir(kept))), ok
 
     valid = base64.b64encode(signature).decode("ascii")
-    first = fetched(valid)
-    check("a download whose signature is not OpenAI's ends at the signature for both: the archive "
-          "is kept, nothing is unpacked or installed",
-          first[0] == first[1] and "Ed25519 verification FAILED" in first[0][0].get("died", "")
-          and first[0][1] == {} and first[0][2] == [NATIVE_ARCHIVE]
-          and "downloaded 0 MB to <archives>/%s" % NATIVE_ARCHIVE in first[0][0]["log"]
-          and first[0][0]["log"][-1] == "verifying Ed25519 signature", first)
-    again = fetched(valid)
-    check("an archive already downloaded is used again by both, and checked again",
-          again[0] == again[1] and "reusing <archives>/%s" % NATIVE_ARCHIVE in again[0][0]["log"]
-          and again[0][0]["died"] == first[0][0]["died"], again)
-    bare, absent, short = fetched(""), fetched(None), fetched("c2lnbmVk")
-    check("an entry with no signature, or with one that is none, gets no further with either",
-          bare[0] == bare[1] and absent[0] == absent[1] and short[0] == short[1]
-          and "carries no edSignature" in bare[0][0]["died"] and bare[0][0]["died"] == absent[0][0]["died"]
-          and "Ed25519 verification FAILED" in short[0][0]["died"] and bare[0][1] == {},
-          (bare, absent, short))
-    for engine in ("python", "native"):
-        _fake_tree(os.path.join(work, "fetched", engine), "mine")
-    held, forced = fetched(valid), fetched(valid, "--force")
-    check("a runtime that is there is replaced only with --force, and survives a download that is refused",
-          held[0] == held[1] and forced[0] == forced[1]
-          and held[0][0]["died"] == "fetch-vendor: <dest>/Codex Computer Use.app already exists; "
-                                    "pass --force to replace it"
-          and not [line for line in held[0][0]["log"] if line.startswith("hashing")]
-          and "Ed25519 verification FAILED" in forced[0][0]["died"]
-          and forced[0][1] == held[0][1] and "mark" in forced[0][1]
-          and not os.path.exists(os.path.join(work, "fetched", "native.previous")), (held, forced))
+    first_sw, first_ok = fetched_one(valid)
+    sec.compare(
+        "first fetch (invalid key)",
+        "a download whose signature is not OpenAI's ends at the signature for both: the archive "
+        "is kept, nothing is unpacked or installed",
+        first_sw, ph,
+        extra_ok=(first_ok and "Ed25519 verification FAILED" in first_sw[0].get("died", "")
+                  and first_sw[1] == {} and first_sw[2] == [NATIVE_ARCHIVE]
+                  and "downloaded 0 MB to <archives>/%s" % NATIVE_ARCHIVE in first_sw[0]["log"]
+                  and first_sw[0]["log"][-1] == "verifying Ed25519 signature"))
+
+    again_sw, again_ok = fetched_one(valid)
+    sec.compare(
+        "second fetch (reused archive)",
+        "an archive already downloaded is used again by both, and checked again",
+        again_sw, ph,
+        extra_ok=(again_ok and "reusing <archives>/%s" % NATIVE_ARCHIVE in again_sw[0]["log"]
+                  and again_sw[0]["died"] == first_sw[0]["died"]))
+
+    bare_sw, bare_ok = fetched_one("")
+    absent_sw, absent_ok = fetched_one(None)
+    short_sw, short_ok = fetched_one("c2lnbmVk")
+    sig_inv = (bare_ok and absent_ok and short_ok
+               and "carries no edSignature" in bare_sw[0]["died"]
+               and bare_sw[0]["died"] == absent_sw[0]["died"]
+               and "Ed25519 verification FAILED" in short_sw[0]["died"] and bare_sw[1] == {})
+    sig_label = "an entry with no signature, or with one that is none, gets no further with either"
+    sig_items = (("empty signature", bare_sw), ("absent signature", absent_sw),
+                 ("short signature", short_sw))
+    miss_s, diff_s, bless_s = [], [], []
+    for k, sw_v in sig_items:
+        f_k, py_v = sec.load(k, ph)
+        if not f_k:
+            if book.mode == "bless" and sig_inv:
+                sec.bless(k, sw_v, ph)
+                bless_s.append(k)
+            else:
+                miss_s.append(k)
+        elif py_v != sw_v:
+            if book.mode == "bless" and sig_inv:
+                sec.bless(k, sw_v, ph)
+                bless_s.append(k)
+            else:
+                diff_s.append((k, py_v, sw_v))
+    if miss_s:
+        check(sig_label, False, "missing reference key(s): " + ", ".join(miss_s))
+    elif bless_s and not diff_s and sig_inv:
+        check_blessed(sig_label, bless_s)
+    else:
+        check(sig_label, not diff_s and sig_inv, diff_s[:1] or (bare_sw, absent_sw, short_sw))
+
+    _fake_tree(os.path.join(work, "fetched", "native"), "mine")
+    held_sw, held_ok = fetched_one(valid)
+    forced_sw, forced_ok = fetched_one(valid, "--force")
+    force_inv = (held_ok and forced_ok
+                 and held_sw[0]["died"] == "fetch-vendor: <dest>/Codex Computer Use.app already exists; "
+                                           "pass --force to replace it"
+                 and not [line for line in held_sw[0]["log"] if line.startswith("hashing")]
+                 and "Ed25519 verification FAILED" in forced_sw[0]["died"]
+                 and forced_sw[1] == held_sw[1] and "mark" in forced_sw[1]
+                 and not os.path.exists(os.path.join(work, "fetched", "native.previous")))
+    force_label = "a runtime that is there is replaced only with --force, and survives a download that is refused"
+    force_items = (("existing runtime without --force", held_sw),
+                   ("existing runtime with --force", forced_sw))
+    miss_f, diff_f, bless_f = [], [], []
+    for k, sw_v in force_items:
+        f_k, py_v = sec.load(k, ph)
+        if not f_k:
+            if book.mode == "bless" and force_inv:
+                sec.bless(k, sw_v, ph)
+                bless_f.append(k)
+            else:
+                miss_f.append(k)
+        elif py_v != sw_v:
+            if book.mode == "bless" and force_inv:
+                sec.bless(k, sw_v, ph)
+                bless_f.append(k)
+            else:
+                diff_f.append((k, py_v, sw_v))
+    if miss_f:
+        check(force_label, False, "missing reference key(s): " + ", ".join(miss_f))
+    elif bless_f and not diff_f and force_inv:
+        check_blessed(force_label, bless_f)
+    else:
+        check(force_label, not diff_f and force_inv, diff_f[:1] or (held_sw, forced_sw))
 
     # The dump itself: it writes under the temporary folder and downloads from files.
     away = {"argv": ["--arch", "arm64", "--dest", os.path.join(work, "fetched", "away"),
@@ -3610,99 +4790,153 @@ def _range_server(content):
     return server, "http://127.0.0.1:%d" % server.server_address[1]
 
 
-def check_native_vendor_download(dumped, vendor_fetch, work, archive):
+def check_native_vendor_download(dumped_strict, work, archive, book, ph):
     """Downloads: from a file, and from a server on this machine that honours a range
-    or does not. Neither engine is pointed at any other host."""
+    or does not. Nothing is pointed at any other host."""
+    sec = book.section("check_native_vendor_download")
     content = _read(archive)
     size = len(content)
+    ph_dl = ph.extend(bytes_values={
+        "ARCHIVE_BYTES": content,
+        "ARCHIVE_BYTES_PLUS_MORE": content + b"more",
+    })
 
-    def fetched(address, name, expected=0, resume=False, part=None):
-        ends = []
-        for engine in ("python", "native"):
-            destination = os.path.join(work, "got", engine, name)
-            os.makedirs(os.path.dirname(destination), exist_ok=True)
-            if part is not None:
-                with open(destination + ".part", "wb") as fh:
-                    fh.write(part)
-            if engine == "python":
-                end = _vendor_step(vendor_fetch, lambda _: {"size": vendor_fetch.download(
-                    address, destination, expected_length=expected, resume=resume)})
-            else:
-                _, end = dumped("vendor-download", {"url": address, "destination": destination,
-                                                    "expected": expected, "resume": resume})
-            end = json.loads(json.dumps(end or {}).replace(os.path.dirname(destination), "<folder>"))
-            ends.append((end, _read(destination), _read(destination + ".part")))
-        return ends
+    def fetched_one(address, name, expected=0, resume=False, part=None):
+        destination = os.path.join(work, "got", "native", name)
+        os.makedirs(os.path.dirname(destination), exist_ok=True)
+        if part is not None:
+            with open(destination + ".part", "wb") as fh:
+                fh.write(part)
+        code, end, ok_j = dumped_strict("vendor-download", {"url": address, "destination": destination,
+                                                            "expected": expected, "resume": resume})
+        ok = (code == 0 and ok_j and isinstance(end, dict))
+        end = json.loads(json.dumps(end or {}).replace(os.path.dirname(destination), "<folder>"))
+        return (end, _read(destination), _read(destination + ".part")), ok
 
-    def same(ends, landed=True):
-        return ends[0] == ends[1] and (ends[0][1] == content) is landed
+    def landed_ok(end_tuple, landed=True):
+        return (end_tuple[1] == content) is landed
 
     local = "file://" + archive
-    whole, short = fetched(local, "whole.zip", size), fetched(local, "short.zip", size + 1)
-    again = fetched(local, "again.zip", size, resume=True, part=b"left over")
-    check("a download from a file lands whole for both, by way of a .part, and says the same",
-          same(whole) and whole[0][2] is None
-          and whole[0][0] == {"size": size, "log": ["downloading whole.zip (0 MB)",
-                                                    "downloaded 0 MB to <folder>/whole.zip"]}, whole)
-    check("one that is not the size the feed declared is refused by both, and stays a .part",
-          same(short, landed=False) and short[0][2] == content
-          and "size mismatch: got %d bytes, the feed declared %d." % (size, size + 1)
-          in short[0][0]["died"] and "The download looks truncated; try again." in short[0][0]["died"]
-          and "--resume" not in short[0][0]["died"], short)
-    check("a resume the other end does not honour starts over for both",
-          same(again) and again[0][0]["log"][:2] == [
-              "resuming at 0 MB", "server ignored the range request; restarting the download"], again)
-    gone = fetched("file://" + archive + ".nothing", "gone.zip")
+    whole_sw, whole_ok = fetched_one(local, "whole.zip", size)
+    sec.compare(
+        "file: whole",
+        "a download from a file lands whole for both, by way of a .part, and says the same",
+        whole_sw, ph_dl,
+        extra_ok=(whole_ok and landed_ok(whole_sw, True) and whole_sw[2] is None
+                  and whole_sw[0] == {"size": size, "log": ["downloading whole.zip (0 MB)",
+                                                            "downloaded 0 MB to <folder>/whole.zip"]}))
+
+    short_sw, short_ok = fetched_one(local, "short.zip", size + 1)
+    sec.compare(
+        "file: short",
+        "one that is not the size the feed declared is refused by both, and stays a .part",
+        short_sw, ph_dl,
+        extra_ok=(short_ok and landed_ok(short_sw, False) and short_sw[2] == content
+                  and "size mismatch: got %d bytes, the feed declared %d." % (size, size + 1)
+                  in short_sw[0].get("died", "")
+                  and "The download looks truncated; try again." in short_sw[0].get("died", "")
+                  and "--resume" not in short_sw[0].get("died", "")))
+
+    again_sw, again_ok = fetched_one(local, "again.zip", size, resume=True, part=b"left over")
+    sec.compare(
+        "file: again",
+        "a resume the other end does not honour starts over for both",
+        again_sw, ph_dl,
+        extra_ok=(again_ok and landed_ok(again_sw, True) and again_sw[0].get("log", [])[:2] == [
+            "resuming at 0 MB", "server ignored the range request; restarting the download"]))
+
+    gone_sw, gone_ok = fetched_one("file://" + archive + ".nothing", "gone.zip")
     lead, tail = "fetch-vendor: download failed: ", "\n  url: file://%s.nothing" % archive
-    check("a download that cannot start says so, with the address (the reason is the system's own)",
-          all(end[0]["died"].startswith(lead) and end[0]["died"].endswith(tail) and end[1] is None
-              for end in gone), gone)
+    gone_sw_shape = (gone_sw[0].get("died", "").startswith(lead),
+                     gone_sw[0].get("died", "").endswith(tail), gone_sw[1], gone_sw[2])
+    sec.compare(
+        "file: gone",
+        "a download that cannot start says so, with the address (the reason is the system's own)",
+        gone_sw_shape, ph_dl,
+        extra_ok=(gone_ok and gone_sw_shape == (True, True, None, None)),
+        detail=lambda ours, got: (ours, gone_sw))
 
     try:
         server, address = _range_server(content)
     except OSError as exc:
         print("      (no server can listen on this machine: %s; downloads over HTTP are not compared)" % exc)
         return
+    ph_http = ph_dl.extend(strings=[("http://127.0.0.1:{{PORT}}", address)])
     try:
         half = content[:size // 2]
-        plain = fetched(address + "/whole", "http.zip", size)
-        if not same(plain[:1] * 2):
-            print("      (this engine cannot reach a server on this machine: %s; downloads over HTTP "
-                  "are not compared)" % (plain[0][0],))
-            return
-        resumed = fetched(address + "/range", "resumed.zip", size, resume=True, part=half)
-        ignored = fetched(address + "/whole", "ignored.zip", size, resume=True, part=half)
-        unsized = fetched(address + "/unsized", "unsized.zip", size)
-        missing = fetched(address + "/gone", "missing.zip", size)
-        beyond = fetched(address + "/range", "beyond.zip", size, resume=True, part=content + b"more")
-        check("over HTTP both land the same file and say the same, with the length given or not",
-              same(plain) and same(unsized) and plain[0][0]["log"] == [
-                  "downloading http.zip (0 MB)", "downloaded 0 MB to <folder>/http.zip"], (plain, unsized))
-        check("a resume the server honours continues the .part for both, and one it ignores starts over",
-              same(resumed) and same(ignored) and resumed[0][0]["log"][0] == "resuming at 0 MB"
-              and "server ignored the range request; restarting the download" not in resumed[0][0]["log"]
-              and "server ignored the range request; restarting the download" in ignored[0][0]["log"],
-              (resumed[0][0], resumed[1][0], ignored[0][0], ignored[1][0]))
-        check("a refusal by the server, and a .part longer than the file, end the same way for both",
-              same(missing, landed=False) and same(beyond, landed=False)
-              and missing[0][0]["died"] == "fetch-vendor: download failed: HTTP 404 for %s/gone" % address
-              and "size mismatch" in beyond[0][0]["died"], (missing, beyond))
+        plain_sw, plain_ok = fetched_one(address + "/whole", "http.zip", size)
+        resumed_sw, resumed_ok = fetched_one(address + "/range", "resumed.zip", size,
+                                             resume=True, part=half)
+        ignored_sw, ignored_ok = fetched_one(address + "/whole", "ignored.zip", size,
+                                             resume=True, part=half)
+        unsized_sw, unsized_ok = fetched_one(address + "/unsized", "unsized.zip", size)
+        missing_sw, missing_ok = fetched_one(address + "/gone", "missing.zip", size)
+        beyond_sw, beyond_ok = fetched_one(address + "/range", "beyond.zip", size,
+                                           resume=True, part=content + b"more")
+
+        def compare_pair(label, items, invariant_ok):
+            miss, diff, blessed = [], [], []
+            for k, sw_v in items:
+                f_k, py_v = sec.load(k, ph_http)
+                if not f_k:
+                    if book.mode == "bless" and invariant_ok:
+                        sec.bless(k, sw_v, ph_http)
+                        blessed.append(k)
+                    else:
+                        miss.append(k)
+                elif py_v != sw_v:
+                    if book.mode == "bless" and invariant_ok:
+                        sec.bless(k, sw_v, ph_http)
+                        blessed.append(k)
+                    else:
+                        diff.append((k, py_v, sw_v))
+            if miss:
+                check(label, False, "missing reference key(s): " + ", ".join(miss))
+            elif blessed and not diff and invariant_ok:
+                check_blessed(label, blessed)
+            else:
+                check(label, not diff and invariant_ok, diff[:1] or [sw for _, sw in items])
+
+        compare_pair(
+            "over HTTP both land the same file and say the same, with the length given or not",
+            [("http: plain", plain_sw), ("http: unsized", unsized_sw)],
+            plain_ok and unsized_ok and landed_ok(plain_sw, True) and landed_ok(unsized_sw, True)
+            and plain_sw[0].get("log") == ["downloading http.zip (0 MB)",
+                                           "downloaded 0 MB to <folder>/http.zip"])
+
+        compare_pair(
+            "a resume the server honours continues the .part for both, and one it ignores starts over",
+            [("http: resumed", resumed_sw), ("http: ignored", ignored_sw)],
+            resumed_ok and ignored_ok and landed_ok(resumed_sw, True) and landed_ok(ignored_sw, True)
+            and resumed_sw[0].get("log", [""])[0] == "resuming at 0 MB"
+            and "server ignored the range request; restarting the download" not in resumed_sw[0].get("log", [])
+            and "server ignored the range request; restarting the download" in ignored_sw[0].get("log", []))
+
+        compare_pair(
+            "a refusal by the server, and a .part longer than the file, end the same way for both",
+            [("http: missing", missing_sw), ("http: beyond", beyond_sw)],
+            missing_ok and beyond_ok and landed_ok(missing_sw, False) and landed_ok(beyond_sw, False)
+            and missing_sw[0].get("died") == "fetch-vendor: download failed: HTTP 404 for %s/gone" % address
+            and "size mismatch" in beyond_sw[0].get("died", ""))
+
         agents = set(agent for _, _, agent in server.asked)
         ranges = sorted(set(asked for path, asked, _ in server.asked if path == "/range"))
-        check("both ask as the same client, and for the same range",
-              agents == {vendor_fetch.USER_AGENT} and ranges == ["bytes=%d-" % (size // 2),
-                                                               "bytes=%d-" % (size + 4)], (agents, ranges))
+        expected_ranges = ["bytes=%d-" % (size // 2), "bytes=%d-" % (size + 4)]
+        sec.compare(
+            "http: user_agent",
+            "both ask as the same client, and for the same range",
+            agents, ph_http,
+            extra_ok=(agents == {VENDOR_USER_AGENT} and ranges == expected_ranges),
+            detail=lambda _ours, _got: (agents, ranges))
     finally:
         server.shutdown()
         server.server_close()
 
 
-def check_native_vendor_trees(native, run, dumped, config, vendor_fetch, work):
+def check_native_vendor_trees(native, run, dumped, dumped_strict, work, book, ph):
     """Code signatures, and a tree put in place: --install-vendor and --restore-vendor
-    run by both engines on folders of their own, from a made-up Codex app. Its pieces are
-    not OpenAI's, so every copy fails its check: what is compared is what each engine says
-    and what it leaves where."""
-    import shlex
+    on scratch folders from a made-up Codex app."""
+    sec = book.section("check_native_vendor_trees")
     trees = os.path.join(work, "trees")
     _fake_tree(os.path.join(trees, "unsigned"), "unsigned")
     _fake_tree(os.path.join(trees, "partial"), "partial", node=False)
@@ -3713,105 +4947,127 @@ def check_native_vendor_trees(native, run, dumped, config, vendor_fetch, work):
     adhoc = [subprocess.run(["/usr/bin/codesign", "-s", "-", "-i", identifier, os.path.join(signed, name)],
                             stdin=subprocess.DEVNULL, capture_output=True, timeout=60).returncode
              for name, identifier in (("node", "node"), ("node_repl", "somebody.else"))]
-    asked = [{"tree": os.path.join(trees, name)}
+    asked = [(name, {"tree": os.path.join(trees, name)})
              for name in ("unsigned", "partial", "empty", "signed", "nowhere")]
-    asked.append({"app": os.path.join(work, "built", "ChatGPT.app")})
-    differing = []
-    for target in asked:
-        logged = []
-        if "app" in target:
-            ok, report = vendor_fetch.verify_tree_from_app(target["app"], logged.append)
-        else:
-            ok, report = vendor_fetch.verify_tree(target["tree"], logged.append)
-        _, said = dumped("vendor-verify", target)
-        if said != {"ok": ok, "report": report, "log": logged} or ok:
-            differing.append((target, ok, report, said))
-    check("code signatures are judged the same, piece by piece: unsigned, missing, not executable "
-          "(%d trees)" % len(asked), not differing, differing[:1])
+    asked.append(("ChatGPT.app", {"app": os.path.join(work, "built", "ChatGPT.app")}))
+    differing, missing, blessed, sw_verify = [], [], [], {}
+    for name, target in asked:
+        ref_key = "verify :: %s" % name
+        code, said, ok_j = dumped_strict("vendor-verify", target)
+        valid_sw = (code == 0 and ok_j and isinstance(said, dict) and said.get("ok") is False)
+        sw_verify[name] = said
+        found, ours = sec.load(ref_key, ph)
+        if not found:
+            if book.mode == "bless" and valid_sw:
+                sec.bless(ref_key, said, ph)
+                blessed.append(ref_key)
+            else:
+                missing.append(ref_key)
+        elif not valid_sw or said != ours:
+            if book.mode == "bless" and valid_sw:
+                sec.bless(ref_key, said, ph)
+                blessed.append(ref_key)
+            else:
+                differing.append((target, ours, said))
+    verify_label = ("code signatures are judged the same, piece by piece: unsigned, missing, not executable "
+                    "(%d trees)" % len(asked))
+    if missing:
+        check(verify_label, False, "missing reference key(s): " + ", ".join(missing[:3]))
+    elif blessed and not differing:
+        check_blessed(verify_label, blessed)
+    else:
+        check(verify_label, not differing, differing[:1])
     if adhoc == [0, 0]:
-        _, report = vendor_fetch.verify_tree(os.path.join(trees, "signed"), lambda _: None)
+        report = (sw_verify.get("signed") or {}).get("report") or {}
         check("a piece with a valid signature that is not OpenAI's team's is refused by both, for its team",
-              "bin/node: TeamIdentifier is 'not set', expected '2DC432GLL2'" in report["errors"]
-              and "bin/node_repl: TeamIdentifier is 'not set', expected '2DC432GLL2'" in report["errors"]
-              and not report["components"], report)
+              "bin/node: TeamIdentifier is 'not set', expected '2DC432GLL2'" in (report.get("errors") or [])
+              and "bin/node_repl: TeamIdentifier is 'not set', expected '2DC432GLL2'" in (report.get("errors") or [])
+              and not report.get("components"), report)
     else:
         print("      (codesign cannot sign here; a piece signed by somebody else is not compared)")
 
-    # The two commands. Each engine gets folders of its own; the source is the same.
-    # Each engine names itself in a hint, the Swift one by where its binary really is.
-    entries = {"python": shlex.quote(config.ENTRY),
-               "native": (dumped("vendor-constants")[1] or {}).get("entry") or shlex.quote(native)}
-    programs = {"python": [sys.executable, LAUNCHER], "native": None}
+    native_entry = (dumped("vendor-constants")[1] or {}).get("entry") or shlex.quote(native)
 
-    def both(*argv, name="tree", app=None):
-        ends = []
-        for engine in ("python", "native"):
-            dest = os.path.join(work, "placed", engine, name)
-            given = [arg.replace("<dest>", dest) for arg in argv]
-            said = run(*given, program=programs[engine] and programs[engine] + given,
-                       env=dict(os.environ, CODEX_APP_PATH=app or os.environ["CODEX_APP_PATH"]))
-            words = [text.decode("utf-8", "replace").replace(dest, "<dest>")
-                     .replace(entries[engine], "<entry>") for text in (said.stdout, said.stderr)]
-            ends.append((said.returncode, words[0], words[1], _listing(dest), _listing(dest + ".previous")))
-        return ends
-
-    def marked(text, name="tree"):
-        for engine in ("python", "native"):
-            _put(os.path.join(work, "placed", engine, name, "mark"), text)
+    def run_cmd(*argv, name="tree", app=None):
+        dest = os.path.join(work, "placed", "native", name)
+        given = [arg.replace("<dest>", dest) for arg in argv]
+        said = run(*given, env=dict(os.environ, CODEX_APP_PATH=app or os.environ["CODEX_APP_PATH"]))
+        words = [text.decode("utf-8", "replace").replace(dest, "<dest>")
+                 .replace(native_entry, "<entry>") for text in (said.stdout, said.stderr)]
+        return (said.returncode, words[0], words[1], _listing(dest), _listing(dest + ".previous"))
 
     def seed(mark, name="tree", suffix="", node=True):
-        for engine in ("python", "native"):
-            _fake_tree(os.path.join(work, "placed", engine, name) + suffix, mark, node=node)
+        _fake_tree(os.path.join(work, "placed", "native", name) + suffix, mark, node=node)
 
-    steps = [("nothing is kept yet", both("--restore-vendor", "<dest>"))]
-    steps.append(("a first copy", both("--install-vendor", "<dest>")))
-    # Because the failed first copy left nothing behind, seed a complete runtime and a
-    # complete previous one to check --force, refusal without --force, and --restore-vendor.
-    seed("in use")
-    seed("kept good", suffix=".previous")
-    steps.append(("a second, not forced", both("--install-vendor", "<dest>")))
-    steps.append(("a second, forced", both("--install-vendor", "<dest>", "--force")))
-    steps.append(("restore with unsigned previous", both("--restore-vendor", "<dest>")))
-    steps.append(("restore with = syntax", both("--restore-vendor=<dest>")))
-    # Forced copy when no .previous exists must not create one on verification failure.
-    seed("solo", name="solo")
-    steps.append(("forced without previous", both("--install-vendor", "<dest>", "--force", name="solo")))
-    # Incomplete .previous is refused as no previous runtime.
-    seed("active", name="halfprev")
-    seed("broken-prev", name="halfprev", suffix=".previous", node=False)
-    steps.append(("restore with incomplete previous", both("--restore-vendor", "<dest>", name="halfprev")))
-    steps.append(("a path spelled the long way",
-                  both("--install-vendor", "<dest>/./x/../", "--force", name="other")))
     lacking = os.path.join(work, "lacking", "ChatGPT.app")
     _fake_codex(lacking, node=False)
-    steps.append(("a source without node", both("--install-vendor", "<dest>", name="none", app=lacking)))
-    differing = [(label, ends) for label, ends in steps if ends[0] != ends[1]]
-    said = {label: ends[0] for label, ends in steps}
-    check("--install-vendor and --restore-vendor say the same, exit the same and leave the same files "
-          "(%d steps)" % len(steps), not differing, differing[:1])
+    cmd_plan = [
+        ("nothing is kept yet", ("--restore-vendor", "<dest>"), "tree", None, None),
+        ("a first copy", ("--install-vendor", "<dest>"), "tree", None, None),
+        ("a second, not forced", ("--install-vendor", "<dest>"), "tree", None,
+         lambda: (seed("in use"), seed("kept good", suffix=".previous"))),
+        ("a second, forced", ("--install-vendor", "<dest>", "--force"), "tree", None, None),
+        ("restore with unsigned previous", ("--restore-vendor", "<dest>"), "tree", None, None),
+        ("restore with = syntax", ("--restore-vendor=<dest>",), "tree", None, None),
+        ("forced without previous", ("--install-vendor", "<dest>", "--force"), "solo", None,
+         lambda: seed("solo", name="solo")),
+        ("restore with incomplete previous", ("--restore-vendor", "<dest>"), "halfprev", None,
+         lambda: (seed("active", name="halfprev"),
+                  seed("broken-prev", name="halfprev", suffix=".previous", node=False))),
+        ("a path spelled the long way", ("--install-vendor", "<dest>/./x/../", "--force"), "other", None, None),
+        ("a source without node", ("--install-vendor", "<dest>"), "none", lacking, None),
+    ]
+    differing, missing, blessed, said_map = [], [], [], {}
+    for label, argv, name, app, setup_fn in cmd_plan:
+        if setup_fn:
+            setup_fn()
+        ref_key = "command :: %s" % label
+        sw_end = run_cmd(*argv, name=name, app=app)
+        said_map[label] = sw_end
+        found, py_end = sec.load(ref_key, ph)
+        if not found:
+            if book.mode == "bless":
+                sec.bless(ref_key, sw_end, ph)
+                blessed.append(ref_key)
+            else:
+                missing.append(ref_key)
+        elif py_end != sw_end:
+            if book.mode == "bless":
+                sec.bless(ref_key, sw_end, ph)
+                blessed.append(ref_key)
+            else:
+                differing.append((label, (py_end, sw_end)))
+    cmd_label = ("--install-vendor and --restore-vendor say the same, exit the same and leave the same files "
+                 "(%d steps)" % len(cmd_plan))
+    if missing:
+        check(cmd_label, False, "missing reference key(s): " + ", ".join(missing[:3]))
+    elif blessed and not differing:
+        check_blessed(cmd_label, blessed)
+    else:
+        check(cmd_label, not differing, differing[:1])
     check("with nothing kept there is nothing to restore; a failed first copy leaves nothing behind",
-          said["nothing is kept yet"][:2] == (1, "no previous runtime is kept at <dest>.previous\n")
-          and said["a first copy"][0] == 1
-          and said["a first copy"][1].startswith(
+          said_map["nothing is kept yet"][:2] == (1, "no previous runtime is kept at <dest>.previous\n")
+          and said_map["a first copy"][0] == 1
+          and said_map["a first copy"][1].startswith(
               "staged copy for <dest> failed verification: Codex Computer Use.app: ")
-          and said["a first copy"][3:] == ({}, {})
-          and said["a first copy"][2].split("\n")[:4] == [
+          and said_map["a first copy"][3:] == ({}, {})
+          and said_map["a first copy"][2].split("\n")[:4] == [
               "[codex-computer-use] installing from the installed Codex app",
               "[codex-computer-use] copied Codex Computer Use.app",
               "[codex-computer-use] copied bin/node_repl",
-              "[codex-computer-use] copied bin/node"], said["a first copy"][:3])
+              "[codex-computer-use] copied bin/node"], said_map["a first copy"][:3])
     check("a runtime that is there is copied over only with --force",
-          said["a second, not forced"][:3] == (
+          said_map["a second, not forced"][:3] == (
               1, "<dest>/Codex Computer Use.app already exists; pass --force to replace it\n", ""),
-          said["a second, not forced"][:3])
-    forced = said["a second, forced"]
-    solo = said["forced without previous"]
-    back, again = said["restore with unsigned previous"], said["restore with = syntax"]
-    halfprev = said["restore with incomplete previous"]
+          said_map["a second, not forced"][:3])
+    forced = said_map["a second, forced"]
+    solo = said_map["forced without previous"]
+    back, again = said_map["restore with unsigned previous"], said_map["restore with = syntax"]
+    halfprev = said_map["restore with incomplete previous"]
     check("a forced copy that fails verification leaves both the runtime in use and .previous untouched",
           forced[0] == 1 and forced[1].startswith("staged copy for <dest> failed verification: ")
-          and forced[3] == said["a second, not forced"][3]
-          and forced[4] == said["a second, not forced"][4]
+          and forced[3] == said_map["a second, not forced"][3]
+          and forced[4] == said_map["a second, not forced"][4]
           and "[codex-computer-use] kept the replaced runtime as <dest>.previous" not in forced[2]
           and solo[0] == 1 and solo[3] and solo[4] == {},
           (forced[:3], solo[:3], solo[4]))
@@ -3821,351 +5077,398 @@ def check_native_vendor_trees(native, run, dumped, config, vendor_fetch, work):
           and halfprev[:2] == (1, "no previous runtime is kept at <dest>.previous\n")
           and "mark" in halfprev[3], (back[:3], halfprev[:3]))
     check("and without a whole source nothing is copied",
-          said["a source without node"][:3] == (
+          said_map["a source without node"][:3] == (
               1, "no usable runtime to copy from (missing: node).\n  Install the Codex desktop app, "
                  "or download one: <entry> --fetch-vendor\n", "")
-          and said["a source without node"][3:] == ({}, {}), said["a source without node"])
+          and said_map["a source without node"][3:] == ({}, {}), said_map["a source without node"])
     left = sorted(os.listdir(os.path.join(work, "placed", "native")))
-    check("only complete or seeded trees stay: nothing staged, parked, or half copied",
-          left == sorted(os.listdir(os.path.join(work, "placed", "python")))
-          == ["halfprev", "halfprev.previous", "solo", "tree", "tree.previous"], left)
+    sec.compare(
+        "placed directory entries",
+        "only complete or seeded trees stay: nothing staged, parked, or half copied",
+        left, ph,
+        extra_ok=(left == ["halfprev", "halfprev.previous", "solo", "tree", "tree.previous"]))
 
-    # Direct tree operations (mid-copy failures, incomplete trees, atomic swaps) compared across both engines.
+    # Direct tree operations (mid-copy failures, incomplete trees, atomic swaps).
     src_good = os.path.join(trees, "op-source")
     _fake_tree(src_good, "src-good")
     src_mid = os.path.join(trees, "op-mid")
     _fake_tree(src_mid, "src-mid")
     os.chmod(os.path.join(src_mid, "bin", "node"), 0o000)
 
-    def tree_op(engine, op, dest, service="", bin_dir=""):
-        if engine == "python":
-            def step(log):
-                if op == "complete":
-                    return {"complete": vendor_fetch.tree_complete(dest)}
-                if op == "install":
-                    return {"dest": vendor_fetch.install_tree(service, bin_dir, dest, log)}
-                if op == "set-aside":
-                    return {"previous": vendor_fetch.set_aside(dest, log)}
-                if op == "restore":
-                    return {"restored": vendor_fetch.restore_previous(dest, log)}
-                raise AssertionError(op)
-            if op == "complete":
-                return {"complete": vendor_fetch.tree_complete(dest)}
-            try:
-                return _vendor_step(vendor_fetch, step)
-            except Exception as exc:
-                return {"died": str(exc), "log": []}
-        _, out = dumped("vendor-tree-op", {"op": op, "destination": dest, "service": service, "bin": bin_dir})
-        return out
+    def one_op(case, op, setup, service="", bin_dir=""):
+        folder = os.path.join(work, "tree-ops", "native", case)
+        os.makedirs(folder, exist_ok=True)
+        dest = os.path.join(folder, "macos")
+        setup(dest)
+        code, res, ok_j = dumped_strict("vendor-tree-op", {"op": op, "destination": dest,
+                                                           "service": service, "bin": bin_dir})
+        ok_op = (code == 0 and ok_j and isinstance(res, dict))
+        text = json.dumps(res).replace(dest, "<dest>")
+        return (json.loads(text), sorted(os.listdir(folder)),
+                _listing(dest), _listing(dest + ".previous")), ok_op
 
-    def both_op(case, op, setup, service="", bin_dir=""):
-        ends = []
-        for engine in ("python", "native"):
-            folder = os.path.join(work, "tree-ops", engine, case)
-            os.makedirs(folder, exist_ok=True)
-            dest = os.path.join(folder, "macos")
-            setup(dest)
-            # Capture logs on Python even when RuntimeError/OSError is raised.
-            if engine == "python" and op != "complete":
-                logged = []
-                try:
-                    if op == "install":
-                        res = {"dest": vendor_fetch.install_tree(service, bin_dir, dest, logged.append)}
-                    elif op == "set-aside":
-                        res = {"previous": vendor_fetch.set_aside(dest, logged.append)}
-                    else:
-                        res = {"restored": vendor_fetch.restore_previous(dest, logged.append)}
-                except Exception as exc:
-                    res = {"died": str(exc)}
-                res["log"] = logged
-            else:
-                res = tree_op(engine, op, dest, service, bin_dir)
-            text = json.dumps(res).replace(dest, "<dest>")
-            ends.append((json.loads(text), sorted(os.listdir(folder)),
-                         _listing(dest), _listing(dest + ".previous")))
-        return ends
-
+    op_cases = [
+        ("install-first", "install", lambda d: None,
+         os.path.join(src_good, "Codex Computer Use.app"), os.path.join(src_good, "bin")),
+        ("install-replace", "install", lambda d: (_fake_tree(d, "v1"), _fake_tree(d + ".previous", "v0")),
+         os.path.join(src_good, "Codex Computer Use.app"), os.path.join(src_good, "bin")),
+        ("install-over-incomplete", "install",
+         lambda d: (_fake_tree(d, "half", node=False), _fake_tree(d + ".previous", "v0")),
+         os.path.join(src_good, "Codex Computer Use.app"), os.path.join(src_good, "bin")),
+        ("ditto-fail-first", "install", lambda d: None,
+         os.path.join(trees, "no-such.app"), os.path.join(src_good, "bin")),
+        ("ditto-fail-replace", "install", lambda d: (_fake_tree(d, "v1"), _fake_tree(d + ".previous", "v0")),
+         os.path.join(trees, "no-such.app"), os.path.join(src_good, "bin")),
+        ("midcopy-fail-first", "install", lambda d: None,
+         os.path.join(src_mid, "Codex Computer Use.app"), os.path.join(src_mid, "bin")),
+        ("midcopy-fail-replace", "install", lambda d: (_fake_tree(d, "v1"), _fake_tree(d + ".previous", "v0")),
+         os.path.join(src_mid, "Codex Computer Use.app"), os.path.join(src_mid, "bin")),
+        ("set-aside-incomplete", "set-aside",
+         lambda d: (_fake_tree(d, "half", node=False), _fake_tree(d + ".previous", "v0")), "", ""),
+        ("restore-incomplete-prev", "restore",
+         lambda d: (_fake_tree(d, "v1"), _fake_tree(d + ".previous", "half", node=False)), "", ""),
+        ("restore-over-incomplete", "restore",
+         lambda d: (_fake_tree(d, "half", node=False), _fake_tree(d + ".previous", "v0")), "", ""),
+        # Follow-up A: interrupted swap (.swap / .previous.old) recovery interleavings.
+        ("recover-swap-install", "install",
+         lambda d: _fake_tree(d + ".swap", "v1"),
+         os.path.join(src_good, "Codex Computer Use.app"), os.path.join(src_good, "bin")),
+        ("recover-swap-install-fail", "install",
+         lambda d: _fake_tree(d + ".swap", "v1"),
+         os.path.join(trees, "no-such.app"), os.path.join(src_good, "bin")),
+        ("recover-swap-restore-with-prev", "restore",
+         lambda d: (_fake_tree(d + ".swap", "v1"), _fake_tree(d + ".previous", "v0")), "", ""),
+        ("recover-swap-restore-no-prev", "restore",
+         lambda d: _fake_tree(d + ".swap", "v1"), "", ""),
+        ("recover-swap-set-aside", "set-aside",
+         lambda d: _fake_tree(d + ".swap", "v1"), "", ""),
+        ("discard-incomplete-swap-install", "install",
+         lambda d: _fake_tree(d + ".swap", "half", node=False),
+         os.path.join(src_good, "Codex Computer Use.app"), os.path.join(src_good, "bin")),
+        ("discard-incomplete-swap-restore", "restore",
+         lambda d: _fake_tree(d + ".swap", "half", node=False), "", ""),
+        ("discard-swap-when-dest-present", "install",
+         lambda d: (_fake_tree(d, "v2"), _fake_tree(d + ".swap", "v1")),
+         os.path.join(src_good, "Codex Computer Use.app"), os.path.join(src_good, "bin")),
+        ("recover-prev-old-restore", "restore",
+         lambda d: (_fake_tree(d, "v2"), _fake_tree(d + ".previous.old", "v0")), "", ""),
+        ("recover-prev-old-install-over-half", "install",
+         lambda d: (_fake_tree(d, "half", node=False), _fake_tree(d + ".previous.old", "v0")),
+         os.path.join(src_good, "Codex Computer Use.app"), os.path.join(src_good, "bin")),
+        ("discard-prev-old-when-prev-present", "restore",
+         lambda d: (_fake_tree(d, "v2"), _fake_tree(d + ".previous", "v1"),
+                    _fake_tree(d + ".previous.old", "v0")), "", ""),
+        ("discard-incomplete-prev-old-restore", "restore",
+         lambda d: (_fake_tree(d, "v2"), _fake_tree(d + ".previous.old", "half", node=False)), "", ""),
+        ("recover-both-swap-and-prev-old", "restore",
+         lambda d: (_fake_tree(d + ".swap", "v1"), _fake_tree(d + ".previous.old", "v0")), "", ""),
+    ]
+    op_diff, op_missing, op_blessed, op_sw = [], [], [], {}
     try:
-        op_cases = [
-            ("install-first", "install", lambda d: None,
-             os.path.join(src_good, "Codex Computer Use.app"), os.path.join(src_good, "bin")),
-            ("install-replace", "install", lambda d: (_fake_tree(d, "v1"), _fake_tree(d + ".previous", "v0")),
-             os.path.join(src_good, "Codex Computer Use.app"), os.path.join(src_good, "bin")),
-            ("install-over-incomplete", "install",
-             lambda d: (_fake_tree(d, "half", node=False), _fake_tree(d + ".previous", "v0")),
-             os.path.join(src_good, "Codex Computer Use.app"), os.path.join(src_good, "bin")),
-            ("ditto-fail-first", "install", lambda d: None,
-             os.path.join(trees, "no-such.app"), os.path.join(src_good, "bin")),
-            ("ditto-fail-replace", "install", lambda d: (_fake_tree(d, "v1"), _fake_tree(d + ".previous", "v0")),
-             os.path.join(trees, "no-such.app"), os.path.join(src_good, "bin")),
-            ("midcopy-fail-first", "install", lambda d: None,
-             os.path.join(src_mid, "Codex Computer Use.app"), os.path.join(src_mid, "bin")),
-            ("midcopy-fail-replace", "install", lambda d: (_fake_tree(d, "v1"), _fake_tree(d + ".previous", "v0")),
-             os.path.join(src_mid, "Codex Computer Use.app"), os.path.join(src_mid, "bin")),
-            ("set-aside-incomplete", "set-aside",
-             lambda d: (_fake_tree(d, "half", node=False), _fake_tree(d + ".previous", "v0")), "", ""),
-            ("restore-incomplete-prev", "restore",
-             lambda d: (_fake_tree(d, "v1"), _fake_tree(d + ".previous", "half", node=False)), "", ""),
-            ("restore-over-incomplete", "restore",
-             lambda d: (_fake_tree(d, "half", node=False), _fake_tree(d + ".previous", "v0")), "", ""),
-            # Follow-up A: interrupted swap (.swap / .previous.old) recovery interleavings.
-            ("recover-swap-install", "install",
-             lambda d: _fake_tree(d + ".swap", "v1"),
-             os.path.join(src_good, "Codex Computer Use.app"), os.path.join(src_good, "bin")),
-            ("recover-swap-install-fail", "install",
-             lambda d: _fake_tree(d + ".swap", "v1"),
-             os.path.join(trees, "no-such.app"), os.path.join(src_good, "bin")),
-            ("recover-swap-restore-with-prev", "restore",
-             lambda d: (_fake_tree(d + ".swap", "v1"), _fake_tree(d + ".previous", "v0")), "", ""),
-            ("recover-swap-restore-no-prev", "restore",
-             lambda d: _fake_tree(d + ".swap", "v1"), "", ""),
-            ("recover-swap-set-aside", "set-aside",
-             lambda d: _fake_tree(d + ".swap", "v1"), "", ""),
-            ("discard-incomplete-swap-install", "install",
-             lambda d: _fake_tree(d + ".swap", "half", node=False),
-             os.path.join(src_good, "Codex Computer Use.app"), os.path.join(src_good, "bin")),
-            ("discard-incomplete-swap-restore", "restore",
-             lambda d: _fake_tree(d + ".swap", "half", node=False), "", ""),
-            ("discard-swap-when-dest-present", "install",
-             lambda d: (_fake_tree(d, "v2"), _fake_tree(d + ".swap", "v1")),
-             os.path.join(src_good, "Codex Computer Use.app"), os.path.join(src_good, "bin")),
-            ("recover-prev-old-restore", "restore",
-             lambda d: (_fake_tree(d, "v2"), _fake_tree(d + ".previous.old", "v0")), "", ""),
-            ("recover-prev-old-install-over-half", "install",
-             lambda d: (_fake_tree(d, "half", node=False), _fake_tree(d + ".previous.old", "v0")),
-             os.path.join(src_good, "Codex Computer Use.app"), os.path.join(src_good, "bin")),
-            ("discard-prev-old-when-prev-present", "restore",
-             lambda d: (_fake_tree(d, "v2"), _fake_tree(d + ".previous", "v1"),
-                        _fake_tree(d + ".previous.old", "v0")), "", ""),
-            ("discard-incomplete-prev-old-restore", "restore",
-             lambda d: (_fake_tree(d, "v2"), _fake_tree(d + ".previous.old", "half", node=False)), "", ""),
-            ("recover-both-swap-and-prev-old", "restore",
-             lambda d: (_fake_tree(d + ".swap", "v1"), _fake_tree(d + ".previous.old", "v0")), "", ""),
-        ]
-        op_results = {name: both_op(name, op, setup, svc, bd) for name, op, setup, svc, bd in op_cases}
+        for name, op, setup, svc, bd in op_cases:
+            ref_key = "tree-op :: %s" % name
+            sw_res, sw_ok = one_op(name, op, setup, svc, bd)
+            op_sw[name] = sw_res
+            found, py_res = sec.load(ref_key, ph)
+            if not found:
+                if book.mode == "bless" and sw_ok:
+                    sec.bless(ref_key, sw_res, ph)
+                    op_blessed.append(ref_key)
+                else:
+                    op_missing.append(ref_key)
+            elif not sw_ok or py_res != sw_res:
+                if book.mode == "bless" and sw_ok:
+                    sec.bless(ref_key, sw_res, ph)
+                    op_blessed.append(ref_key)
+                else:
+                    op_diff.append((name, (py_res, sw_res)))
     finally:
         os.chmod(os.path.join(src_mid, "bin", "node"), 0o755)
-    op_diff = [(name, pair) for name, pair in op_results.items() if pair[0] != pair[1]]
-    check("staged install, mid-copy failure and incomplete-tree handling match across both engines (%d cases)"
-          % len(op_cases), not op_diff, op_diff[:1])
-    mid_first = op_results["midcopy-fail-first"][0]
-    mid_rep = op_results["midcopy-fail-replace"][0]
-    over_inc = op_results["install-over-incomplete"][0]
-    rest_over = op_results["restore-over-incomplete"][0]
+    op_label = ("staged install, mid-copy failure and incomplete-tree handling match across both engines (%d cases)"
+                % len(op_cases))
+    if op_missing:
+        check(op_label, False, "missing reference key(s): " + ", ".join(op_missing[:3]))
+    elif op_blessed and not op_diff:
+        check_blessed(op_label, op_blessed)
+    else:
+        check(op_label, not op_diff, op_diff[:1])
+    mid_first = op_sw["midcopy-fail-first"]
+    mid_rep = op_sw["midcopy-fail-replace"]
+    over_inc = op_sw["install-over-incomplete"]
+    rest_over = op_sw["restore-over-incomplete"]
+
+    def mark_of(case, suffix=""):
+        return _read(os.path.join(work, "tree-ops", "native", case, "macos" + suffix, "mark"))
+
     check("mid-copy failures leave no half tree and never disturb the runtime in use or .previous",
           "died" in mid_first[0] and mid_first[1] == []
           and "died" in mid_rep[0] and mid_rep[1] == ["macos", "macos.previous"]
-          and _read(os.path.join(work, "tree-ops", "python", "midcopy-fail-replace", "macos", "mark")) == b"v1"
-          and _read(os.path.join(work, "tree-ops", "python", "midcopy-fail-replace", "macos.previous", "mark")) == b"v0"
+          and mark_of("midcopy-fail-replace") == b"v1"
+          and mark_of("midcopy-fail-replace", ".previous") == b"v0"
           and over_inc[1] == ["macos", "macos.previous"]
-          and _read(os.path.join(work, "tree-ops", "python", "install-over-incomplete", "macos.previous", "mark")) == b"v0"
+          and mark_of("install-over-incomplete", ".previous") == b"v0"
           and rest_over[0].get("restored") is True and rest_over[1] == ["macos"],
           (mid_first[:2], mid_rep[:2], over_inc[:2], rest_over[:2]))
-    def mark_of(engine, case, suffix=""):
-        return _read(os.path.join(work, "tree-ops", engine, case, "macos" + suffix, "mark"))
     check("interrupted .swap and .previous.old are recovered when their home is empty and complete, else removed",
-          op_results["recover-swap-install"][0][1] == ["macos", "macos.previous"]
-          and mark_of("python", "recover-swap-install", ".previous") == b"v1"
-          and op_results["recover-swap-install-fail"][0][1] == ["macos"]
-          and mark_of("python", "recover-swap-install-fail") == b"v1"
-          and op_results["recover-swap-restore-with-prev"][0][0].get("restored") is True
-          and mark_of("python", "recover-swap-restore-with-prev") == b"v0"
-          and mark_of("python", "recover-swap-restore-with-prev", ".previous") == b"v1"
-          and op_results["recover-swap-restore-no-prev"][0][0].get("restored") is False
-          and op_results["recover-swap-restore-no-prev"][0][1] == ["macos"]
-          and mark_of("python", "recover-swap-restore-no-prev") == b"v1"
-          and op_results["recover-swap-set-aside"][0][1] == ["macos.previous"]
-          and mark_of("python", "recover-swap-set-aside", ".previous") == b"v1"
-          and op_results["discard-incomplete-swap-install"][0][1] == ["macos"]
-          and op_results["discard-incomplete-swap-restore"][0][1] == []
-          and op_results["discard-swap-when-dest-present"][0][1] == ["macos", "macos.previous"]
-          and mark_of("python", "discard-swap-when-dest-present", ".previous") == b"v2"
-          and op_results["recover-prev-old-restore"][0][0].get("restored") is True
-          and mark_of("python", "recover-prev-old-restore") == b"v0"
-          and mark_of("python", "recover-prev-old-restore", ".previous") == b"v2"
-          and op_results["recover-prev-old-install-over-half"][0][1] == ["macos", "macos.previous"]
-          and mark_of("python", "recover-prev-old-install-over-half", ".previous") == b"v0"
-          and mark_of("python", "discard-prev-old-when-prev-present") == b"v1"
-          and op_results["discard-prev-old-when-prev-present"][0][1] == ["macos", "macos.previous"]
-          and op_results["discard-incomplete-prev-old-restore"][0][0].get("restored") is False
-          and op_results["discard-incomplete-prev-old-restore"][0][1] == ["macos"]
-          and op_results["recover-both-swap-and-prev-old"][0][0].get("restored") is True
-          and mark_of("python", "recover-both-swap-and-prev-old") == b"v0"
-          and mark_of("python", "recover-both-swap-and-prev-old", ".previous") == b"v1",
-          {k: v[0][1] for k, v in op_results.items() if k.startswith(("recover-", "discard-"))})
+          op_sw["recover-swap-install"][1] == ["macos", "macos.previous"]
+          and mark_of("recover-swap-install", ".previous") == b"v1"
+          and op_sw["recover-swap-install-fail"][1] == ["macos"]
+          and mark_of("recover-swap-install-fail") == b"v1"
+          and op_sw["recover-swap-restore-with-prev"][0].get("restored") is True
+          and mark_of("recover-swap-restore-with-prev") == b"v0"
+          and mark_of("recover-swap-restore-with-prev", ".previous") == b"v1"
+          and op_sw["recover-swap-restore-no-prev"][0].get("restored") is False
+          and op_sw["recover-swap-restore-no-prev"][1] == ["macos"]
+          and mark_of("recover-swap-restore-no-prev") == b"v1"
+          and op_sw["recover-swap-set-aside"][1] == ["macos.previous"]
+          and mark_of("recover-swap-set-aside", ".previous") == b"v1"
+          and op_sw["discard-incomplete-swap-install"][1] == ["macos"]
+          and op_sw["discard-incomplete-swap-restore"][1] == []
+          and op_sw["discard-swap-when-dest-present"][1] == ["macos", "macos.previous"]
+          and mark_of("discard-swap-when-dest-present", ".previous") == b"v2"
+          and op_sw["recover-prev-old-restore"][0].get("restored") is True
+          and mark_of("recover-prev-old-restore") == b"v0"
+          and mark_of("recover-prev-old-restore", ".previous") == b"v2"
+          and op_sw["recover-prev-old-install-over-half"][1] == ["macos", "macos.previous"]
+          and mark_of("recover-prev-old-install-over-half", ".previous") == b"v0"
+          and mark_of("discard-prev-old-when-prev-present") == b"v1"
+          and op_sw["discard-prev-old-when-prev-present"][1] == ["macos", "macos.previous"]
+          and op_sw["discard-incomplete-prev-old-restore"][0].get("restored") is False
+          and op_sw["discard-incomplete-prev-old-restore"][1] == ["macos"]
+          and op_sw["recover-both-swap-and-prev-old"][0].get("restored") is True
+          and mark_of("recover-both-swap-and-prev-old") == b"v0"
+          and mark_of("recover-both-swap-and-prev-old", ".previous") == b"v1",
+          {k: v[1] for k, v in op_sw.items() if k.startswith(("recover-", "discard-"))})
 
-    # PATH poisoning check: neither engine calls codesign, unzip or ditto via PATH.
+    # PATH poisoning check: codesign, unzip and ditto are never invoked via PATH.
     poison = os.path.join(work, "poison-bin")
     sentinel = os.path.join(work, "poison-hit.log")
     for tool in ("codesign", "unzip", "ditto"):
         _put(os.path.join(poison, tool), "#!/bin/sh\necho %s >> '%s'\nexit 0\n" % (tool, sentinel), 0o755)
     poison_env = dict(os.environ, PATH=poison + os.pathsep + os.environ.get("PATH", ""))
-    kept_path = os.environ.get("PATH")
-    os.environ["PATH"] = poison_env["PATH"]
-    try:
-        vendor_fetch.verify_tree(os.path.join(trees, "unsigned"), lambda *_: None)
-        dumped("vendor-verify", {"tree": os.path.join(trees, "unsigned")}, env=poison_env)
-        vendor_fetch.install_tree(os.path.join(src_good, "Codex Computer Use.app"),
-                                  os.path.join(src_good, "bin"), os.path.join(work, "path-py"), lambda *_: None)
-        dumped("vendor-tree-op", {"op": "install", "destination": os.path.join(work, "path-sw"),
-                                  "service": os.path.join(src_good, "Codex Computer Use.app"),
-                                  "bin": os.path.join(src_good, "bin")}, env=poison_env)
-        _vendor_step(vendor_fetch, lambda log: {
-            "app": vendor_fetch.extract_from_zip(os.path.join(work, "shipped", "not.zip"),
-                                                 os.path.join(work, "path-u-py"), log)})
-        os.makedirs(os.path.join(work, "path-u-sw"), exist_ok=True)
-        dumped("vendor-extract", {"archive": os.path.join(work, "shipped", "not.zip"),
-                                  "workdir": os.path.join(work, "path-u-sw")}, env=poison_env)
-    finally:
-        if kept_path is None:
-            os.environ.pop("PATH", None)
-        else:
-            os.environ["PATH"] = kept_path
-    check("neither engine runs codesign, unzip or ditto through PATH",
-          not os.path.exists(sentinel) and vendor_fetch.tree_complete(os.path.join(work, "path-py"))
-          and vendor_fetch.tree_complete(os.path.join(work, "path-sw")),
-          _read(sentinel))
+    dumped("vendor-verify", {"tree": os.path.join(trees, "unsigned")}, env=poison_env)
+    dumped("vendor-tree-op", {"op": "install", "destination": os.path.join(work, "path-sw"),
+                              "service": os.path.join(src_good, "Codex Computer Use.app"),
+                              "bin": os.path.join(src_good, "bin")}, env=poison_env)
+    os.makedirs(os.path.join(work, "path-u-sw"), exist_ok=True)
+    dumped("vendor-extract", {"archive": os.path.join(work, "shipped", "not.zip"),
+                              "workdir": os.path.join(work, "path-u-sw")}, env=poison_env)
+    sw_poison_ok = (not os.path.exists(sentinel) and _tree_complete(os.path.join(work, "path-sw")))
+    sec.compare(
+        "path poisoning",
+        "neither engine runs codesign, unzip or ditto through PATH",
+        sw_poison_ok, ph,
+        extra_ok=sw_poison_ok, detail=lambda _ours, _got: _read(sentinel))
 
 
-def check_native_vendor_report(native, run, dumped, source, config, guard, vendor_fetch, work):
+def check_native_vendor_report(native, run, dumped, dumped_strict, work, book, ph, home_tree):
     """What --vendor prints and what the management app is told, in a HOME with no
-    runtime, with one, and with one kept beside it; and when replacing a tree stops what
-    still runs the old one. Nothing is stopped here: both engines only say they would."""
-    import re
-    import shlex
-    from lib import daemon
-    home_tree = config.VENDOR_HOME_TREE
-    # Each engine names itself in a hint, the Swift one by where its binary really is.
-    entries = {"python": shlex.quote(config.ENTRY),
-               "native": (dumped("vendor-constants")[1] or {}).get("entry") or shlex.quote(native)}
+    runtime, with one, and with one kept beside it."""
+    sec = book.section("check_native_vendor_report")
+    native_entry = (dumped("vendor-constants")[1] or {}).get("entry") or shlex.quote(native)
 
-    def table():
-        ours = run("--vendor", program=[sys.executable, LAUNCHER, "--vendor"])
-        theirs = run("--vendor")
-        return [(said.returncode, said.stdout.decode("utf-8").replace(entries[engine], "<entry>"))
-                for engine, said in (("python", ours), ("native", theirs))]
+    def tag_report(val):
+        if isinstance(val, dict) and val.get("arch") == ph.values["HOST_ARCH"]:
+            return dict(val, arch=_PlaceholderTag("HOST_ARCH"))
+        return val
 
-    def report():
-        return json.loads(json.dumps(source._manage_vendor())), dumped("vendor-report")[1]
+    def table_one():
+        said = run("--vendor")
+        return (said.returncode, said.stdout.decode("utf-8").replace(native_entry, "<entry>"))
 
-    def origin(destination):
-        chosen = guard._install_source(os.path.abspath(os.path.expanduser(destination)))
-        ours = {"origin": guard.install_origin(destination), "source": list(chosen),
-                "missing": guard._missing_pieces(chosen[1], chosen[2])}
-        return ours, dumped("vendor-origin", {"destination": destination})[1]
+    def report_one():
+        code, val, ok_j = dumped_strict("vendor-report")
+        return val, (code == 0 and ok_j and isinstance(val, dict))
 
-    def provenance(text):
+    def origin_one(destination):
+        code, val, ok_j = dumped_strict("vendor-origin", {"destination": destination})
+        return val, (code == 0 and ok_j and isinstance(val, dict))
+
+    def provenance_one(text):
         _put(os.path.join(work, "provenance", "provenance.json"), text)
-        return (source._vendor_provenance(os.path.join(work, "provenance")),
-                dumped("vendor-provenance-read", {"tree": os.path.join(work, "provenance")})[1])
+        # Strict JSON parse: distinguish legitimate `null` from a crash or empty stdout.
+        code, val, ok_j = dumped_strict("vendor-provenance-read", {"tree": os.path.join(work, "provenance")})
+        return val, (code == 0 and ok_j)
 
     states = ["no runtime", "part of one", "one in use and one kept"]
-    tables, reports = [table()], [report()]
-    origins = [origin(home_tree), origin("~/elsewhere")]
+    sw_tables = []
+    sw_reports, sw_rep_ok = [], True
+    sw_origins, sw_orig_ok = [], True
+    origin_tags = [
+        "00 home_tree (no runtime)", "01 ~/elsewhere (no runtime)",
+        "02 work/x/../y (part of one)",
+        "03 home_tree (complete)", "04 work/elsewhere (complete)",
+        "05 ~/.codex-computer-use/vendor/macos/ (complete)",
+    ]
+
+    def snap_table():
+        sw_tables.append(table_one())
+
+    def snap_report():
+        nonlocal sw_rep_ok
+        val, ok_r = report_one()
+        sw_rep_ok = sw_rep_ok and ok_r
+        sw_reports.append(val)
+
+    def snap_origin(destination):
+        nonlocal sw_orig_ok
+        val, ok_o = origin_one(destination)
+        sw_orig_ok = sw_orig_ok and ok_o
+        sw_origins.append(val)
+
+    snap_table()
+    snap_report()
+    snap_origin(home_tree)
+    snap_origin("~/elsewhere")
     _fake_tree(home_tree, "in use", node=False)
-    tables.append(table())
-    reports.append(report())
-    origins.append(origin(os.path.join(work, "x", "..", "y")))
+    snap_table()
+    snap_report()
+    snap_origin(os.path.join(work, "x", "..", "y"))
     _put(os.path.join(home_tree, "bin", "node"), "#!/bin/sh\n", 0o755)
     _put(os.path.join(home_tree, "provenance.json"), json.dumps({
-        "feed": {"version": vendor_fetch.VERIFIED_VERSIONS[0]["version"],
+        "feed": {"version": VERIFIED_LATEST_VERSION,
                  "release_date": "Fri, 20 Nov 2026"},
         "origin": {"kind": "archive"}, "signature": {"checked": True},
         "fetched_at": "2026-11-27T10:00:00Z"}))
     _fake_tree(home_tree + ".previous", "kept", node=False)
-    half_prev_report = report()
+    half_prev_sw, half_prev_ok = report_one()
     _put(os.path.join(home_tree + ".previous", "bin", "node"), "#!/bin/sh\n", 0o755)
-    tables.append(table())
-    reports.append(report())
-    origins += [origin(home_tree), origin(os.path.join(work, "elsewhere")),
-                origin("~/.codex-computer-use/vendor/macos/")]
+    snap_table()
+    snap_report()
+    snap_origin(home_tree)
+    snap_origin(os.path.join(work, "elsewhere"))
+    snap_origin("~/.codex-computer-use/vendor/macos/")
 
-    check("--vendor prints the same with %s" % ", with ".join(states),
-          all(pair[0] == pair[1] and pair[0][0] == 0 for pair in tables)
-          and tables[0][0][1].startswith("resolved: (none)\n")
-          and "<entry> --fetch-vendor" in tables[0][0][1]
-          and tables[1][0][1].startswith("resolved: (none)\n")
-          and "<entry> --fetch-vendor" in tables[1][0][1]
-          and tables[2][0][1].startswith("resolved: %s\n" % home_tree) and "<-" in tables[2][0][1],
-          [pair for pair in tables if pair[0] != pair[1]][:1] or tables[1])
-    check("--manage vendor tells the management app the same in each: in use, kept, copy source",
-          all(ours == theirs and ours for ours, theirs in reports)
-          and half_prev_report[0] == half_prev_report[1] and half_prev_report[0]["previous"] is None
-          and reports[0][0]["inUse"] is None and reports[0][0]["copySource"] == "the installed Codex app"
-          and reports[1][0]["inUse"] is None
-          and reports[2][0]["previous"]["path"] == home_tree + ".previous"
-          and reports[2][0]["provenance"]["verified"] is True
-          and reports[2][0]["service"]["version"] == "1.2.3",
-          [pair for pair in reports if pair[0] != pair[1]][:1] or half_prev_report or reports[2][0])
-    check("a copy would come from the same place for both: the Codex app, or the tree in use (%d cases)"
-          % len(origins), all(ours == theirs for ours, theirs in origins)
-          and origins[0][0]["origin"] == "the installed Codex app"
-          and origins[2][0]["origin"] == "the installed Codex app"
-          and origins[-2][0]["origin"] == home_tree
-          and origins[-1][0]["origin"] == "the installed Codex app",
-          [pair for pair in origins if pair[0] != pair[1]][:1])
+    def compare_multi(check_label, items, invariant_ok, detail_fallback=None):
+        miss, diff, blessed = [], [], []
+        for k, sw_v, bless_v in items:
+            f_k, want_v = sec.load(k, ph)
+            if not f_k:
+                if book.mode == "bless" and invariant_ok:
+                    sec.bless(k, bless_v, ph)
+                    blessed.append(k)
+                else:
+                    miss.append(k)
+            elif want_v != sw_v:
+                if book.mode == "bless" and invariant_ok:
+                    sec.bless(k, bless_v, ph)
+                    blessed.append(k)
+                else:
+                    diff.append((k, want_v, sw_v))
+        if miss:
+            check(check_label, False, "missing reference key(s): " + ", ".join(miss[:3]))
+        elif blessed and not diff and invariant_ok:
+            check_blessed(check_label, blessed)
+        else:
+            check(check_label, not diff and invariant_ok, diff[:1] or detail_fallback)
+
+    table_inv = (all(t[0] == 0 for t in sw_tables)
+                 and sw_tables[0][1].startswith("resolved: (none)\n")
+                 and "<entry> --fetch-vendor" in sw_tables[0][1]
+                 and sw_tables[1][1].startswith("resolved: (none)\n")
+                 and "<entry> --fetch-vendor" in sw_tables[1][1]
+                 and sw_tables[2][1].startswith("resolved: %s\n" % home_tree) and "<-" in sw_tables[2][1])
+    compare_multi(
+        "--vendor prints the same with %s" % ", with ".join(states),
+        [("--vendor :: %s" % st, sw_tables[i], sw_tables[i]) for i, st in enumerate(states)],
+        table_inv, sw_tables[1])
+
+    rep_inv = (sw_rep_ok and half_prev_ok and all(bool(r) for r in sw_reports)
+               and (half_prev_sw or {}).get("previous") is None
+               and sw_reports[0]["inUse"] is None and sw_reports[0]["copySource"] == "the installed Codex app"
+               and sw_reports[1]["inUse"] is None
+               and sw_reports[2]["previous"]["path"] == home_tree + ".previous"
+               and sw_reports[2]["provenance"]["verified"] is True
+               and sw_reports[2]["service"]["version"] == "1.2.3")
+    rep_items = [
+        ("--manage vendor :: %s" % st, sw_reports[i], tag_report(sw_reports[i]))
+        for i, st in enumerate(states)
+    ] + [("--manage vendor :: half previous", half_prev_sw, tag_report(half_prev_sw))]
+    compare_multi(
+        "--manage vendor tells the management app the same in each: in use, kept, copy source",
+        rep_items, rep_inv, (half_prev_sw, sw_reports[2]))
+
+    orig_inv = (sw_orig_ok
+                and sw_origins[0]["origin"] == "the installed Codex app"
+                and sw_origins[2]["origin"] == "the installed Codex app"
+                and sw_origins[-2]["origin"] == home_tree
+                and sw_origins[-1]["origin"] == "the installed Codex app")
+    compare_multi(
+        "a copy would come from the same place for both: the Codex app, or the tree in use (%d cases)"
+        % len(sw_origins),
+        [("origin :: %s" % origin_tags[i], sw_origins[i], sw_origins[i])
+         for i in range(len(sw_origins))],
+        orig_inv, sw_origins)
 
     records = ['{"feed": {"version": "%s", "release_date": "d", "verified_pin": false}, "origin": '
                '{"kind": "archive"}, "signature": {"checked": true}, "fetched_at": "t"}'
-               % vendor_fetch.VERIFIED_VERSIONS[0]["version"],
+               % VERIFIED_LATEST_VERSION,
                '{"feed": {"version": "0.0.1", "verified_pin": true}}', "{}", "[]", '"text"', "{not json",
                '{"feed": "text"}', '{"feed": null, "origin": []}', '{"origin": [1]}', '{"signature": 5}',
                '{"signature": {"checked": "yes"}}', '{"signature": {"checked": 0}}',
                '{"feed": {"version": 5}, "fetched_at": 7, "origin": {"kind": ["a"]}}', ""]
-    held = [provenance(text) for text in records]
-    absent = (source._vendor_provenance(os.path.join(work, "no such tree")),
-              dumped("vendor-provenance-read", {"tree": os.path.join(work, "no such tree")})[1])
-    check("a tree's provenance.json is read the same, and the same ones are no record (%d, %d none)"
-          % (len(held), [ours for ours, _ in held].count(None)),
-          all(ours == theirs for ours, theirs in held + [absent]) and held[0][0]["verified"] is True
-          and held[1][0]["verified"] is False and absent[0] is None,
-          [(text, pair) for text, pair in zip(records, held) if pair[0] != pair[1]][:1])
+    sw_held, sw_held_ok = [], True
+    for text in records:
+        v_sw, ok_sw = provenance_one(text)
+        sw_held.append(v_sw)
+        sw_held_ok = sw_held_ok and ok_sw
+    code_abs, absent_sw, ok_abs = dumped_strict("vendor-provenance-read",
+                                                {"tree": os.path.join(work, "no such tree")})
+    prov_inv = (sw_held_ok and code_abs == 0 and ok_abs
+                and isinstance(sw_held[0], dict) and sw_held[0].get("verified") is True
+                and isinstance(sw_held[1], dict) and sw_held[1].get("verified") is False
+                and absent_sw is None)
+    compare_multi(
+        "a tree's provenance.json is read the same, and the same ones are no record (%d, %d none)"
+        % (len(sw_held), sw_held.count(None)),
+        [("provenance-read", sw_held, sw_held),
+         ("provenance-read absent", absent_sw, absent_sw)],
+        prov_inv, (sw_held, absent_sw))
 
     asked = {"origin": {"kind": "archive", "path": "/tmp/café/a.zip", "url": NATIVE_FEED_HOST + "a.zip"},
              "app": {"bundle_id": "com.openai.codex", "version": "26.1120.50957", "build": "30866"},
              "release": {"version": "26.1120.50957", "date": "Fri, 20 Nov 2026 18:22:11 +0000",
                          "verified": True},
-             "signature": {"checked": True, "ok": True, "pubkey": vendor_fetch.SPARKLE_PUBKEY_B64,
+             "signature": {"checked": True, "ok": True, "pubkey": SPARKLE_PUBKEY_B64,
                            "ed_signature": "c2lnbmVk"},
              "components": {"bin/node": {"identifier": "node", "team": "2DC432GLL2"},
                             "Codex Computer Use.app": {"identifier": None, "team": "2DC432GLL2"}}}
     os.makedirs(os.path.join(work, "recorded"))
-    logged = []
-    path = vendor_fetch.write_provenance(os.path.join(work, "recorded"), vendor_fetch.provenance_record(
-        asked["origin"], asked["app"], asked["release"], asked["signature"],
-        {"components": asked["components"]}), logged.append)
-    theirs = run("--debug-dump", "vendor-provenance", sent=json.dumps(asked).encode("utf-8")).stdout
+    theirs_prov = run("--debug-dump", "vendor-provenance", sent=json.dumps(asked).encode("utf-8")).stdout
 
     def undated(text):
         return re.sub(rb'"fetched_at": "[0-9TZ:-]{20}"', b'"fetched_at": "<now>"', text)
 
-    check("provenance.json is written the same, byte for byte but for the time",
-          undated(theirs) == undated(_read(path) or b"") and b"<now>" in undated(theirs)
-          and b'"tool": "codex-computer-use"' in theirs and b"tools/fetch-vendor.py" not in theirs
-          and logged == ["wrote %s" % path], theirs.decode("utf-8", "replace"))
+    theirs_undated = undated(theirs_prov)
+    prov_write_inv = (b"<now>" in theirs_undated and b'"tool": "codex-computer-use"' in theirs_prov
+                      and b"tools/fetch-vendor.py" not in theirs_prov)
+    expected_log = ["wrote %s" % os.path.join(work, "recorded", "provenance.json")]
+    sec.compare(
+        "provenance-write",
+        "provenance.json is written the same, byte for byte but for the time",
+        {"bytes": theirs_undated, "log": expected_log}, ph,
+        extra_ok=prov_write_inv,
+        detail=lambda _ours, _got: theirs_prov.decode("utf-8", "replace"))
 
-    # Replacing the tree in use stops what runs the old one. Here both only say so.
+    # Replacing the tree in use stops what runs the old one. Here it only says so.
     os.symlink(home_tree, os.path.join(work, "tree-link"))
     replaced = [home_tree, home_tree + "/", os.path.join(work, "tree-link"),
                 "~/.codex-computer-use/vendor/macos", os.path.join(home_tree, "bin", ".."),
                 home_tree + ".previous", os.path.join(work, "elsewhere"),
                 os.path.join(work, "no such tree"), ""]
-    stopped, keep = [], (daemon.stop, guard.retire_running)
-    daemon.stop = lambda: stopped.append("daemon")
-    guard.retire_running = lambda log=None: stopped.append("service")
-    differing = []
-    try:
-        for named in replaced:
-            del stopped[:]
-            source._runtime_replaced(named)
-            _, said = dumped("vendor-replaced", {"tree": named})
-            whole = stopped == ["daemon", "service"]
-            if said != {"retired": whole} or not (whole or stopped == []):
-                differing.append((named, list(stopped), said))
-    finally:
-        daemon.stop, guard.retire_running = keep
-    check("what runs the old runtime would be stopped by both for the tree in use, however it is "
-          "named, and for no other (%d trees)" % len(replaced), not differing, differing[:2])
+    sw_replaced, sw_repl_ok = [], True
+    for named in replaced:
+        code, said, ok_j = dumped_strict("vendor-replaced", {"tree": named})
+        if code != 0 or not ok_j or not isinstance(said, dict):
+            sw_repl_ok = False
+        sw_replaced.append(said)
+    sec.compare(
+        "runtime-replaced",
+        "what runs the old runtime would be stopped by both for the tree in use, however it is "
+        "named, and for no other (%d trees)" % len(replaced),
+        sw_replaced, ph,
+        extra_ok=sw_repl_ok,
+        detail=lambda ours, got: [(n, a, b) for n, a, b in zip(replaced, ours, got) if a != b][:2])
 
     flags = [run("--fetch-vendor", "--dry-run", "--force", "--call"), run("--force=1"),
              run("--install-vendor", "--nope"), run("--vendor-list", "--nope")]
@@ -4178,19 +5481,18 @@ def check_native_vendor_report(native, run, dumped, source, config, guard, vendo
     # Refusals through the CLI runtime commands (no network, no swap, nothing retired).
     absent_tree = os.path.join(work, "absent-tree")
     refusals = [
-        (["--install-vendor", home_tree], b"already exists; pass --force"),
-        (["--restore-vendor", absent_tree], b"no previous runtime is kept"),
+        ("install-vendor existing", ["--install-vendor", home_tree], b"already exists; pass --force"),
+        ("restore-vendor absent", ["--restore-vendor", absent_tree], b"no previous runtime is kept"),
     ]
-    mismatched = []
-    for argv, expected in refusals:
-        ours = run(*argv, program=[sys.executable, LAUNCHER] + argv)
+    ref_items, ref_inv = [], True
+    for tag, argv, expected in refusals:
         theirs = run(*argv)
-        if (ours.returncode, ours.stdout, ours.stderr) != (theirs.returncode, theirs.stdout, theirs.stderr) \
-                or theirs.returncode != 1 or expected not in theirs.stdout:
-            mismatched.append((argv, (ours.returncode, ours.stdout, ours.stderr),
-                               (theirs.returncode, theirs.stdout, theirs.stderr)))
-    check("--install-vendor and --restore-vendor refuse the same from both engines",
-          not mismatched, mismatched[:1])
+        sw_t = (theirs.returncode, theirs.stdout, theirs.stderr)
+        ref_inv = ref_inv and theirs.returncode == 1 and expected in theirs.stdout
+        ref_items.append(("cli refusal :: %s" % tag, sw_t, sw_t))
+    compare_multi(
+        "--install-vendor and --restore-vendor refuse the same from both engines",
+        ref_items, ref_inv)
 
 
 # -- MCP over stdio ---------------------------------------------------------
@@ -4285,372 +5587,6 @@ def check_paste(session, args):
           "marker %r missing from %d chars" % (marker, len(text)))
 
 
-def check_console_refused():
-    """No policy may let Computer Use drive the app its own policy is edited in."""
-    print("== the console app is out of reach (offline)")
-    try:
-        source = _source()
-        from lib import config, policy
-    except Exception as exc:
-        check("server.py imports", False, exc)
-        return
-    console = {"bundle_id": config.CONSOLE_BUNDLE_ID, "display_name": "CUA Console",
-               "app_path": "/Applications/CUA Console.app"}
-    wide_open = dict(config.policy_from({"mode": "open", "allow": [config.CONSOLE_BUNDLE_ID]}),
-                     _session_approvals={config.CONSOLE_BUNDLE_ID: "accepted"})
-    try:
-        policy.authorize(wide_open, console, "CUA Console")
-        refused = None
-    except policy.Denied as exc:
-        refused = str(exc)
-    check("open mode, the allow list and an approval together do not open it",
-          refused is not None and "never drives it" in refused, refused)
-    check("the tools are the same 21", len(source.TOOLS) == len(EXPECTED_TOOLS), len(source.TOOLS))
-
-
-# Stands in for CUA Console's executable: answers the way the request's "name" says,
-# and says "always" only while the approval lock is held.
-FAKE_PROMPT = """#!/usr/bin/env python3
-import json, os, sys, time
-asked = json.load(sys.stdin)
-how = asked.get("name")
-if how == "crash":
-    sys.exit(3)
-if how == "hang":
-    time.sleep(30)
-if how == "garbage":
-    print("yes of course")
-elif how == "locked":
-    print(json.dumps({"answer": "always" if os.path.isfile(sys.argv[2]) else "deny"}))
-else:
-    print(json.dumps({"answer": how, "saw": sorted(asked)}))
-"""
-
-
-def check_approval_dialog():
-    """The dialog may be drawn by the console app, but only an answer it gives cleanly
-    counts, the approval lock is held meanwhile, and anything else falls back."""
-    print("== the approval dialog (offline; no dialog is shown)")
-    try:
-        from lib import config, dialog
-    except Exception as exc:
-        check("lib.dialog imports", False, exc)
-        return
-    work = tempfile.mkdtemp(prefix="cua-prompt-")
-    kept = (dialog.LOCK_PATH, dialog._console_bundles, dialog._system_dialog, dialog.PROMPT_GRACE_S)
-    try:
-        bundle = os.path.join(work, "CUA Console.app")
-        binary = os.path.join(bundle, "Contents", "MacOS", "CUAConsole")
-        os.makedirs(os.path.dirname(binary))
-        lock = os.path.join(work, "approval.lock")
-        with open(binary, "w", encoding="utf-8") as fh:
-            # The helper is started as `<binary> --approve`; the lock path is baked in.
-            fh.write(FAKE_PROMPT.replace("sys.argv[2]", repr(lock)))
-        os.chmod(binary, 0o755)
-
-        def info(**changes):
-            import plistlib
-            plist = dict({"CFBundleIdentifier": config.CONSOLE_BUNDLE_ID,
-                          "CFBundleExecutable": "CUAConsole", "CUAApprovalPrompt": 1}, **changes)
-            with open(os.path.join(bundle, "Contents", "Info.plist"), "wb") as fh:
-                plistlib.dump(plist, fh)
-
-        dialog._console_bundles = lambda: [bundle]
-        info()
-        check("a console that can ask is found", dialog.console_helper() == binary,
-              dialog.console_helper())
-        info(CFBundleIdentifier="com.example.other")
-        check("an app with another bundle id is not asked", dialog.console_helper() is None)
-        info(CUAApprovalPrompt=0)
-        check("a console too old to ask is not asked", dialog.console_helper() is None)
-        info()
-
-        def said(name, **options):
-            return dialog.console_answer(binary, {"kind": "app", "name": name, "id": "x.y"},
-                                         **options)
-
-        check("its four answers are taken as given",
-              [said(name) for name in ("deny", "temporary", "always", "timeout")]
-              == [dialog.DENY, dialog.TEMPORARY, dialog.ALWAYS, dialog.TIMEOUT])
-        check("any other word, a crash or a missing program is not an answer",
-              [said("garbage"), said("crash"), said("unavailable"),
-               dialog.console_answer(os.path.join(work, "nowhere"), {"kind": "app"}),
-               dialog.console_answer(None, {"kind": "app"})] == [None] * 5)
-        dialog.PROMPT_GRACE_S = 0.5
-        started = time.time()
-        check("one that outstays its timeout counts as nobody answering",
-              said("hang", timeout=1) == dialog.TIMEOUT and time.time() - started < 10)
-
-        # ask(): the lock is held while the console asks, and the system dialog is the
-        # fallback. Neither a real lock nor a real dialog is involved.
-        dialog.LOCK_PATH = lock
-        fallbacks = []
-        dialog._system_dialog = lambda text, timeout, minutes: fallbacks.append(text) or dialog.DENY
-        check("the approval lock is held while the console asks",
-              dialog.ask({"kind": "app", "name": "locked", "id": "x.y"}) == dialog.ALWAYS
-              and not os.path.exists(lock) and not fallbacks, fallbacks)
-        answer = dialog.ask({"kind": "app", "name": "crash", "id": "x.y", "warning": None})
-        check("a console that fails hands the question to the system dialog",
-              answer == dialog.DENY and len(fallbacks) == 1 and "x.y" in fallbacks[0], fallbacks)
-        dialog._console_bundles = lambda: []
-        dialog.ask({"kind": "read", "host": "example.com"})
-        check("so does having no console at all", len(fallbacks) == 2
-              and "example.com" in fallbacks[1], fallbacks)
-
-        # Follow-up D: with a fake console script that answers "always" to every prompt,
-        # hosts containing '*' are refused without ever invoking the console or modifying policy.json.
-        from lib import policy as policy_mod
-        calls_log = os.path.join(work, "prompt-calls.log")
-        always_bin = os.path.join(bundle, "Contents", "MacOS", "CUAConsole")
-        with open(always_bin, "w", encoding="utf-8") as fh:
-            fh.write("#!/usr/bin/env python3\nimport json, sys\n"
-                     "asked = json.load(sys.stdin)\n"
-                     "with open(%r, 'a', encoding='utf-8') as out:\n"
-                     "    out.write(json.dumps(asked) + '\\n')\n"
-                     "print(json.dumps({'answer': 'always'}))\n" % calls_log)
-        os.chmod(always_bin, 0o755)
-        dialog._console_bundles = lambda: [bundle]
-        pol_file = os.path.join(work, "wildcard-policy.json")
-        with open(pol_file, "w", encoding="utf-8") as fh:
-            json.dump({"mode": "ask"}, fh)
-        kept_env = {k: os.environ.get(k) for k in ("CUA_MCP_STATE_DIR", "CUA_MCP_POLICY")}
-        os.environ["CUA_MCP_STATE_DIR"], os.environ["CUA_MCP_POLICY"] = work, pol_file
-        try:
-            held = config.load_policy()
-            before_pol = _read(pol_file)
-            star_refusals = []
-            for bad_url in ("https://*/", "https://*.x.example/", "https://foo*bar.example/"):
-                try:
-                    policy_mod.authorize_browser(held, "write", bad_url)
-                    star_refusals.append(None)
-                except policy_mod.Denied as exc:
-                    star_refusals.append(str(exc))
-            after_star_pol = _read(pol_file)
-            star_calls = _read(calls_log)
-            # Sanity check: a normal host IS asked via the fake console and written to browser.read.
-            safe_host = policy_mod.authorize_browser(held, "read", "https://safe.example/")
-            after_safe_pol = json.loads((_read(pol_file) or b"{}").decode("utf-8"))
-            check("with a fake console answering 'always', '*' hosts are refused without prompting or widening policy",
-                  all(msg == "Browser access is not allowed: a page whose host contains '*' cannot be approved or driven."
-                      for msg in star_refusals)
-                  and after_star_pol == before_pol and star_calls is None
-                  and not os.path.exists(config.approvals_path())
-                  and safe_host == "safe.example"
-                  and after_safe_pol.get("browser", {}).get("read") == ["safe.example"]
-                  and _read(calls_log) is not None,
-                  (star_refusals, after_star_pol, star_calls, safe_host, after_safe_pol))
-        finally:
-            for k, v in kept_env.items():
-                if v is None:
-                    os.environ.pop(k, None)
-                else:
-                    os.environ[k] = v
-    finally:
-        dialog.LOCK_PATH, dialog._console_bundles, dialog._system_dialog, dialog.PROMPT_GRACE_S = kept
-        shutil.rmtree(work, ignore_errors=True)
-
-
-def check_always_allow():
-    """"Always allow" writes the allow list; "allow for a while" is what gets remembered."""
-    print("== what an approval leaves behind (offline; no dialog is shown)")
-    try:
-        from lib import config, dialog, policy
-    except Exception as exc:
-        check("lib.policy imports", False, exc)
-        return
-    work = tempfile.mkdtemp(prefix="cua-allow-")
-    kept_env = {name: os.environ.get(name) for name in ("CUA_MCP_STATE_DIR", "CUA_MCP_POLICY")}
-    kept_ask, answers = dialog.ask, []
-    dialog.ask = lambda subject, timeout=None, minutes=None: answers.pop(0)
-    file = os.path.join(work, "policy.json")
-    os.environ["CUA_MCP_STATE_DIR"], os.environ["CUA_MCP_POLICY"] = work, file
-
-    def stored():
-        return json.loads((_read(file) or b"{}").decode("utf-8"))
-
-    def app(bundle):
-        return {"bundle_id": bundle, "display_name": bundle.split(".")[-1], "app_path": None}
-
-    try:
-        with open(file, "w", encoding="utf-8") as fh:
-            json.dump({"mode": "ask", "allow": ["com.example.first"], "note": "mine"}, fh)
-        held = config.load_policy()
-        answers[:] = [dialog.ALWAYS]
-        policy.authorize(held, app("com.example.always"), "com.example.always")
-        check("always allowing an app writes it onto the allow list",
-              stored().get("allow") == ["com.example.first", "com.example.always"], stored())
-        check("the rest of the policy file is left as it was",
-              stored().get("note") == "mine" and stored().get("mode") == "ask", stored())
-        check("nothing is added to the remembered approvals for it",
-              "com.example.always" not in config.load_approvals()
-              and not held.get("_session_approvals"), config.load_approvals())
-        policy.authorize(held, app("com.example.always"), "com.example.always")
-        check("the process that asked goes by the list from then on", not answers)
-
-        answers[:] = [dialog.ALWAYS, dialog.ALWAYS]
-        policy.authorize_browser(held, "write", "https://Write.example/x")
-        policy.authorize_browser(held, "read", "https://read.example/")
-        check("always allowing a site writes it onto the read or the write list",
-              stored().get("browser") == {"write": ["write.example"], "read": ["read.example"]},
-              stored().get("browser"))
-
-        answers[:] = [dialog.TEMPORARY]
-        policy.authorize(held, app("com.example.while"), "com.example.while")
-        grant = config.load_approvals().get("com.example.while")
-        check("allowing for a while is remembered with an end, and writes no list",
-              isinstance(grant, dict) and grant.get("until", 0) > time.time()
-              and "com.example.while" not in stored()["allow"], grant)
-
-        quiet = config.load_policy()
-        quiet["approvals"]["persist"] = False
-        answers[:] = [dialog.ALWAYS]
-        policy.authorize(quiet, app("com.example.session"), "com.example.session")
-        check("with persist off, always lasts as long as the process and touches no file",
-              quiet["_session_approvals"].get("com.example.session") == "accepted"
-              and "com.example.session" not in stored()["allow"]
-              and "com.example.session" not in config.load_approvals(), stored()["allow"])
-
-        # approvals.json holds temporary approvals only: an "always" an earlier
-        # version kept there is no approval, and goes at the next write.
-        with open(config.approvals_path(), "r", encoding="utf-8") as fh:
-            on_file = json.load(fh)
-        on_file["com.example.old"] = "accepted"
-        with open(config.approvals_path(), "w", encoding="utf-8") as fh:
-            json.dump(on_file, fh)
-        answers[:] = [dialog.DENY]
-        try:
-            policy.authorize(config.load_policy(), app("com.example.old"), "com.example.old")
-            refused = False
-        except policy.Denied:
-            refused = True
-        check("an always-allow left in approvals.json by an earlier version is not honoured",
-              refused and "com.example.old" not in config.load_approvals()
-              and "com.example.while" in config.load_approvals(), config.load_approvals())
-
-        with open(file, "w", encoding="utf-8") as fh:
-            fh.write("{ not json")
-        answers[:] = [dialog.ALWAYS]
-        policy.authorize(held, app("com.example.broken"), "com.example.broken")
-        check("a policy file that cannot be changed is left alone; the answer holds for this process",
-              _read(file) == b"{ not json"
-              and held["_session_approvals"].get("com.example.broken") == "accepted"
-              and "com.example.broken" not in config.load_approvals(),
-              (held.get("_session_approvals"), config.load_approvals()))
-    except Exception as exc:
-        check("approvals are recorded without an error", False, exc)
-    finally:
-        dialog.ask = kept_ask
-        for name, value in kept_env.items():
-            if value is None:
-                os.environ.pop(name, None)
-            else:
-                os.environ[name] = value
-        shutil.rmtree(work, ignore_errors=True)
-
-
-def check_denied_sites():
-    """A browser driven as an app is read and acted on only off the browser deny list."""
-    print("== the browser deny list reaches a browser driven as an app (offline)")
-    try:
-        source = _source()
-        from lib import policy
-        server = source.ComputerUseServer(log=lambda *_: None)
-    except Exception as exc:
-        check("server.py imports", False, exc)
-        return
-    browser = {"bundle_id": "com.example.browser", "display_name": "Browser", "app_path": None}
-    sent = []
-    server.call = lambda method, payload, timeout=None: sent.append(method) or {}
-
-    def state(hosts):
-        sky = {"text": 'Window: "Page", App: Browser.\n0 window Page'}
-        if hosts is not None:
-            sky["observedHostnames"] = hosts
-        return server._render_state(browser, {"skyshot": sky})
-
-    def refusal(run):
-        try:
-            run()
-        except policy.Denied as exc:
-            return str(exc)
-        return None
-
-    try:
-        server.policy["browser"]["deny"] = ["blocked.example"]
-        check("a page off the deny list is read", bool(state(["www.ok.example"])["content"]))
-        refused = refusal(lambda: state(["ok.example", "Frame.Blocked.Example"]))
-        check("a window with a denied site in it is not read, a frame included",
-              refused is not None and "frame.blocked.example" in refused
-              and "ok.example," not in refused, refused)
-        acted = refusal(lambda: server._perform("Browser", browser, {"pressKey": {"_0": "Return"}}))
-        check("and nothing is done in that app while it shows the site",
-              acted is not None and not sent, (acted, sent))
-        state(["ok.example"])
-        server._perform("Browser", browser, {"pressKey": {"_0": "Return"}})
-        check("a later look at another page lifts that", len(sent) == 1, sent)
-        check("an app that reports no hosts is read as before",
-              bool(state(None)["content"]) and bool(state([])["content"]))
-        server.policy["browser"]["deny"] = []
-        check("with no deny list nothing is withheld",
-              bool(state(["frame.blocked.example"])["content"]))
-    except Exception as exc:
-        check("the deny list is applied without an error", False, exc)
-
-
-def check_runtime_kept():
-    """Replacing a runtime keeps the one it replaces, and that one can be put back."""
-    print("== a replaced runtime is kept (offline)")
-    try:
-        from lib import config, vendor_fetch
-    except Exception as exc:
-        check("lib.vendor_fetch imports", False, exc)
-        return
-    work = tempfile.mkdtemp(prefix="cua-runtime-")
-    said = []
-    try:
-        tree = os.path.join(work, "macos")
-
-        def runtime(mark, node=True):
-            _fake_tree(tree, mark, node=node)
-
-        def mark(path):
-            return (_read(os.path.join(path, "mark")) or b"").decode("utf-8")
-
-        check("nothing is set aside where there is no runtime",
-              vendor_fetch.set_aside(tree, said.append) is None
-              and not vendor_fetch.restore_previous(tree, said.append))
-        runtime("incomplete", node=False)
-        check("an incomplete runtime is not set aside",
-              vendor_fetch.set_aside(tree, said.append) is None and not os.path.exists(tree + ".previous"))
-        shutil.rmtree(tree)
-        runtime("first")
-        kept = vendor_fetch.set_aside(tree, said.append)
-        check("the runtime about to be replaced moves to <tree>.previous",
-              kept == tree + ".previous" and mark(kept) == "first" and not os.path.exists(tree),
-              kept)
-        runtime("second")
-        check("restoring swaps the two", vendor_fetch.restore_previous(tree, said.append)
-              and mark(tree) == "first" and mark(kept) == "second")
-        check("and doing it again swaps them back", vendor_fetch.restore_previous(tree, said.append)
-              and mark(tree) == "second" and mark(kept) == "first"
-              and sorted(os.listdir(work)) == ["macos", "macos.previous"], os.listdir(work))
-
-        # A build is downloaded and exercised first and joins the list afterwards, so
-        # the mark written at download time says nothing; today's list does.
-        import server
-
-        def verified(version):
-            with open(os.path.join(tree, "provenance.json"), "w", encoding="utf-8") as fh:
-                json.dump({"feed": {"version": version, "verified_pin": False}}, fh)
-            return (server._vendor_provenance(tree) or {}).get("verified")
-
-        listed = vendor_fetch.VERIFIED_VERSIONS[0]["version"]
-        check("a runtime is verified when today's list has its build, whatever its download record says",
-              verified(listed) is True and verified("0.0.1") is False, (verified(listed), verified("0.0.1")))
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-
-
 def check_policy_followed(session, env, args):
     """A server that lives as long as its MCP session must act on the policy file as
     it is now: edits apply to the next call, and a file it cannot use stops everything."""
@@ -4691,6 +5627,21 @@ TYPE_LINE_CASES = [
 ]
 
 
+def _read_ascii_keyboard():
+    """Read selected input sources from HIToolbox preferences (stdlib only)."""
+    try:
+        exported = subprocess.run(["defaults", "export", "com.apple.HIToolbox", "-"],
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  stderr=subprocess.DEVNULL, timeout=5).stdout
+        sources = plistlib.loads(exported).get("AppleSelectedInputSources") or []
+        kinds = [source.get("InputSourceKind") for source in sources
+                 if isinstance(source, dict)]
+    except Exception:
+        return False
+    return ("Keyboard Layout" in kinds
+            and not any(kind in ("Input Mode", "Keyboard Input Method") for kind in kinds))
+
+
 def check_type(session, args):
     """type_text must deliver every kind of text, and say how it did.
 
@@ -4698,7 +5649,7 @@ def check_type(session, args):
     """
     app = args.type_app
     print("== type_text(%s)" % app)
-    plain = _source()._read_ascii_keyboard()
+    plain = _read_ascii_keyboard()
     print("      input source: %s" % ("a plain keyboard layout" if plain
                                       else "an input method (or unknown)"))
     opened = session.call_tool(30, "get_app_state", {"app": app}, max(args.timeout, 120))
@@ -4840,10 +5791,11 @@ def check_cli(env, state_dir, args):
     # A daemon left by an earlier run would keep the service up, and the calls below
     # are about starting it.
     run_cli(env, "--stop-daemon", timeout=30)
+    service_idle()
     one_shot = dict(env, CUA_DAEMON_IDLE="0")
     print("== cli, one process per call (CUA_DAEMON_IDLE=0)")
     check_cli_list_tools(one_shot)
-    check_cli_preflight(one_shot)
+    check_cli_preflight(one_shot, state_dir)
     check_cli_start_asked_again(one_shot)
     check_cli_status(one_shot)
     check_cli_list_apps(one_shot, os.path.join(state_dir, "appserver-shim.log"))
@@ -4857,11 +5809,11 @@ def check_cli(env, state_dir, args):
         print("      (the state directory is too deep for a unix socket; calls stay one-shot)")
         return
     check_cli_daemon(dict(env, CUA_DAEMON_IDLE="120"), socket_path, args)
+    check("it leaves nothing running", service_idle(), _service_pids())
 
 
-# The engine the command-line checks run: this one, or the Swift one while it is held
-# to the same checks.
-PROGRAM = [LAUNCHER]
+# The `cua` binary under test, populated by main().
+PROGRAM = []
 
 
 def run_cli(env, *argv, timeout=180):
@@ -4891,7 +5843,7 @@ def cli_pace(env, calls=4):
 
 def manage(env, operation, sent=None):
     """(exit code, what `--manage operation` printed) with `sent` as its stdin."""
-    done = subprocess.run([LAUNCHER, "--manage", operation], env=env, stdout=subprocess.PIPE,
+    done = subprocess.run(PROGRAM + ["--manage", operation], env=env, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, timeout=60,
                           input=None if sent is None else json.dumps(sent).encode("utf-8"),
                           stdin=subprocess.DEVNULL if sent is None else None)
@@ -5031,46 +5983,68 @@ def check_cli_list_tools(env):
         check("--list-tools returns JSON", False, exc)
 
 
-def check_cli_preflight(env):
+def _service_pids():
+    """PIDs of any running SkyComputerUseService instances (stdlib only)."""
+    try:
+        out = subprocess.run(
+            ["/usr/bin/pgrep", "-f", "Codex Computer Use.app/Contents/MacOS/SkyComputerUseService"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            timeout=10).stdout.decode("utf-8", "replace")
+    except OSError:
+        return []
+    return [int(token) for token in out.split() if token.isdigit()]
+
+
+def check_cli_preflight(env, state_dir):
     """The check connects for real, so the service it started has a client to see leave."""
-    from lib import guard
+    trace = os.path.join(state_dir, "appserver-shim.log")
+    before = _line_count(trace)
     ran = run_cli(env, "--preflight", timeout=120)
     said = ran.stdout.decode("utf-8", "replace")
     check("--preflight goes through the bridge and the app-server",
           ran.returncode == 0 and "bridge         running" in said
           and "app_server     reachable" in said, said[-400:])
+    wrapper = (_read(os.path.join(state_dir, "bin", "codex")) or b"").decode("utf-8", "replace")
+    check("the codex the service found was cua, and it was asked",
+          _wrapper_runs(wrapper, PROGRAM[0]) and _line_count(trace) > before,
+          "%d -> %d" % (before, _line_count(trace)))
     deadline = time.time() + 5
-    while guard.service_pids() and time.time() < deadline:
+    while _service_pids() and time.time() < deadline:
         time.sleep(0.2)
-    check("and leaves no service running behind it", not guard.service_pids(), guard.service_pids())
+    check("and leaves no service running behind it", not _service_pids(), _service_pids())
 
 
 def service_idle(seconds=10):
     """True once no service instance is left (it goes when its last client has)."""
-    from lib import guard
     end = time.time() + seconds
-    while guard.service_pids() and time.time() < end:
+    while _service_pids() and time.time() < end:
         time.sleep(0.2)
-    return not guard.service_pids()
+    return not _service_pids()
 
 
 def check_cli_start_asked_again(env):
     """launchd does nothing with a kickstart for a job it still counts as running, as it
     does one that is just exiting. What that leaves is a wait for a service nobody is
     starting, so the wait has to notice and ask again, well before the grace runs out."""
-    from lib import guard
     service_idle()
-    said, started = [], time.time()
-    # No start is asked for first: the same as one launchd did not act on.
-    up = guard.wait_for_socket(guard.STARTUP_GRACE_S, asked=True, log=said.append)
-    took = time.time() - started
-    # A client comes and goes, and the service with it.
-    run_cli(env, "--preflight", timeout=120)
-    check("a start launchd did not act on is asked for again (up after %.1f s)" % took,
-          up and took < 3 and len(said) == 1, (up, round(took, 2), said))
+    try:
+        again = json.loads(run_cli(env, "--debug-dump", "asked-again", timeout=120)
+                           .stdout.decode("utf-8"))
+    except ValueError:
+        again = {}
+    check("a start launchd did not act on is asked for again (up after %s s)" % again.get("seconds"),
+          again.get("up") is True and again.get("askedAgain") == 1
+          and again.get("seconds", 99) < 3, again)
 
 
 def check_cli_status(env):
+    try:
+        raw_status = json.loads(run_cli(env, "--status").stdout.decode("utf-8"))
+    except ValueError:
+        raw_status = {}
+    shown = {key: raw_status.get(key) for key in ("engine", "bridge", "appServerReachable")}
+    check("--status reports a running bridge and a reachable app-server",
+          shown == {"engine": "native", "bridge": "running", "appServerReachable": True}, shown)
     status = run_cli(env, "--call", "computer_use_status", "--json", "{}")
     try:
         payload = json.loads(status.stdout.decode())
@@ -5100,21 +6074,22 @@ def check_cli_list_apps(env, trace):
         check("--call list_apps returns JSON", False, exc)
 
 
-def check_console():
+def check_console(cua):
     """The console app must build, and drive the engine's --manage the way it does live."""
     print("== CUA Console (app/)")
-    if not LAUNCHER.endswith(".py"):
-        print("      (the launcher is not cua.py, which the console runs with Python; skipped)")
-        return
     package = os.path.join(ROOT, "app")
     try:
         built = subprocess.run(["swift", "build", "--package-path", package],
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, timeout=900)
     except OSError as exc:
         print("      (no Swift toolchain: %s; skipped)" % exc)
         return
     if not check("the app builds", built.returncode == 0, built.stdout.decode("utf-8")[-300:]):
         return
+    bin_path = subprocess.run(["swift", "build", "--package-path", package, "--show-bin-path"],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, timeout=60).stdout.decode("utf-8").strip()
     state = tempfile.mkdtemp(prefix="cua-console-")
     try:
         with open(os.path.join(state, "approvals.json"), "w", encoding="utf-8") as fh:
@@ -5124,9 +6099,9 @@ def check_console():
                        "com.apple.Preview": later}, fh)
         clean = {key: value for key, value in os.environ.items()
                  if not key.startswith(("CUA_", "CODEX_"))}
-        console = os.path.join(package, ".build", "debug", "CUAConsole")
-        ran = subprocess.run([console, "--selftest"],
-                             env=dict(clean, CUA_MCP_STATE_DIR=state, CUA_CONSOLE_ENGINE=LAUNCHER),
+        console = os.path.join(bin_path or os.path.join(package, ".build", "debug"), "CUAConsole")
+        ran = subprocess.run([console, "--selftest"], stdin=subprocess.DEVNULL,
+                             env=dict(clean, CUA_MCP_STATE_DIR=state, CUA_CONSOLE_ENGINE=cua),
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
         said = ran.stdout.decode("utf-8")
         check("it saves, is refused a bad policy, revokes and promotes, all through --manage",

@@ -1,0 +1,183 @@
+{
+ "a policy file that breaks stops every tool but the one that lets tabs go": [
+  "{\n  \"released\": []\n}",
+  "Nothing runs until the policy file is fixed.",
+  "Nothing runs until the policy file is fixed.",
+  "{\n  \"released\": []\n}"
+ ],
+ "an MCP session: browser tool refused before browser is looked for": {
+  "$type": "tuple",
+  "items": [
+   0,
+   {
+    "$type": "dict",
+    "items": [
+     [
+      1,
+      {
+       "$type": "tuple",
+       "items": [
+        false,
+        null
+       ]
+      }
+     ],
+     [
+      10,
+      {
+       "$type": "tuple",
+       "items": [
+        true,
+        "The browser is on the local deny list ({{WORK}}/policy.json)."
+       ]
+      }
+     ],
+     [
+      11,
+      {
+       "$type": "tuple",
+       "items": [
+        true,
+        "The browser is on the local deny list ({{WORK}}/policy.json)."
+       ]
+      }
+     ],
+     [
+      12,
+      {
+       "$type": "tuple",
+       "items": [
+        true,
+        "The browser is on the local deny list ({{WORK}}/policy.json)."
+       ]
+      }
+     ],
+     [
+      2,
+      {
+       "$type": "tuple",
+       "items": [
+        false,
+        "{\n  \"released\": []\n}"
+       ]
+      }
+     ],
+     [
+      3,
+      {
+       "$type": "tuple",
+       "items": [
+        true,
+        "tab_id is required"
+       ]
+      }
+     ],
+     [
+      4,
+      {
+       "$type": "tuple",
+       "items": [
+        true,
+        "tab_id is required"
+       ]
+      }
+     ],
+     [
+      5,
+      {
+       "$type": "tuple",
+       "items": [
+        true,
+        "selector is required"
+       ]
+      }
+     ],
+     [
+      6,
+      {
+       "$type": "tuple",
+       "items": [
+        true,
+        "url is required"
+       ]
+      }
+     ],
+     [
+      7,
+      {
+       "$type": "tuple",
+       "items": [
+        true,
+        "url must be an absolute http(s) URL"
+       ]
+      }
+     ],
+     [
+      8,
+      {
+       "$type": "tuple",
+       "items": [
+        true,
+        "url must be an absolute http(s) URL"
+       ]
+      }
+     ],
+     [
+      9,
+      {
+       "$type": "tuple",
+       "items": [
+        true,
+        "The browser is on the local deny list ({{WORK}}/policy.json)."
+       ]
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ "one call from the command line": [
+  {
+   "$type": "tuple",
+   "items": [
+    1,
+    "browser_claim_tab needs a long-running MCP server: a CLI call exits right away and has to release the tab again. Use browser_navigate / browser_click, which claim and release within one call."
+   ]
+  },
+  {
+   "$type": "tuple",
+   "items": [
+    0,
+    "{\n  \"released\": []\n}"
+   ]
+  },
+  {
+   "$type": "tuple",
+   "items": [
+    1,
+    "url must be an absolute http(s) URL"
+   ]
+  },
+  {
+   "$type": "tuple",
+   "items": [
+    1,
+    "selector is required"
+   ]
+  },
+  {
+   "$type": "tuple",
+   "items": [
+    1,
+    "The browser is on the local deny list ({{WORK}}/policy.json)."
+   ]
+  },
+  {
+   "$type": "tuple",
+   "items": [
+    1,
+    "The browser is on the local deny list ({{WORK}}/policy.json)."
+   ]
+  }
+ ]
+}
