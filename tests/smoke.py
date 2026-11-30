@@ -178,6 +178,8 @@ def resolve_cua(args):
 
 def main():
     args = parse_args()
+    os.environ["TZ"] = REFERENCE_ZONE
+    time.tzset()
     cua = resolve_cua(args)
     if not cua:
         print("cua binary not found: pass --cua CUA, set CUA_BIN, or build app/ in release mode",
@@ -1175,6 +1177,12 @@ RENDERINGS = [
 # whole strings inside the JSON structure, including the text of UTF-8 bytes.
 # Untidy suffixes (such as `//state/`) stay outside the placeholder so both
 # engines are still held to the exact spelling.
+# The zone the reference answers were recorded in. A date that names no zone is local
+# time to both engines, so the answer depends on where it is asked: every engine started
+# from here is told it is there. (On GitHub's runners, in UTC, such dates came out eight
+# hours off.)
+REFERENCE_ZONE = "Asia/Shanghai"
+
 PLACEHOLDER_SPECS = (
     # Canonical (realpath) path of the scratch folder a check makes.
     ("{{WORK_REAL}}", "canonical scratch folder"),
@@ -1211,6 +1219,8 @@ PLACEHOLDER_SPECS = (
     # Future and expired approval timestamps (`now + 3600`, `now - 3600`) inside file text.
     ("{{NOW_PLUS_3600}}", "future approval epoch string"),
     ("{{NOW_MINUS_3600}}", "expired approval epoch string"),
+    # This machine's node name, which the stand-in reports to the service (exact string).
+    ("{{NODE}}", "node name of the machine (exact string)"),
     # Exact whole-string process ids in lsof output (never matched as arbitrary substrings).
     ("{{PID}}", "test process id (exact string)"),
     ("{{CHILD_PID}}", "helper child process id (exact string)"),
@@ -1398,7 +1408,7 @@ def _base_placeholders(work, native, home=None):
             pairs.append((token, val))
             seen_values.add(val)
     # Inflation still needs *_REAL tokens mapped even when realpath == path on this run.
-    ph = _Placeholders(strings=pairs, inflate_strings=strings)
+    ph = _Placeholders(strings=pairs, inflate_strings=strings, exact={"{{NODE}}": os.uname().nodename})
     ph.values["HOST_MACHINE"] = platform.machine()
     ph.values["HOST_ARCH"] = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
     return ph

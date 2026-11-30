@@ -47,7 +47,7 @@ extension Catalogue {
         guard let status = tools.firstIndex(where: { $0["name"] as? String == "computer_use_status" }) else {
             return tools + browserTools
         }
-        return Array(tools[...status]) + browserTools + tools[(status + 1)...]
+        return Array(tools[...status]) + browserTools + Array(tools[(status + 1)...])
     }
 }
 

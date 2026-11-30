@@ -612,7 +612,7 @@
 - **写同一个 LaunchAgent 要字节相同**：`Guard.agentPlistText()` 手写 XML（键排序、制表符缩进），和 `plistlib.dumps` 的
   输出逐字节相同，安装时按解析后的内容比。状态目录写成 `…//state/` 这样的也一样（一开始不一样，见 AGENTS §4）。
 - **没有运行时也能自检**：空的 `HOME`、`/usr/bin/python3`（3.9.6）下 `cua --selftest` 和 `smoke.py --offline --native` 全过，
-  CI 上那一步就是这两条（workflow 还没在 GitHub 上跑过）。
+  CI 上那一步就是这两条。
 - **launchd 起不来服务时不自己 spawn**：Python 引擎会退回 `_spawn_directly()`（服务能起，但权限记在宿主头上，动作全被拒）；
   Swift 引擎直接报 launchctl 给的原因。
 - **没测的**：被沙箱套住时 `node_repl` 的最小环境回退（逻辑搬了，只测了环境怎么拼）；
@@ -689,7 +689,7 @@
   给临时的状态目录和策略；`~/.claude.json` 里没多出键、项目或 MCP 登记）：服务器 `connected`，列出 21 个工具；
   `computer_use_status` 和 `get_app_state` 都调通，后者回文字和图片两个块，模型从截图里读出了文稿最后一行；不在名单里
   的应用回 `is_error: true` 和拒绝的原话，审计各有一条（`app_authorised`、`refused`），那个应用没被启动。
-- **没测的**：真的从网上下载运行时；`ci.yml` 还是没在 GitHub 上跑过。
+- **没测的**：真的从网上下载运行时。
 
 第四阶段（删 Python 引擎、启动脚本、HTTP 传输）做完时量到的：
 
@@ -739,7 +739,19 @@
   `get_app_state` 的 `query` / `max_elements` 在引擎里筛：拿一份另写的 Python 实现对了 6000 棵随机树，逐字一致。
   经真实服务：提示见过（`Invalid app:` 那条）；`query` 在一份临时文稿的 TextEdit 上跑过（自己在后台起的，19 个节点）：
   文件名筛出 3 个，大写的词照样匹配，没匹配的只剩表头和说明行，`max_elements: 5` 给 5 个加一行说明。大树上没量过省多少。
-- **没测的**：GitHub 上的 `ci.yml` / `release.yml`（本机照它的步骤跑过：包里的 `cua` 自检、回放、界面自检、验签名、
+- **第一次在 GitHub 上跑 `ci.yml`**（2026-11-30）：栽在三处「只在这台机器上成立」的地方，引擎本身没问题
+  （`cua --selftest` 543 项在 runner 上第一次就全过）。
+  - **编译器**：`macos-15` 镜像默认 Xcode 16.4，`Array + Array + ArraySlice` 它推不出类型，本机的 Xcode 27.0（Swift 6.4）
+    可以。镜像里有的：`macos-15` 是 16.0–16.4 和 26.0–26.3，`macos-26` 是 26.0–26.6，`xcode-27`（macOS 27.0.1）是
+    27.0 / 27.1（默认）/ 27.2。两个工作流改用 `xcode-27`，`DEVELOPER_DIR` 指到 27.0，日志里的构建号 27A266a 和本机一样。
+    源码里没有 `#available`：用到的接口都不晚于 macOS 14。
+  - **主机名**：替身发给服务的 `remoteControl/status/changed` 带 `serverName`，基准里录的是本机的名字。换成占位符
+    `{{NODE}}`。
+  - **时区**：没写时区的日期（还有 `-0000` 和认不出的时区名）两个引擎都按本地时间算，基准是东八区录的，UTC 的
+    runner 上差 28800 秒。回放时 `TZ` 固定成 `Asia/Shanghai`；本机用 `TZ=UTC`、`America/Los_Angeles` 复测，250 项全过。
+  - 修完后 runner 上全过（PR #1，`xcode-27`，`/usr/bin/python3` 3.9.6）：引擎自检 543、离线冒烟 250、界面自检 79、
+    验签名、打包。runner 的系统语言是英文、时区是 UTC；推之前在本机按 `-AppleLanguages '(en)'` 和 `TZ=UTC` 先跑过一遍。
+- **没测的**：GitHub 上的 `release.yml`（本机照它的步骤跑过：包里的 `cua` 自检、回放、界面自检、验签名、
   拿打好的 zip 走安装脚本）；
   ABC 键盘下的 `type_text` 这次没重跑。
 

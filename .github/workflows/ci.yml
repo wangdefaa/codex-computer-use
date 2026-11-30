@@ -15,9 +15,20 @@ concurrency:
 jobs:
   build:
     name: Build and check
-    runs-on: macos-15
+    # The Xcode the app is written and looked at with. An older one does not build it
+    # (16.4, the default on macos-15, stopped in the engine), and what a newer SDK
+    # makes of the window nobody has seen.
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
+
+      # In the log, so that a compiler error can be told from a change of compiler.
+      - name: The toolchain
+        run: |
+          xcodebuild -version
+          swift --version
 
       # /usr/bin/python3 is the oldest Python the test suite has to run on (3.9).
       - name: Syntax under the system Python

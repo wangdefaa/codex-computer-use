@@ -83,7 +83,8 @@ APP="$HOME/Applications/CUA Console.app/Contents/MacOS/cua"            # 装好�
 - **在非沙箱 shell 里跑**：会写 `~/Library/LaunchAgents/`、状态目录并启动服务；沙箱里的 `Operation not permitted` 是环境
   问题，不是代码问题。
 - **回放**：`--offline` 拿 `cua` 的回答（多数经 `cua --debug-dump NAME`）和 `tests/reference/` 比。记录里跟这次运行有关的
-  东西是占位符（临时目录、主目录、端口、时钟、本机装没装 Codex），见 `smoke.py` 的 `PLACEHOLDER_SPECS`。有意改了行为：
+  东西是占位符（临时目录、主目录、主机名、端口、时钟、本机装没装 Codex），见 `smoke.py` 的 `PLACEHOLDER_SPECS`；时区固定成
+  录制时的（`REFERENCE_ZONE`，没写时区的日期两个引擎都按本地时间算）。有意改了行为：
   先看失败行里的差异，再 `--offline --bless`，它只改 `tests/reference/` 并逐项打印 `BLESSED`；提交时说明每一项为什么变。
   没有 `--record` 了，记录是 3.9 下录的（3.13 起 `json` 的报错措辞变了，3.14 的 base64 更严，Swift 引擎照的是 3.9）。
 - `--cua` 不给时用 `$CUA_BIN`，再没有就用 release 构建目录里的。给 app 包里的那份也行（`…/CUA Console.app/Contents/MacOS/cua`）。
@@ -118,10 +119,12 @@ APP="$HOME/Applications/CUA Console.app/Contents/MacOS/cua"            # 装好�
   和 `--debug-dump http-agent-plist`；请求怎么判用 `--debug-dump http-decide`（纯函数，不开套接字）。真装真卸只在本机手动做。
 - 换运行时版本：`"$APP" --fetch-vendor latest --force` → 冒烟 → 通过后把版本号加进 `Vendor.verifiedVersions`
   （不行就 `--restore-vendor`）。
-- **CI**：`ci.yml`（推送 / PR）在 `macos-15` 上构建 app，用包里的那份 `cua` 跑 `--selftest` 和 `/usr/bin/python3`（3.9，测试
+- **CI**：`ci.yml`（推到 main / PR）在 `xcode-27` 镜像上用 Xcode 27.0 构建 app（`DEVELOPER_DIR` 写死，和本机同一个版本：
+  更旧的编不过，更新的 SDK 下窗口什么样没人看过；本机换 Xcode 时两个工作流跟着改），用包里的那份 `cua` 跑 `--selftest` 和 `/usr/bin/python3`（3.9，测试
   支持的最低版本）下的 `smoke.py --offline`，再跑界面自检、验签名；`release.yml` 在推 `v*` 标签时核对标签等于 `Config.version`、
   `install.sh` 指的是本仓库，拿打好的 zip 走一遍安装脚本，再把 zip、校验和、`install.sh` 发到 Release（文件名固定，
-  `releases/latest/download/` 才取得到）。两个文件**还没在 GitHub 上跑过**。服务、运行时、TCC 在 CI 上都没有，端到端只能在本机跑。
+  `releases/latest/download/` 才取得到）。`ci.yml` 在 GitHub 上跑通过（2026-11-30），`release.yml` **还没跑过**。服务、运行时、TCC 在
+  CI 上都没有，端到端只能在本机跑。
 
 ## 4. 坑（都踩过，别再踩）
 
