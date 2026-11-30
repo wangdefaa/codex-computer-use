@@ -475,7 +475,7 @@
      "params": {
       "environmentId": null,
       "installationId": null,
-      "serverName": "Mac-mini.local",
+      "serverName": "{{NODE}}",
       "status": "disabled"
      }
     },
