@@ -57,6 +57,14 @@ enum Theme {
     static let red = adaptive(light: hex(0xD64545), dark: hex(0xF28B82))
     static let amber = adaptive(light: hex(0xB45309), dark: hex(0xF2B544))
 
+    static func access(_ access: ServiceAccess) -> Color {
+        switch access {
+        case .unknown: return faint
+        case .granted: return green
+        case .denied: return red
+        }
+    }
+
     static func mode(_ mode: String) -> Color {
         switch mode {
         case "ask": return accent

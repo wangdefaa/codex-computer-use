@@ -288,7 +288,7 @@ is the next step. Follow those first.
 - **Why is a `cua` process still running?** `cua --daemon` is the CLI's daemon (§3). It loosens
   nothing: every call rereads the policy and asks as usual. `CUA_DAEMON_IDLE=0` turns it off for
   good. `cua --http` is the HTTP listener, there only if the user turned it on; it is theirs to
-  turn off (CUA Console's Status page).
+  turn off (CUA Console's HTTP Access page).
 - **Why is there sometimes a second pointer on screen?** The service draws it, for clicks, scrolls
   and drags only — not for typing or keys. It sits on the window you are working in, so a window
   covered by another hides it, and a one-off CLI call shows it for a blink.

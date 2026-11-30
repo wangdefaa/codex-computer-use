@@ -22,6 +22,14 @@ Computer Use never drives CUA Console, the apps on the caller's parent-process c
 
 Keep apps that can run commands or approve things out of `allow`, and stay out of `open` mode.
 
+## The installer
+
+`tools/install.sh` installs whatever the release holds. It checks the download against the SHA-256
+published beside it, which catches a damaged download and nothing more: the sum comes from where
+the archive does. The app is signed ad hoc and not notarized, so macOS vouches for nothing either,
+and a copy downloaded from the terminal is opened without a question. Installing this way is
+trusting this repository's releases. Read the script first, or build from source.
+
 ## The HTTP transport
 
 Off unless you turn it on (`cua --install-http`, or the switch in CUA Console). It listens on `127.0.0.1` unless you give it another address, and a client that holds the token in `~/.codex-computer-use/http-token` can then drive this Mac, under the same policy and approval rules as a client on stdio. What it does not protect against, by design:

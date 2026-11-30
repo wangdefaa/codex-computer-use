@@ -737,6 +737,11 @@ final class PictureInPicture {
         refresh()
     }
 
+    /// Look again at whether this app may capture the screen. Nothing else changes.
+    func recheckAccess() {
+        access = CGPreflightScreenCaptureAccess()
+    }
+
     /// Take the setting as it stands: follow the log while it is on, stop when off.
     /// Turning it on is also when the system is asked for the permission.
     func refresh(asking: Bool = false) {

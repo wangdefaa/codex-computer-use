@@ -562,3 +562,80 @@ struct HTTPStatus: Equatable, Sendable {
             + "--header \"Authorization: Bearer $(cat \(Engine.quoted(tokenFile)))\""
     }
 }
+
+// MARK: system permissions
+
+/// Whether the service has Accessibility and Screen Recording, as far as the log
+/// tells. The service does not answer the question, so this is read off its last
+/// call: an inference, and only as fresh as that call. A call that went through
+/// shows that the service was not turned away, not which of the two it used.
+enum ServiceAccess: Equatable {
+    case unknown
+    case granted(Date?)
+    case denied(Date?)
+
+    /// What the service says when it lacks them.
+    static let refusals = ["-10009", "permissions are not granted"]
+    /// A failure to find the app repeats the caller's own words: never taken as the
+    /// service's.
+    static let unresolved = "could not resolve app"
+
+    /// `records` newest first. What counts, whichever is newest:
+    /// - a call refused for want of the permissions (not a browser tool's);
+    /// - an action the service carried out (`focus_app` is this Mac's `open`);
+    /// - an app let through with no refusal after it: a read that worked leaves
+    ///   nothing else. While that call is still under way this is early; a refusal,
+    ///   if one comes, is newer and takes over.
+    static func read(_ records: [AuditRecord]) -> ServiceAccess {
+        for (index, record) in records.enumerated() {
+            switch record.event {
+            case "refused":
+                let reason = record.detail.lowercased()
+                if !record.tool.hasPrefix("browser_"), !reason.contains(unresolved),
+                   refusals.contains(where: reason.contains) {
+                    return .denied(record.time)
+                }
+            case "action":
+                if record.tool != "focus_app" { return .granted(record.time) }
+            case "app_authorised":
+                guard index > 0 else { return .granted(record.time) }
+                let next = records[index - 1]
+                if next.event != "refused", !(next.event == "action" && next.tool == "focus_app") {
+                    return .granted(record.time)
+                }
+            default:
+                break
+            }
+        }
+        return .unknown
+    }
+
+    var word: String {
+        switch self {
+        case .unknown: return L("未知", "Unknown")
+        case .granted: return L("可用", "Working")
+        case .denied: return L("未授权", "Not granted")
+        }
+    }
+
+    /// One line on where the word comes from. `logging` is whether the log is kept.
+    func note(logging: Bool) -> String {
+        switch self {
+        case .unknown:
+            return logging
+                ? L("服务不让查，调用过一次应用后才知道。", "The service does not say; one call on an app will tell.")
+                : L("日志关着，看不出来。", "The log is off, so there is nothing to go by.")
+        case .granted(let time):
+            return L("最近一次调用没被拒\(Self.at(time))。", "The last call was not turned away\(Self.at(time)).")
+        case .denied(let time):
+            return L("最近一次调用因缺系统权限被拒\(Self.at(time))。已经给了还这样，就重装启动代理。",
+                     "The last call was refused for want of them\(Self.at(time)). If they are given, reinstall the launch agent.")
+        }
+    }
+
+    private static func at(_ time: Date?) -> String {
+        guard let time else { return "" }
+        let today = Calendar.current.isDateInToday(time)
+        return L("，", ", ") + time.formatted(date: today ? .omitted : .abbreviated, time: .shortened)
+    }
+}

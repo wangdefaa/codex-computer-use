@@ -9,14 +9,17 @@
 
 ## 安装
 
-**1. 装 CUA Console。** 引擎 `cua` 就在这个 app 里。从 [Releases](../../releases) 下载后拖进「应用程序」，或者克隆本仓库
-自己构建（需要 Xcode 或命令行工具）：
+**1. 装 CUA Console。** 引擎 `cua` 就在这个 app 里。在终端里运行：
 
 ```bash
-tools/build-app.sh --install     # 装到 ~/Applications
+curl -fsSL https://github.com/wangdefaa/codex-computer-use/releases/latest/download/install.sh | sh
 ```
 
-下载的 app 没有公证，第一次打开前先执行 `xattr -dr com.apple.quarantine "/Applications/CUA Console.app"`。
+装到「应用程序」；`~/Applications` 里已有一份就换那一份。终端下载的不带隔离标记，直接能打开。用浏览器从
+[Releases](../../releases) 下载 zip 的，拖进「应用程序」后先执行 `xattr -dr com.apple.quarantine "/Applications/CUA Console.app"`。
+
+也可以克隆本仓库自己构建（需要 Xcode 或命令行工具）：`tools/build-app.sh --install`，装到 `~/Applications`。
+
 下面每一步在 app 的「说明」页里都有按本机路径写好的命令。
 
 **2. 下载运行时。** OpenAI 的三个组件，约 620 MB，从 OpenAI 的发布源下载并验签（app 的「运行时」页也能做）：
@@ -50,9 +53,9 @@ claude mcp add --transport http --scope user codex-computer-use http://127.0.0.1
     --header "Authorization: Bearer $(cat ~/.codex-computer-use/http-token)"
 ```
 
-CUA Console 的「状态」页有同一个开关，「说明」页有这条命令。网址只写 `127.0.0.1`，不要写 `localhost`。
+CUA Console 的「HTTP 接入」页有同一个开关和这条命令。网址只写 `127.0.0.1`，不要写 `localhost`。
 
-端口、监听地址、令牌都能改，「状态」页上也有。改端口或地址会换掉令牌，客户端要重新登记：
+端口、监听地址、令牌都能改，那一页上也有。改端口或地址会换掉令牌，客户端要重新登记：
 
 ```bash
 "$CUA" --install-http --port 48000 --bind 192.168.1.20    # 本机的一个 IPv4 地址；0.0.0.0 是全部

@@ -54,6 +54,19 @@ struct StatusView: View {
         return (L("已安装 · \(version)", "Installed · \(version)"), Theme.green)
     }
 
+    private var http: (state: String, tint: Color) { HTTPPanel.state(store.http) }
+
+    /// This app's own Screen Recording, which only picture in picture uses.
+    private var ownCapture: (state: String, detail: String, tint: Color) {
+        if store.pip.access {
+            return (L("已授权", "Granted"), L("画中画用。", "Used by picture in picture."), Theme.green)
+        }
+        return (L("未授权", "Not granted"),
+                L("画中画用。更新本 app 后要删掉重新加；授权后重新打开本 app。",
+                  "Used by picture in picture. After an update, remove it and add it again; reopen this app once it is granted."),
+                store.pip.enabled ? Theme.amber : Theme.faint)
+    }
+
     private var engineSource: String {
         switch store.engine?.location.source {
         case "bundled": return L("本 app 内置", "Inside this app")
@@ -61,21 +74,6 @@ struct StatusView: View {
         case "development": return L("开发构建（本 app 未打包）", "Development build (unbundled)")
         default: return "—"
         }
-    }
-
-    /// Wording and tint for the HTTP panel's State row across the four report shapes.
-    static func httpState(_ report: HTTPStatus?) -> (state: String, tint: Color) {
-        guard let report, report.installed else {
-            return (L("未安装", "Not installed"), Theme.faint)
-        }
-        guard report.loaded else {
-            return (L("已安装，未加载", "Installed, not loaded"), Theme.amber)
-        }
-        if let pid = report.pid {
-            return (L("运行中 · pid \(pid)", "Running · pid \(pid)"), Theme.green)
-        }
-        return (L("已加载，未运行（端口被占用？见 http.log）",
-                  "Loaded, not running (port in use? see http.log)"), Theme.amber)
     }
 
     var body: some View {
@@ -117,6 +115,8 @@ struct StatusView: View {
                 RowDivider()
                 StateRow(L("命令行常驻进程", "CLI daemon"), state: daemon.state, tint: daemon.tint)
                 RowDivider()
+                StateRow(L("HTTP 接入", "HTTP access"), state: http.state, tint: http.tint)
+                RowDivider()
                 StateRow(L("运行时", "Runtime"), detail: runtimeInstalled ? word("vendorDir") : "",
                          state: runtimeInstalled
                               ? L("已安装 · \(store.runtime?.serviceVersion ?? "")", "Installed · \(store.runtime?.serviceVersion ?? "")")
@@ -131,7 +131,6 @@ struct StatusView: View {
                                                      : L("由系统对话框显示", "Shown by a system dialog"),
                          tint: store.approvalPending ? Theme.amber : store.drawsApprovals ? Theme.green : Theme.faint)
             }
-            HTTPPanel()
             Panel(title: L("浏览器", "Browser"),
                   note: L("需要浏览器里的 ChatGPT 扩展（仅 Chromium 内核）和 Codex 的本机组件。", "Needs the ChatGPT extension in the browser (Chromium browsers only) and Codex's local component.")) {
                 StateRow(L("浏览器扩展", "Browser extension"),
@@ -143,13 +142,37 @@ struct StatusView: View {
                                                  : L("随 Codex 桌面版安装，本机还没有", "Comes with the Codex desktop app; not on this Mac"),
                          path: pluginInstalled, state: browserComponent.state, tint: browserComponent.tint)
             }
-            Panel(title: L("操作", "Actions"),
-                  note: L("两项系统权限要授予「\(store.serviceName)」。", "Both system permissions go to \(store.serviceName).")) {
+            Panel(title: L("系统权限", "System Permissions")) {
+                StateRow(L("「\(store.serviceName)」· 辅助功能和屏幕录制", "\(store.serviceName) · Accessibility and Screen Recording"),
+                         detail: store.serviceAccess.note(logging: store.saved.auditEnabled), path: false,
+                         state: store.serviceAccess.word, tint: Theme.access(store.serviceAccess))
+                RowDivider()
+                StateRow(L("CUA Console · 屏幕录制", "CUA Console · Screen Recording"),
+                         detail: ownCapture.detail, path: false, state: ownCapture.state, tint: ownCapture.tint)
+                RowDivider()
+                HStack(spacing: 8) {
+                    Button(L("辅助功能设置", "Accessibility Settings")) {
+                        open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+                    }
+                    Button(L("屏幕录制设置", "Screen Recording Settings")) {
+                        open("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+                    }
+                    Spacer()
+                }
+                .buttonStyle(.pill)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+            }
+            Panel(title: L("操作", "Actions")) {
                 HStack(spacing: 8) {
                     Button(L("检查服务", "Check the Service")) { Task { await store.run(["--preflight"]) } }
                     Button(L("停止常驻进程", "Stop the CLI Daemon")) { Task { await store.run(["--stop-daemon"]) } }
                         .disabled(!daemonRunning)
                     Button(L("重装启动代理", "Reinstall the Launch Agent")) { Task { await store.run(["--install-agent"]) } }
+                    Button(L("打开数据目录", "Open the Data Folder")) {
+                        NSWorkspace.shared.open(URL(fileURLWithPath: store.statePath))
+                    }
+                    .disabled(store.statePath.isEmpty)
                     Spacer()
                     if store.commandRunning { ProgressView().controlSize(.small) }
                 }
@@ -162,23 +185,6 @@ struct StatusView: View {
                         .padding(.horizontal, 14)
                         .padding(.bottom, 11)
                 }
-                RowDivider()
-                HStack(spacing: 8) {
-                    Button(L("辅助功能设置", "Accessibility Settings")) {
-                        open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
-                    }
-                    Button(L("屏幕录制设置", "Screen Recording Settings")) {
-                        open("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
-                    }
-                    Button(L("打开数据目录", "Open the Data Folder")) {
-                        NSWorkspace.shared.open(URL(fileURLWithPath: store.statePath))
-                    }
-                    .disabled(store.statePath.isEmpty)
-                    Spacer()
-                }
-                .buttonStyle(.pill)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
                 if !store.commandOutput.isEmpty {
                     Text(store.commandOutput.trimmingCharacters(in: .whitespacesAndNewlines))
                         .font(.system(size: 11.5, design: .monospaced))
@@ -195,6 +201,7 @@ struct StatusView: View {
         }
         .task {
             while !Task.isCancelled {
+                store.pip.recheckAccess()
                 await store.reloadStatus()
                 try? await Task.sleep(for: .seconds(5))
             }
@@ -203,221 +210,5 @@ struct StatusView: View {
 
     private func open(_ address: String) {
         if let url = URL(string: address) { NSWorkspace.shared.open(url) }
-    }
-}
-
-/// MCP over HTTP: the switch, where the listener is, and its token.
-///
-/// Nothing is done here: turning it on or off, moving it and replacing the token
-/// are each one command of the bundled `cua` (`Store`), and what the rows show is
-/// what the engine reports.
-struct HTTPPanel: View {
-    @Environment(Store.self) private var store
-
-    /// Where a listener is: an address and a port.
-    struct Place: Equatable {
-        var bind = HTTP.defaultBind
-        var port = HTTP.defaultPort
-    }
-
-    /// What the two fields hold: the listener's own place until the person types.
-    @State private var typed = Place()
-    /// The place the fields were last filled with from the report.
-    @State private var reported: Place?
-    @State private var askingToken = false
-    @State private var confirmingNew = false
-
-    private var installed: Bool { store.http?.installed ?? false }
-    private var busy: Bool { store.engine == nil || store.commandRunning }
-    private var place: Place? { store.http.map { Place(bind: $0.bind, port: $0.port) } }
-    private var moved: Bool { typed != (reported ?? Place()) }
-    private var bindProblem: String? { HTTPStatus.bindProblem(typed.bind) }
-
-    private var power: Binding<Bool> {
-        Binding(
-            get: { installed },
-            set: { wanted in
-                guard wanted != installed else { return }
-                if wanted {
-                    guard bindProblem == nil else { return }
-                    store.toggleHTTP(true, port: typed.port, bind: typed.bind)
-                } else {
-                    store.toggleHTTP(false)
-                }
-            }
-        )
-    }
-
-    /// What the line under "Listens on" says: what is wrong with the address, or who can reach it.
-    static func reach(_ bind: String) -> (text: String, tint: Color) {
-        if let problem = HTTPStatus.bindProblem(bind) { return (problem, Theme.red) }
-        if HTTP.isLoopback(bind) { return (L("只有这台 Mac 连得上。", "Only this Mac can connect."), Theme.muted) }
-        return (L("别的设备也连得上，令牌在网络上不加密。",
-                  "Other devices can connect, and the token crosses the network unencrypted."), Theme.amber)
-    }
-
-    private var address: String {
-        guard let url = store.http?.url, !url.isEmpty else { return "—" }
-        return url
-    }
-
-    private var tokenFile: String {
-        guard let report = store.http, report.tokenPresent, !report.tokenFile.isEmpty else { return "—" }
-        return report.tokenFile
-    }
-
-    var body: some View {
-        let state = StatusView.httpState(store.http)
-        let reach = Self.reach(typed.bind)
-        Panel(title: L("HTTP 接入", "HTTP Access"),
-              note: L("给按网址登记的客户端用，默认关闭。",
-                      "For clients that register a server by URL. Off by default.")) {
-            SettingRow(
-                L("常驻监听", "Resident listener"),
-                installed
-                    ? L("关闭会删除令牌，客户端要重新登记。",
-                        "Turning it off deletes the token; clients must be registered again.")
-                    : ""
-            ) {
-                Segmented(power, [(false, L("关闭", "Off")), (true, L("开启", "On"))])
-                    .disabled(busy || (!installed && bindProblem != nil))
-            }
-            RowDivider()
-            StateRow(L("状态", "State"), state: state.state, tint: state.tint)
-            RowDivider()
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("监听地址和端口", "Address and port")).font(Theme.body).foregroundStyle(Theme.text)
-                    Text(reach.text).font(.system(size: 11.5)).foregroundStyle(reach.tint)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 12)
-                if installed && moved {
-                    Button(L("应用", "Apply")) { store.toggleHTTP(true, port: typed.port, bind: typed.bind) }
-                        .buttonStyle(.pill)
-                        .disabled(busy || bindProblem != nil)
-                        .help(L("在新的地址和端口上重新启动，令牌会换成新的", "Start again at the new place, with a new token"))
-                        .transition(.opacity)
-                }
-                HStack(spacing: 5) {
-                    TextField(HTTP.defaultBind, text: $typed.bind)
-                        .multilineTextAlignment(.trailing)
-                        .field()
-                        .font(Theme.mono)
-                        .frame(width: 124)
-                    Text(":").font(Theme.mono).foregroundStyle(Theme.muted)
-                    NumberField(value: $typed.port, range: HTTP.portRange, unit: "")
-                }
-                .disabled(busy)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(minHeight: 44)
-            .animation(Motion.state, value: installed && moved)
-            RowDivider()
-            InfoRow(L("地址", "Address"), address)
-            RowDivider()
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("令牌文件", "Token file")).font(Theme.body).foregroundStyle(Theme.text)
-                    Text(tokenFile).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.muted)
-                        .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
-                }
-                Spacer(minLength: 12)
-                Button(L("自定义…", "Use Your Own…")) { askingToken = true }
-                Button(L("重新生成…", "New Random One…")) { confirmingNew = true }
-            }
-            .buttonStyle(.pill)
-            .disabled(busy)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(minHeight: 44)
-            if !store.httpNote.isEmpty {
-                RowDivider()
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: store.httpFailed ? "xmark.octagon" : "checkmark.circle")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(store.httpFailed ? Theme.red : Theme.green)
-                    Text(store.httpNote).font(.system(size: 12)).foregroundStyle(Theme.text2)
-                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .transition(.opacity)
-            }
-        }
-        .animation(Motion.state, value: store.httpNote)
-        .onChange(of: place, initial: true) { _, now in
-            // The report changed. The fields follow it unless the person has typed
-            // something else into them and not yet applied it.
-            guard let now else { return }
-            if reported == nil || !moved { typed = now }
-            reported = now
-        }
-        .sheet(isPresented: $askingToken) {
-            TokenSheet { token in Task { await store.replaceHTTPToken(token) } }
-        }
-        .confirmationDialog(L("换一个新的随机令牌？", "Replace the token with a new random one?"),
-                            isPresented: $confirmingNew) {
-            Button(L("重新生成", "Replace"), role: .destructive) { Task { await store.replaceHTTPToken(nil) } }
-        } message: {
-            Text(L("现在的令牌立即失效，客户端要用新令牌重新登记。",
-                   "The token in use stops working at once; clients must be registered again with the new one."))
-        }
-    }
-}
-
-/// A token of the user's own, typed here and handed to the engine on its stdin. It
-/// is held only while this sheet is open.
-struct TokenSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let use: (String) -> Void
-    @State private var token = ""
-    @State private var shown = false
-
-    /// What was typed, less the blanks and the newline a paste brings along.
-    private var entered: String { token.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    var body: some View {
-        let problem = HTTPStatus.tokenProblem(entered)
-        VStack(alignment: .leading, spacing: 12) {
-            Text(L("自定义令牌", "Your Own Token")).font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.text)
-            Text(L("\(HTTP.tokenLengths.lowerBound) 到 \(HTTP.tokenLengths.upperBound) 个字符：字母、数字和 - . _ ~ + /。越长越随机越好。现在的令牌立即失效。",
-                   "\(HTTP.tokenLengths.lowerBound) to \(HTTP.tokenLengths.upperBound) characters: letters, digits and - . _ ~ + /. Long and random is best. The token in use stops working at once."))
-                .font(.system(size: 12)).foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
-                Group {
-                    if shown {
-                        TextField(L("令牌", "Token"), text: $token)
-                    } else {
-                        SecureField(L("令牌", "Token"), text: $token)
-                    }
-                }
-                .field()
-                .font(Theme.mono)
-                Button(shown ? L("隐藏", "Hide") : L("显示", "Show")) { shown.toggle() }.buttonStyle(.pill)
-            }
-            Text(entered.isEmpty ? " " : (problem ?? L("可以用。", "This one will do.")))
-                .font(.system(size: 11.5))
-                .foregroundStyle(problem == nil ? Theme.green : Theme.amber)
-            HStack {
-                Spacer()
-                Button(L("取消", "Cancel")) { dismiss() }
-                    .buttonStyle(.pillLarge).keyboardShortcut(.cancelAction)
-                Button(L("使用", "Use It")) {
-                    use(entered)
-                    dismiss()
-                }
-                .buttonStyle(PillButtonStyle(prominent: true, large: true))
-                .keyboardShortcut(.defaultAction)
-                .disabled(problem != nil)
-            }
-        }
-        .padding(20)
-        .frame(width: 460)
-        .background(Theme.sheet)
     }
 }

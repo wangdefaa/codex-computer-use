@@ -201,6 +201,7 @@ enum Headless {
         checkPictureInPicture(in: store.statePath, check)
         checkDockIcon(check)
         await checkHTTP(in: store.statePath, check)
+        checkAccess(store, check)
 
         // Manage operations work without the cua binary; only the CLI error is set.
         let keptLocator = Engine.locator
@@ -226,6 +227,104 @@ enum Headless {
 
         print(failed.isEmpty ? "selftest passed" : "selftest FAILED: \(failed)")
         return failed.isEmpty
+    }
+
+    /// The permission marks: what is read off the log, where the listener's log is
+    /// shown, and that every page has its place in the sidebar.
+    private static func checkAccess(_ store: Store, _ report: (String, Bool, String) -> Void) {
+        func check(_ label: String, _ passed: Bool, _ detail: String = "") { report(label, passed, detail) }
+        // As the store keeps them: newest first.
+        func read(_ lines: [String]) -> ServiceAccess {
+            ServiceAccess.read(lines.enumerated()
+                .compactMap { AuditRecord(line: Substring($0.element), number: $0.offset) }.reversed())
+        }
+        func line(_ hour: Int, _ rest: String) -> String {
+            "{\"ts\": \"2026-11-30T\(String(format: "%02d", hour)):00:00Z\", \(rest)}"
+        }
+        func at(_ hour: Int) -> Date? {
+            ISO8601DateFormatter().date(from: "2026-11-30T\(String(format: "%02d", hour)):00:00Z")
+        }
+        let click = "\"event\": \"action\", \"tool\": \"click\", \"app\": \"com.apple.TextEdit\""
+        let turnedAway = "\"event\": \"refused\", \"tool\": \"get_app_state\", \"app\": \"TextEdit\", "
+            + "\"reason\": \"Computer Use service error: permissions are not granted (-10009)\""
+        let offList = "\"event\": \"refused\", \"tool\": \"click\", \"app\": \"Notes\", "
+            + "\"reason\": \"Notes is not on the allow list\""
+        check("with nothing in the log, whether the service has its permissions is unknown", read([]) == .unknown)
+        check("an action the service carried out says it has them, as of then",
+              read([line(8, click)]) == .granted(at(8)) && at(8) != nil, "\(read([line(8, click)]))")
+        check("a call turned away for want of them says it has not, and the newer of the two is what counts",
+              read([line(8, click), line(9, turnedAway)]) == .denied(at(9))
+                && read([line(9, turnedAway), line(10, click)]) == .granted(at(10)),
+              "\(read([line(8, click), line(9, turnedAway)])) \(read([line(9, turnedAway), line(10, click)]))")
+        check("the code alone or the words alone are enough, in any case",
+              read([line(8, "\"event\": \"refused\", \"tool\": \"click\", \"reason\": \"error -10009\"")]) == .denied(at(8))
+                && read([line(8, "\"event\": \"refused\", \"tool\": \"click\", \"reason\": \"Permissions Are Not Granted\"")]) == .denied(at(8)))
+        check("a refusal for another reason says nothing either way",
+              read([line(8, offList)]) == .unknown && read([line(8, click), line(9, offList)]) == .granted(at(8)))
+        let focused = "\"event\": \"action\", \"tool\": \"focus_app\", \"app\": \"com.apple.TextEdit\""
+        let letThrough = "\"event\": \"app_authorised\", \"app\": \"com.apple.TextEdit\", \"display_name\": \"TextEdit\""
+        let stale = "\"event\": \"refused\", \"tool\": \"click\", \"app\": \"TextEdit\", "
+            + "\"reason\": \"-10005: 99999 is an invalid element ID\""
+        check("what the service did not do says nothing: focus_app, a browser action, an approval",
+              read([line(8, focused),
+                    line(9, "\"event\": \"browser_action\", \"tool\": \"browser_click\", \"host\": \"example.com\""),
+                    line(10, "\"event\": \"approval\", \"target\": \"com.apple.TextEdit\", \"answer\": \"always\"")]) == .unknown)
+        check("an app let through with no refusal after it was read: that counts, and clears an older refusal",
+              read([line(8, letThrough)]) == .granted(at(8))
+                && read([line(7, turnedAway), line(8, letThrough)]) == .granted(at(8))
+                && read([line(8, letThrough), line(9, letThrough), line(10, stale)]) == .granted(at(8)),
+              "\(read([line(8, letThrough)])) \(read([line(7, turnedAway), line(8, letThrough)]))")
+        check("let through and then refused, or let through only to be opened, says nothing; refused for want of them says no",
+              read([line(8, letThrough), line(9, stale)]) == .unknown
+                && read([line(8, letThrough), line(9, focused)]) == .unknown
+                && read([line(8, letThrough), line(9, turnedAway)]) == .denied(at(9)),
+              "\(read([line(8, letThrough), line(9, stale)])) \(read([line(8, letThrough), line(9, focused)]))")
+        check("words that are the caller's or a browser tool's are not taken for the service's",
+              read([line(8, "\"event\": \"refused\", \"tool\": \"get_app_state\", \"app\": \"permissions are not granted (-10009)\", "
+                            + "\"reason\": \"Computer Use service could not resolve app 'permissions are not granted (-10009)': "
+                            + "Invalid app: permissions are not granted (-10009)\"")]) == .unknown
+                && read([line(8, "\"event\": \"refused\", \"tool\": \"browser_click\", \"host\": \"example.com\", "
+                              + "\"reason\": \"permissions are not granted (-10009)\"")]) == .unknown)
+        check("unknown says why: nothing to go by yet, or the log is off; a refusal says what else it can be",
+              ServiceAccess.unknown.note(logging: true) != ServiceAccess.unknown.note(logging: false)
+                && ServiceAccess.denied(nil).note(logging: true).contains(L("重装启动代理", "reinstall the launch agent"))
+                && ServiceAccess.granted(nil).word != ServiceAccess.denied(nil).word)
+
+        // The same through the store, from the log on disk: the overview says so
+        // while the service is without them, and stops once an action goes through.
+        func append(_ text: String) {
+            let descriptor = open(store.auditPath, O_WRONLY | O_APPEND | O_CREAT, 0o600)
+            guard descriptor >= 0 else { return }
+            let bytes = Array((text + "\n").utf8)
+            _ = bytes.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }
+            close(descriptor)
+            store.reloadAudit()
+        }
+        // Newer than anything already there, a run before this one included.
+        store.reloadAudit()
+        let newest = max(Date(), store.records.first?.time ?? .distantPast)
+        let later = ISO8601DateFormatter().string(from: newest.addingTimeInterval(60))
+        append("{\"ts\": \"\(later)\", \(turnedAway)}")
+        let denied = store.serviceAccess
+        let warned = store.attention.contains { $0.id == "access" && $0.page == .status }
+        let muchLater = ISO8601DateFormatter().string(from: newest.addingTimeInterval(120))
+        append("{\"ts\": \"\(muchLater)\", \(click)}")
+        check("the store reads it off the log on disk, and the overview warns only while the service is without them",
+              { if case .denied = denied { return true } else { return false } }() && warned
+                && { if case .granted = store.serviceAccess { return true } else { return false } }()
+                && !store.attention.contains { $0.id == "access" },
+              "denied=\(denied) warned=\(warned) now=\(store.serviceAccess)")
+
+        check("the listener's log is shown beside its token, wherever that is; else in the data folder",
+              HTTPPanel.log(beside: "/a b/state/http-token", else: "/x") == "/a b/state/http.log"
+                && HTTPPanel.log(beside: "", else: "/x") == "/x/http.log" && HTTPPanel.log(beside: "", else: "") == "—")
+
+        let listed = Page.groups.flatMap(\.pages)
+        check("every page is in the sidebar once, and HTTP access has a place of its own after Status",
+              listed.count == Page.allCases.count && Set(listed.map(\.rawValue)).count == listed.count
+                && listed.firstIndex(of: .http) == listed.firstIndex(of: .status).map { $0 + 1 }
+                && !Page.http.title.isEmpty && Page.http.title != Page.status.title,
+              "\(listed.map(\.rawValue))")
     }
 
     /// Picture in picture, as far as it goes without a screen to capture: what is
@@ -435,11 +534,11 @@ enum Headless {
         }
 
         // 3. State row wording and tint for all four report shapes.
-        let sNone = StatusView.httpState(nil)
-        let sNotInstalled = StatusView.httpState(HTTPStatus(installed: false, loaded: false, pid: nil))
-        let sNotLoaded = StatusView.httpState(HTTPStatus(installed: true, loaded: false, pid: nil))
-        let sRunning = StatusView.httpState(HTTPStatus(installed: true, loaded: true, state: "running", pid: 4242))
-        let sLoadedNoPid = StatusView.httpState(HTTPStatus(installed: true, loaded: true, state: "spawn scheduled", pid: nil))
+        let sNone = HTTPPanel.state(nil)
+        let sNotInstalled = HTTPPanel.state(HTTPStatus(installed: false, loaded: false, pid: nil))
+        let sNotLoaded = HTTPPanel.state(HTTPStatus(installed: true, loaded: false, pid: nil))
+        let sRunning = HTTPPanel.state(HTTPStatus(installed: true, loaded: true, state: "running", pid: 4242))
+        let sLoadedNoPid = HTTPPanel.state(HTTPStatus(installed: true, loaded: true, state: "spawn scheduled", pid: nil))
         let distinctTints = Theme.faint != Theme.amber && Theme.amber != Theme.green && Theme.faint != Theme.green
         check("HTTP state row wording and tint match all four report shapes",
               distinctTints
@@ -633,6 +732,37 @@ enum Headless {
                 && HTTPStatus(["bind": "nonsense"]).bind == "127.0.0.1",
               "\(reachHere.text) | \(reachWide.text) | \(reachBad.text)")
 
+        // A report asked for before the switch is thrown and answered after it is of
+        // the listener as it was.
+        final class Asked: @unchecked Sendable {
+            private let lock = NSLock()
+            private var count = 0
+            func next() -> Int {
+                lock.lock()
+                defer { lock.unlock() }
+                count += 1
+                return count
+            }
+        }
+        let asked = Asked()
+        let keptReader = Engine.httpStatusReader
+        Engine.httpStatusReader = {
+            guard asked.next() == 1 else {
+                return HTTPStatus(installed: true, loaded: true, state: "running", pid: 7)
+            }
+            Thread.sleep(forTimeInterval: 0.8)
+            return HTTPStatus(installed: false)
+        }
+        resetCalls("ok")
+        let poll = Task { await fakeStore.reloadHTTP() }
+        try? await Task.sleep(for: .milliseconds(200))
+        await fakeStore.setHTTP(true)
+        await poll.value
+        check("a report asked for before the switch was thrown and answered after it does not undo the switch",
+              fakeStore.http?.installed == true && fakeStore.http?.pid == 7 && !fakeStore.commandRunning,
+              "\(String(describing: fakeStore.http))")
+        Engine.httpStatusReader = keptReader
+
         resetCalls("ok")
         Engine.locator = { throw ConsoleEngineError.notFound }
         let missingStore = Store()
@@ -720,7 +850,7 @@ enum Headless {
         // Pages that are longer than the window, drawn whole.
         Preferences.store.set(true, forKey: PiP.enabled)
         for (page, height) in [(Page.overview, 820.0), (.permissions, 1380), (.sites, 1180),
-                               (.guide, 1700), (.status, 1400), (.settings, 1040)] {
+                               (.guide, 1700), (.status, 1400), (.http, 760), (.settings, 1040)] {
             await draw(whole(page), store, NSSize(width: 896, height: height),
                        "\(folder)/\(page.rawValue)-full.png")
         }

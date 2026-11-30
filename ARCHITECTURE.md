@@ -239,8 +239,8 @@ codesign -dv --verbose=2 "$V/bin/node_repl"        # TeamIdentifier 应为 2DC43
 一个 app 和一个文本目录：
 
 - **`CUA Console.app`**：`Contents/MacOS/` 里是界面 `CUAConsole` 和引擎 `cua`，都由 `tools/build-app.sh` 从 `app/` 这个
-  Swift 包构建；`Contents/Resources/skill/` 里是下面那个目录的拷贝。包是签了名的（临时签名；`CUA_SIGN_IDENTITY` 可以换成
-  自己的身份），不带 OpenAI 的任何组件。
+  Swift 包构建；`Contents/Resources/skill/` 里是下面那个目录的拷贝。包只做临时签名，没有公证：
+  浏览器下载的要先去掉隔离标记，`tools/install.sh` 从终端下载就不带。不带 OpenAI 的任何组件。
 - **`skill/codex-computer-use/`**：给 agent 的 `SKILL.md`、`reference/`，和一个十来行的 `bin/cua`（`sh`）。它不是引擎，
   只负责找到引擎再 `exec`：`$CUA_BIN` → 自己所在的 app 包 → `~/Applications` → `/Applications`。所以目录里没有二进制，
   可以软链进 `~/.claude/skills`、可以同步，但要用它得先装 app。
@@ -257,7 +257,7 @@ codesign -dv --verbose=2 "$V/bin/node_repl"        # TeamIdentifier 应为 2DC43
 | 事件流（Record & Replay） | 做过，已删 | 只写进服务缓存文件、不往 socket 推，停止请求的载荷也试不出来                               |
 | 麦克风录音、电脑历史      | 做过，已删 | agent 用不了产出，却多了录音、录屏、删记录的口子                                           |
 | 信息（Messages）          | 没做       | 会读用户短信，隐私风险最大                                                                 |
-| 查询 TCC 权限状态         | 做不了     | 相关请求在这版服务里不可达，只能从动作失败时的`-10009` 推断                              |
+| 查询 TCC 权限状态         | 做不了     | 相关请求在这版服务里不可达；CUA Console 按日志里最近一次操作或 `-10009` 推断             |
 | 虚拟光标                  | 管不了     | 是服务自己画的窗口，排在目标窗口正上方：目标在后台、被别的窗口盖住时就看不见             |
 | 画中画                    | 界面自己做 | 服务里那套要由 Codex 桌面版经 XPC 来画，用不上；CUA Console 拿屏幕录制权限自己采，默认关 |
 

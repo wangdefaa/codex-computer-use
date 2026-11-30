@@ -26,7 +26,7 @@ SkyComputerUseService → 从自身 PATH 解析 codex app-server → 命中 `cua
 | 9  | 不得绕过服务端的 `forbidden` / `denied` | 安全策略失效 |
 | 10 | 运行时（`~/.codex-computer-use/vendor/macos` 和 `macos.previous`）是 OpenAI 的专有二进制：不提交、不随仓库或 Release 发布、不进 `CUA Console.app`（包里的二进制只有本项目构建的 `CUAConsole` 和 `cua`） | 构成再分发 |
 | 11 | 下载的运行时**必须**过 Ed25519 验签：没有跳过的参数，发布源条目不带签名就拒绝 | 装上被篡改的二进制 |
-| 12 | CUA Console（`app/Sources/CUAConsole`）是界面不是引擎：不连服务、不讲 MCP，不自己写策略、审批或运行时——这些在进程内走 `CUAEngine` 的 `Manage.run`、`Vendor.fetch` / `install` / `restore`、`HTTP.status`；要装 LaunchAgent、起服务的（状态页的服务按钮、HTTP 开关）交给包里的 `cua`。`Guard.standIn` 只有 `cua` 设，没设的进程不写 `<state>/bin/codex`、不装 agent。「说明」页只显示接入命令，不替用户登记。显示偏好存 `UserDefaults`，不进策略文件。画中画只读审计日志和屏幕：不向服务或引擎要事件，画面不落盘 | 两套校验漂移 |
+| 12 | CUA Console（`app/Sources/CUAConsole`）是界面不是引擎：不连服务、不讲 MCP，不自己写策略、审批或运行时——这些在进程内走 `CUAEngine` 的 `Manage.run`、`Vendor.fetch` / `install` / `restore`、`HTTP.status`；要装 LaunchAgent、起服务的（状态页的服务按钮、「HTTP 接入」页的开关）交给包里的 `cua`。`Guard.standIn` 只有 `cua` 设，没设的进程不写 `<state>/bin/codex`、不装 agent。「说明」页只显示接入命令，不替用户登记。显示偏好存 `UserDefaults`，不进策略文件。画中画只读审计日志和屏幕：不向服务或引擎要事件，画面不落盘。权限标识同样只读：本 app 的屏幕录制问系统，服务的两项从审计日志推断 | 两套校验漂移 |
 | 13 | 对 `Config.consoleBundleID` 的拒绝写死在授权里、排在本地 deny 之前，不可配置、不可审批 | agent 点管理界面给自己放行 |
 | 14 | 授权弹窗谁来画都不动规则：`CUAConsole --approve` 只回一个答案；锁文件、超时、默认拒绝、审计、写名单、写 `approvals.json` 全在发问的那个 `cua` 进程里。没给出四种回答之一就回落到 `osascript`，不得当成允许 | 界面的毛病变成放行 |
 | 15 | HTTP 传输（`cua --http`）默认关，默认只绑 IPv4 的 `127.0.0.1`。别的地址只在用户自己给出时才绑（`--bind` / `CUA_HTTP_BIND` / 管理界面；IPv4 字面量，`0.0.0.0` 是全部），从不绑 IPv6，agent 和测试不替用户改。每个请求：`Host` 恰好是「这条连接落在的地址:<端口>」（数字对数字，不认 `localhost` 和任何域名）、没有 `Origin`、带对的令牌，按 `HTTP.inspectHead` 的顺序判，不回 `Access-Control-*`。令牌只在 `<state>/http-token`（0600），不进 plist、参数、环境、日志、审计、任何输出；用户自定的从标准输入进来（`--set-http-token`），16–256 个字符。和 stdio 同一份分发，策略、弹窗、审计都在这个进程里；请求里的东西不进日志，被拒的只记计数 | 网页或别的进程能驱动这台 Mac；令牌泄露 |
@@ -51,10 +51,11 @@ skill/codex-computer-use/   给 agent 的技能目录，只有文本
   bin/cua                   启动脚本（sh）：$CUA_BIN → 所在的 app 包 → ~/Applications → /Applications，然后 exec
   SKILL.md、reference/      给 agent 的说明
 tools/build-app.sh          构建 app/build/CUA Console.app：两个二进制 + 技能目录，临时签名
-tests/smoke.py              冒烟测试：离线部分（--offline：回放、启动脚本、HTTP），加上经真实服务的 MCP、命令行、常驻进程
+tools/install.sh            终端安装（sh）：从 Release 下载、对 SHA-256、整份替换；README 那条 curl 跑的就是它
+tests/smoke.py              冒烟测试：离线部分（--offline：回放、启动脚本、安装脚本、HTTP），加上经真实服务的 MCP、命令行、常驻进程
 tests/reference/            Python 引擎当时的回答，回放的基准（22 个 JSON）
 tests/http_transport.py     HTTP 传输经真实套接字的测试
-.github/workflows/          ci.yml（推送 / PR）、release.yml（v* 标签：打包发 Release）
+.github/workflows/          ci.yml（推送 / PR）、release.yml（v* 标签：发 CUA-Console.zip、校验和、install.sh）
 ARCHITECTURE.md             原理与流程
 FINDINGS.md                 实测记录：动手前查，测到新的往里记
 LICENSE / SECURITY.md       MIT 许可 / 漏洞报告和 HTTP 传输防不住的事
@@ -67,7 +68,7 @@ swift build --package-path app -c release                              # cua 和
 CUA="$(swift build --package-path app -c release --show-bin-path)/cua"
 S="$(mktemp -d)"                                                       # 测试一律用临时状态目录
 CUA_MCP_STATE_DIR="$S" CUA_MCP_POLICY="$S/policy.json" "$CUA" --selftest   # 引擎自己的逻辑，不碰服务
-python3 tests/smoke.py --offline --cua "$CUA"                          # 回放 + 启动脚本 + HTTP（CI 跑的就是这些）
+python3 tests/smoke.py --offline --cua "$CUA"                          # 回放 + 启动脚本 + 安装脚本 + HTTP（CI 跑的就是这些）
 python3 tests/http_transport.py "$CUA"                                 # 只跑 HTTP 那部分；加 --wide 才在 0.0.0.0 和本机网卡地址上各听几秒
 python3 tests/smoke.py --state com.apple.TextEdit --screenshots image --cua "$CUA"   # 端到端
 python3 tests/smoke.py --type com.apple.TextEdit --cua "$CUA"          # 加测 type_text（会往焦点元素里打字）
@@ -101,8 +102,11 @@ APP="$HOME/Applications/CUA Console.app/Contents/MacOS/cua"            # 装好�
 - 画中画的面板和阴影不用权限就能看：`CUAConsole --pip-look DIR` 把真面板显示约两秒（画面是自己画的），把自己这两个
   窗口读回来写成 `look.png`，`look.json` 里是两个窗口的位置、层次和阴影几处的深浅。
 - 画中画的采集离屏验不了：`open -n -W -a "$PWD/app/build/CUA Console.app" --args --pip-probe DIR [BUNDLE-ID]` 报权限、
-  帧数和小药丸数（FINDINGS「管理界面」）。每次构建后屏幕录制权限都要重新给，除非用 `CUA_SIGN_IDENTITY` 签——所以**先测再改**：
+  帧数和小药丸数（FINDINGS「管理界面」）。每次构建后屏幕录制权限都要重新给（临时签名跟着二进制变）——所以**先测再改**：
   有权限的那份构建还在时把要测的测完，并且别顺手 `--install`，那会把用户授过权的那份换掉。
+- 安装脚本只对着临时目录里摆成 Release 样子的文件测（`CUA_INSTALL_FROM=file://…`），目的地一律用 `CUA_INSTALL_DIR` 给，
+  `HOME` 里放一份假的 app（脚本万一不认目的地，落到的是它）。要看「没给时装到哪」，只用那份必被拒的发布（校验和不对、
+  包里也没有 app），`PATH` 前面再垫一层会失败的 `mv` / `cp` / `ditto` / `mkdir`，读报错里的路径。
 - 授权弹窗的回归不弹真窗口：`cua --selftest` 用一个假的 console 脚本测四种回答、乱答、崩溃、超时、锁、回落，系统弹窗
   换成一个闭包。
 - **HTTP 测试只听 `127.0.0.1`**：听到外面的那几项要 `--wide` 才跑（随机令牌、空策略、几秒），系统防火墙开着时自动跳过，
@@ -112,8 +116,9 @@ APP="$HOME/Applications/CUA Console.app/Contents/MacOS/cua"            # 装好�
 - 换运行时版本：`"$APP" --fetch-vendor latest --force` → 冒烟 → 通过后把版本号加进 `Vendor.verifiedVersions`
   （不行就 `--restore-vendor`）。
 - **CI**：`ci.yml`（推送 / PR）在 `macos-15` 上构建 app，用包里的那份 `cua` 跑 `--selftest` 和 `/usr/bin/python3`（3.9，测试
-  支持的最低版本）下的 `smoke.py --offline`，再跑界面自检、验签名；`release.yml` 在推 `v*` 标签时核对标签等于 `Config.version`，再把 app 的 zip
-  发到 Release。两个文件**还没在 GitHub 上跑过**。服务、运行时、TCC 在 CI 上都没有，端到端只能在本机跑。
+  支持的最低版本）下的 `smoke.py --offline`，再跑界面自检、验签名；`release.yml` 在推 `v*` 标签时核对标签等于 `Config.version`、
+  `install.sh` 指的是本仓库，拿打好的 zip 走一遍安装脚本，再把 zip、校验和、`install.sh` 发到 Release（文件名固定，
+  `releases/latest/download/` 才取得到）。两个文件**还没在 GitHub 上跑过**。服务、运行时、TCC 在 CI 上都没有，端到端只能在本机跑。
 
 ## 4. 坑（都踩过，别再踩）
 
@@ -191,7 +196,7 @@ APP="$HOME/Applications/CUA Console.app/Contents/MacOS/cua"            # 装好�
 - **状态目录别放太深**：`<state>/daemon.sock` 超过 103 字节就没有常驻进程，`--call` 悄悄变成一次性的，服务每次调用完
   就退出（它画的光标也跟着没了）。要服务留着，用一个开着的 MCP 会话。
 - **测试不真跑会动用户环境的命令**：`--remove-agent`、`--install-http`、`--remove-http`（label 是全局的，换了 HOME 动的也是
-  用户那个）、对真实目录的 `--fetch-vendor` / `--install-vendor` / `--restore-vendor`、连真实扩展 host 的 `browser_*`。
+  用户那个）、不带 `CUA_INSTALL_DIR` 的 `tools/install.sh`（会换掉 `~/Applications` 或 `/Applications` 里那份）、对真实目录的 `--fetch-vendor` / `--install-vendor` / `--restore-vendor`、连真实扩展 host 的 `browser_*`。
   只比「会做什么」（`--debug-dump`）和临时目录里的结果；`vendor-*` 的 dump 只肯写临时目录。
 - **测试文件别叫 `tests/http.py`**：跑 `tests/smoke.py` 时 `tests/` 在 `sys.path` 最前，它会顶掉标准库的 `http` 包。
 - **测试里起引擎，`HOME` 也换成临时的**：审批锁在 `~/Library/Caches/codex-computer-use/approval.lock`，本机所有引擎都认它。

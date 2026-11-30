@@ -11,14 +11,11 @@
 # Updating the app updates the engine. It never carries the OpenAI runtime; the
 # app fetches that onto the Mac through CUAEngine (or `cua --fetch-vendor`).
 #
-# The bundle is signed ad hoc, which is enough to run it on the Mac that built it.
-# Handing it to someone else takes a Developer ID signature and notarization.
-#
-# macOS ties a permission (Screen Recording, for picture in picture) to the
-# signature, and an ad hoc one changes with every build, so the permission has to be
-# given again after each. CUA_SIGN_IDENTITY names a signing identity of yours to
-# sign with instead (as `security find-identity -v -p codesigning` lists it); the
-# permission then holds across builds.
+# The bundle is signed ad hoc, which is enough to run it. macOS checks a permission
+# (Screen Recording, for picture in picture) against the signature, and an ad hoc
+# one is the hash of one build: that permission has to be given again after each.
+# Opening a copy a browser downloaded without a warning takes a Developer ID
+# signature and notarization; tools/install.sh gets around it from the terminal.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -66,9 +63,9 @@ else
 fi
 rm -rf "$(dirname "$iconset")"
 
-identity="${CUA_SIGN_IDENTITY:--}"
-codesign --force --sign "$identity" "$bundle/Contents/MacOS/cua"
-codesign --force --sign "$identity" "$bundle"
+# The engine first, then the bundle around it.
+codesign --force --sign - "$bundle/Contents/MacOS/cua"
+codesign --force --sign - "$bundle"
 codesign --verify --deep --strict "$bundle"
 echo "built $bundle (v$version)"
 

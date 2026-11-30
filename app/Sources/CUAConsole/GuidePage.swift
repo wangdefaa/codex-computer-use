@@ -12,14 +12,6 @@ struct GuideView: View {
         store.engine?.location.skillFolder ?? "<…>/CUA Console.app/Contents/Resources/skill/codex-computer-use"
     }
     private var cua: String { Engine.quoted(binary) }
-    private var httpURL: String {
-        guard let url = store.http?.url, !url.isEmpty else { return HTTPStatus.defaultURL }
-        return url
-    }
-    private var httpTokenFile: String {
-        guard let file = store.http?.tokenFile, !file.isEmpty else { return HTTPStatus.defaultTokenFile }
-        return file
-    }
 
     var body: some View {
         SettingsPage(.guide) {
@@ -59,6 +51,12 @@ struct GuideView: View {
     private var permissions: some View {
         GuideStep(number: 2, title: L("授予系统权限", "Grant the System Permissions")) {
             Text(L("把辅助功能和屏幕录制授予「\(store.serviceName)」，不是这个 app。", "Grant Accessibility and Screen Recording to \(store.serviceName), not to this app."))
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Tag(store.serviceAccess.word, tint: Theme.access(store.serviceAccess))
+                Text(store.serviceAccess.note(logging: store.saved.auditEnabled))
+                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 Button(L("辅助功能设置", "Accessibility Settings")) {
                     open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
@@ -89,9 +87,9 @@ struct GuideView: View {
                 CommandBlock(text: "{ \"mcpServers\": { \"codex-computer-use\": { \"command\": \(Self.json(binary)) } } }")
             }
             GuideChoice(title: "MCP · HTTP",
-                        note: L("先在「状态」页打开 HTTP 接入。令牌会写进客户端的配置。",
-                                "Turn on HTTP Access on the Status page first. The token is written into the client's configuration.")) {
-                CommandBlock(text: HTTPStatus.command(url: httpURL, tokenFile: httpTokenFile))
+                        note: L("给按网址登记的客户端用。开关和登记命令都在那一页。",
+                                "For clients that register a server by URL. The switch and the command are on that page.")) {
+                Button(L("HTTP 接入…", "HTTP Access…")) { store.page = .http }.buttonStyle(.pill)
             }
             GuideChoice(title: "Skill · Claude Code / Codex",
                         note: L("Codex 把目标换成 ~/.codex/skills/codex-computer-use。", "For Codex the target is ~/.codex/skills/codex-computer-use.")) {

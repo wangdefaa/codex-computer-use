@@ -146,7 +146,7 @@ struct MenuContent: View {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-    case overview, permissions, sites, activity, screenshots, runtime, status, guide, settings
+    case overview, permissions, sites, activity, screenshots, runtime, status, http, guide, settings
     var id: String { rawValue }
 
     struct Group: Identifiable {
@@ -159,7 +159,7 @@ enum Page: String, CaseIterable, Identifiable {
         Group(title: "", pages: [.overview]),
         Group(title: L("权限", "Permissions"), pages: [.permissions, .sites]),
         Group(title: L("记录", "Records"), pages: [.activity, .screenshots]),
-        Group(title: L("系统", "System"), pages: [.runtime, .status, .guide, .settings]),
+        Group(title: L("系统", "System"), pages: [.runtime, .status, .http, .guide, .settings]),
     ]
 
     var title: String {
@@ -171,6 +171,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .screenshots: return L("截图", "Screenshots")
         case .runtime: return L("运行时", "Runtime")
         case .status: return L("状态", "Status")
+        case .http: return L("HTTP 接入", "HTTP Access")
         case .guide: return L("说明", "Guide")
         case .settings: return L("设置", "Settings")
         }
@@ -186,6 +187,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .screenshots: return "photo.on.rectangle"
         case .runtime: return "shippingbox"
         case .status: return "waveform.path.ecg"
+        case .http: return "dot.radiowaves.left.and.right"
         case .guide: return "book"
         case .settings: return "gearshape"
         }
@@ -457,6 +459,7 @@ struct PageView: View {
             case .screenshots: ScreenshotsView()
             case .runtime: RuntimeView()
             case .status: StatusView()
+            case .http: HTTPView()
             case .guide: GuideView()
             case .settings: PreferencesView()
             }

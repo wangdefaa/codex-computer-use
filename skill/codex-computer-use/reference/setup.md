@@ -147,7 +147,7 @@ is refused. What it does not protect against is in the project's SECURITY.md.
 
 `--install-http` again restarts the listener and keeps its port, address and token: run it after
 updating the app, which leaves the old process running. CUA Console has the same switch on its
-Status page; turning that off and on makes a new token.
+HTTP Access page; turning that off and on makes a new token.
 
 Where it listens and what the token is are the user's to choose, never an agent's:
 

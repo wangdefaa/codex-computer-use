@@ -455,8 +455,37 @@
   - **临时签名跟着二进制变，屏幕录制权限跟着失效**（系统设置里看着还开着；源码没动的重新打包 CDHash 不变，权限还在，
     `--install` 拷过去的那份同一个签名，也有），要删掉重新加：先「−」再「+」，
     只拨开关不行——`log show --predicate 'process == "tccd"'` 里是 `Failed to match existing code requirement`。
-    `CUA_SIGN_IDENTITY=<身份> tools/build-app.sh` 用固定的身份签就不会；本机
-    `security find-identity -v -p codesigning` 是 0 个，所以没试过。
+  - **试过用自签名身份签，撤掉了**（2026-11-30 建了又删）：构建只做临时签名，仓库里没有建身份的脚本，也不认
+    `CUA_SIGN_IDENTITY`。当时在临时钥匙串里量到的，留着备查：
+    - `/usr/bin/openssl`（LibreSSL）出的 p12，`security import … -x` 能进；`-x` 之后私钥导不出来。
+    - 自签名的身份 `find-identity -v` 不列，不带 `-v` 列出来并标 `CSSMERR_TP_NOT_TRUSTED`；`codesign` 照样能用它签，
+      `--keychain <文件>` 指的钥匙串不必在搜索列表里。
+    - 两个不同的二进制签出来，designated requirement 一字不差：`identifier "<bundle id>" and certificate leaf = H"<证书
+      SHA-1>"`；临时签名的是 `cdhash H"…"`，换一次构建就对不上。
+    - 代价：钥匙在弹框里选了「始终允许」之后，本机以用户身份运行的任何程序都能用它签，签出来的东西在权限上就是
+      CUA Console。没测到的：权限是不是真的跨构建留下。
+  - **终端安装（`tools/install.sh`）**（2026-11-30，拿本机 `127.0.0.1` 上的文件服务充当 Release，没连 GitHub）：
+    - `curl` 下载的 zip、`ditto -x -k` 解出来的 app 没有任何扩展属性，`com.apple.quarantine` 0 处；经 `open -n -W` 启动
+      没有弹框，自检全过。`spctl -a` 对这份照样是 `rejected`（临时签名）：没有隔离标记，系统就不去评估。
+    - zip 带着标记（手动加的 `0083;…;Safari;`）时，`ditto -x -k` 和 `unzip` 解出来的文件都跟着带上（19 / 18 个）：
+      浏览器下载的那条路绕不开 `xattr`。
+    - 脚本靠 `ps -axo comm=` 判断 app 在不在运行：LaunchServices 起的 `CUAConsole` 报的就是包里的绝对路径。测试里拿
+      `/bin/sleep` 充当它，要用符号链接：拷出来的系统二进制一启动就被杀（状态 137）。
+    - 换掉 app 不用管常驻进程：二进制变了，`build` 对不上，它回 `stale` 自己退出。HTTP 的监听没有这一层（读代码，
+      没实测），更新后还是旧的那份在跑；脚本在 `ps` 里见到它就提示再跑一次 `--install-http`。
+    - 这台机器上 `mktemp -d` 不看 `TMPDIR`（给不给 `-t` 都落在系统的用户临时目录），脚本自己把 `TMPDIR` 写进模板。
+    - 替换是同一个目录里的两次改名（新的先挪进目的地下的 `.cua-install.*`）：第一版从临时目录直接 `mv`，跨卷时是
+      拷贝，第二步失败或被打断、放回去又失败的话，清理会把唯一一份旧 app 删掉（审查发现，用假的 `mv` 复现过）。
+      现在旧的那份只在新的就位后才删，放不回去就留在原地并报出路径。
+    - 没测的：真的 GitHub 地址（仓库还没有 Release）；替换 `/Applications` 里已有的一份（测试只写临时目录）。
+  - **权限标识**（2026-11-30）：本 app 的屏幕录制是 `CGPreflightScreenCaptureAccess()`，授权后要重开才变。服务的两项
+    查不到（见「CUA 服务」），按审计日志里最近的一条推断：`action`（`focus_app` 不算，那是本机的 `open`）或者后面没跟着
+    `refused` 的 `app_authorised`（读成功了不再写别的）是「可用」；理由里带 `-10009` 的 `refused` 是「未授权」。找不到
+    应用的报错会把调用方给的名字原样带回来，浏览器工具的拒绝来自扩展，这两种不算。「可用」只说明最近一次没被拒，
+    说明不了两项各自有没有；服务不是由启动代理拉起时同样报 `-10009`（ARCHITECTURE.md §1），所以「未授权」的说明里带着
+    「重装启动代理」。本机日志里一条 `-10009` 都没有，「未授权」那一支只在自检里见过。没给权限时服务先查权限还是先认
+    应用没测，测出来是先查权限的话，可以拿一个不存在的应用名做不碰任何应用的探针。
+  - **HTTP 接入单独一页**（2026-11-30）：开关、位置、令牌和登记命令都在那页，「状态」页只留一行状态，「说明」页指过去。
 - **页面上的字越少越好**：页面没有副标题，分区的说明最多一句，行的说明只留取值范围这类非写不可的。侧边栏的名字是
   两个字（「运行时」除外）。
 - **偏好怎么验**：用参数域临时改，不动真的偏好——`CUAConsole -dockIcon hidden`，再看
@@ -664,8 +693,8 @@
   第一个字符放进方括号（`Guard.processPattern`），自检里起一个命令行带着这个匹配式的进程，确认找不到它。
 - **删掉 Python 之后回放还在看基准**：再抽 88 处改动（每个文件 4 处），88 处都红。
 - **秒数太大会崩**：`CUA_HTTP_IDLE=1e300` 在 `Int(seconds)` 上 SIGTRAP，`CUA_DAEMON_IDLE` 早就一样。现在夹到 10⁹ 秒。
-- **离线检查**：`smoke.py --offline` 235 项，含 HTTP 的 44 项（`http_transport.py --wide` 再多 5 项）；`cua --selftest` 543 项；
-  `CUAConsole --selftest` 在空的 `HOME` 下 59 项。224 项的时候量过一遍 23 秒，之后没再量。
+- **离线检查**：`smoke.py --offline` 250 项，含 HTTP 的 44 项（`http_transport.py --wide` 再多 5 项）、安装脚本的 15 项；
+  `cua --selftest` 543 项；`CUAConsole --selftest` 在空的 `HOME` 下 73 项。224 项的时候量过一遍 23 秒，之后没再量。
 - **只剩一个引擎之后经真实服务跑过**（2026-11-29，拼音输入法，TextEdit 在后台、临时文稿）：构建目录里的 `cua`
   `smoke.py --state --paste --type com.apple.TextEdit` 302 项全过；包里的那份 `--state` 243 项全过，服务按带引号的
   `<state>/bin/codex` 找到了路径带空格的 `cua`。
@@ -686,7 +715,8 @@
   `get_app_state` 的 `query` / `max_elements` 在引擎里筛：拿一份另写的 Python 实现对了 6000 棵随机树，逐字一致。
   经真实服务：提示见过（`Invalid app:` 那条）；`query` 在一份临时文稿的 TextEdit 上跑过（自己在后台起的，19 个节点）：
   文件名筛出 3 个，大写的词照样匹配，没匹配的只剩表头和说明行，`max_elements: 5` 给 5 个加一行说明。大树上没量过省多少。
-- **没测的**：GitHub 上的 `ci.yml` / `release.yml`（本机照它的步骤跑过：包里的 `cua` 自检、回放、界面自检、验签名）；
+- **没测的**：GitHub 上的 `ci.yml` / `release.yml`（本机照它的步骤跑过：包里的 `cua` 自检、回放、界面自检、验签名、
+  拿打好的 zip 走安装脚本）；
   ABC 键盘下的 `type_text` 这次没重跑。
 
 ## HTTP 传输

@@ -186,6 +186,7 @@ def main():
     PROGRAM[:] = [cua]
     check_layout()
     check_launcher(cua)
+    check_installer()
     check_host_guard(cua)
     check_native(cua, mode="bless" if args.bless else "replay")
     if not args.no_http:
@@ -631,6 +632,319 @@ def check_launcher(cua):
                   (r_bplist.returncode, b_prog0, r_bstat.returncode, dialog))
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def check_installer():
+    """tools/install.sh against releases laid out in a scratch folder (file://).
+
+    Every run either names its destination or is given a release that must be refused
+    and a PATH on which whatever writes outside the scratch folder fails, so nothing
+    here can reach the real /Applications."""
+    print("== the installer (offline)")
+    script = os.path.join(ROOT, "tools", "install.sh")
+    mode = stat.S_IMODE(os.lstat(script).st_mode)
+    shells = [sh_path for sh_path in ("/bin/sh", "/bin/dash") if os.access(sh_path, os.X_OK)]
+    syntax = [subprocess.run([sh_path, "-n", script], stdin=subprocess.DEVNULL,
+                             capture_output=True, timeout=15).returncode for sh_path in shells]
+    check("tools/install.sh is mode 0755 and passes sh -n and dash -n",
+          mode == 0o755 and len(shells) == 2 and not any(syntax), (oct(mode), shells, syntax))
+
+    app_name = "CUA Console.app"
+    system_path = "/usr/bin:/bin:/usr/sbin:/sbin"
+    work = os.path.realpath(tempfile.mkdtemp(prefix="cua-install-"))
+    aside = os.path.realpath(tempfile.mkdtemp(prefix="cua-install-notes-"))
+    stand_ins = []
+    try:
+        def make_app(parent, mark, version, name=app_name):
+            app = os.path.join(parent, name)
+            _put(os.path.join(app, "Contents", "MacOS", "cua"), "#!/bin/sh\necho %s\n" % mark, 0o755)
+            _put(os.path.join(app, "Contents", "MacOS", "CUAConsole"), "#!/bin/sh\n", 0o755)
+            _put(os.path.join(app, "Contents", "Resources", "note.txt"), mark + "\n")
+            with open(os.path.join(app, "Contents", "Info.plist"), "wb") as fh:
+                plistlib.dump({"CFBundleShortVersionString": version}, fh)
+            return app
+
+        def publish(folder, app, digest=None, line="%s  CUA-Console.zip\n"):
+            os.makedirs(folder)
+            archive = os.path.join(folder, "CUA-Console.zip")
+            subprocess.run(["/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", app, archive],
+                           stdin=subprocess.DEVNULL, check=True, timeout=60)
+            if digest is None:
+                digest = hashlib.sha256(_read(archive)).hexdigest()
+            with open(archive + ".sha256", "wb") as fh:
+                fh.write((line % digest).encode("utf-8"))
+            return digest
+
+        # Laid out as GitHub lays releases out: latest/download and download/<tag>.
+        good = os.path.join(work, "releases")
+        latest_app = make_app(os.path.join(work, "src-latest"), "latest", "9.8.7")
+        pinned_app = make_app(os.path.join(work, "src-pinned"), "pinned", "1.2.3")
+        publish(os.path.join(good, "latest", "download"), latest_app)
+        publish(os.path.join(good, "download", "v1.2.3"), pinned_app)
+        # The sum as another tool would write it: capitals, no name, a DOS line end.
+        shouted = os.path.join(work, "shouted")
+        digest = publish(os.path.join(shouted, "latest", "download"), latest_app)
+        with open(os.path.join(shouted, "latest", "download", "CUA-Console.zip.sha256"), "wb") as fh:
+            fh.write(digest.upper().encode("ascii") + b"\r\n")
+        wrong_sum = os.path.join(work, "wrong-sum")
+        publish(os.path.join(wrong_sum, "latest", "download"), latest_app, digest="0" * 64)
+        no_sum = os.path.join(work, "no-sum")
+        publish(os.path.join(no_sum, "latest", "download"), latest_app, digest="")
+        no_app = os.path.join(work, "no-app")
+        publish(os.path.join(no_app, "latest", "download"),
+                make_app(os.path.join(work, "src-other"), "other", "1.0", name="Other.app"))
+        nothing = os.path.join(work, "nothing")
+        os.makedirs(nothing)
+        # Refused twice over: this one decides where the app would go when nobody says.
+        refused = os.path.join(work, "refused")
+        publish(os.path.join(refused, "latest", "download"),
+                os.path.join(work, "src-other", "Other.app"), digest="0" * 64)
+
+        # The home each run gets holds a copy of its own, so a run that lost track of
+        # where it was told to go would land there, never in /Applications.
+        home = os.path.join(work, "home")
+        home_copy = make_app(os.path.join(home, "Applications"), "mine", "0.1")
+        bare_home = os.path.join(work, "bare home")
+        scratch = os.path.join(work, "tmp")
+        os.makedirs(bare_home)
+        os.makedirs(scratch)
+
+        # Commands to put ahead of the real ones. `guard`: nothing is written outside the
+        # scratch folder. `offline`: asking for a download leaves a note. `clumsy`: mv
+        # fails on the calls it is told to, or does its work and then interrupts the script.
+        guard = os.path.join(work, "guard")
+        for name in ("mv", "cp", "ditto", "mkdir"):
+            _put(os.path.join(guard, name), "#!/bin/sh\nexit 99\n", 0o755)
+        for name, real in (("mktemp", "/usr/bin/mktemp"), ("rm", "/bin/rm")):
+            _put(os.path.join(guard, name),
+                 "#!/bin/sh\ncase \"$*\" in\n    *%s/*) exec %s \"$@\" ;;\nesac\nexit 99\n"
+                 % (shlex.quote(scratch), real), 0o755)
+        offline = os.path.join(work, "offline")
+        asked = os.path.join(aside, "asked")
+        _put(os.path.join(offline, "curl"), "#!/bin/sh\necho asked >> %s\nexit 99\n" % shlex.quote(asked), 0o755)
+        clumsy = os.path.join(work, "clumsy")
+        counted = os.path.join(aside, "moves")
+        _put(os.path.join(clumsy, "mv"),
+             "#!/bin/sh\n"
+             "n=$(cat %(count)s 2>/dev/null || echo 0)\nn=$((n + 1))\necho \"$n\" > %(count)s\n"
+             "case \" ${MV_INTERRUPTS:-} \" in *\" $n \"*) /bin/mv \"$@\"; kill -INT \"$PPID\"; exit 0 ;; esac\n"
+             "case \" ${MV_FAILS:-} \" in *\" $n \"*) echo 'mv: made to fail' >&2; exit 1 ;; esac\n"
+             "exec /bin/mv \"$@\"\n" % {"count": shlex.quote(counted)}, 0o755)
+
+        def install(releases, into=None, args=(), home_dir=home, piped=None, shell="/bin/sh",
+                    ahead=None, extra=None):
+            env = {"PATH": (ahead + ":" if ahead else "") + system_path, "HOME": home_dir,
+                   "TMPDIR": scratch, "CUA_INSTALL_FROM": "file://" + releases}
+            if into is not None:
+                env["CUA_INSTALL_DIR"] = into
+            env.update(extra or {})
+            if piped is None:
+                cmd, data = [script] + list(args), b""
+            else:
+                cmd, data = [shell, "-s", "--"] + list(args), piped
+            return subprocess.run(cmd, env=env, cwd=work, input=data,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+
+        def says(result):
+            return (result.returncode, result.stdout.decode("utf-8", "replace"),
+                    result.stderr.decode("utf-8", "replace"))
+
+        def runs(app):
+            engine = os.path.join(app, "Contents", "MacOS", "cua")
+            if not os.access(engine, os.X_OK):
+                return None
+            done = subprocess.run([engine], stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
+            return done.stdout.decode("utf-8", "replace").strip()
+
+        def end(stand_in):
+            stand_in.kill()
+            stand_in.wait(timeout=5)
+
+        def listed(column, wanted):
+            """Whether ps shows a process whose `column` starts with `wanted`, within five seconds."""
+            deadline = time.time() + 5
+            while time.time() < deadline:
+                lines = subprocess.run(["/bin/ps", "-axo", column + "="], stdin=subprocess.DEVNULL,
+                                       stdout=subprocess.PIPE, timeout=15).stdout.decode("utf-8", "replace")
+                if any(line.startswith(wanted) for line in lines.splitlines()):
+                    return True
+                time.sleep(0.05)
+            return False
+
+        source = _read(script)
+        into = os.path.join(work, "Apps 'here'")
+        installed = os.path.join(into, app_name)
+        elsewhere = _folder_snapshot(home)
+
+        # The way the README runs it: the script on standard input.
+        r = install(good, into, piped=source)
+        check("installer: piped to sh, it puts the latest release where it is told, and only there, and says so",
+              says(r) == (0, "installed %s (v9.8.7)\n" % installed, "")
+              and os.listdir(into) == [app_name]
+              and _folder_snapshot(installed) == _folder_snapshot(latest_app) and runs(installed) == "latest"
+              and _folder_snapshot(home) == elsewhere and os.listdir(scratch) == [],
+              (says(r), os.listdir(scratch)))
+
+        other = os.path.join(work, "by dash")
+        by_dash = says(install(good, other, piped=source, shell="/bin/dash"))
+        dash_no = says(install(wrong_sum, other, piped=source, shell="/bin/dash"))
+        check("installer: dash runs it to the same end, installing and refusing",
+              by_dash == (0, "installed %s (v9.8.7)\n" % os.path.join(other, app_name), "")
+              and _folder_snapshot(other) == _folder_snapshot(into)
+              and dash_no == (1, "", "install: the download does not match its SHA-256; %s is as it was\n"
+                              % os.path.join(other, app_name))
+              and _folder_snapshot(other) == _folder_snapshot(into) and os.listdir(scratch) == [],
+              (by_dash, dash_no))
+
+        _put(os.path.join(installed, "Contents", "Resources", "left-over.txt"), "old\n")
+        r = install(good, into, args=["v1.2.3"])
+        check("installer: a named release replaces the copy that was there, whole",
+              says(r) == (0, "installed %s (v1.2.3)\n" % installed, "")
+              and os.listdir(into) == [app_name]
+              and _folder_snapshot(installed) == _folder_snapshot(pinned_app) and runs(installed) == "pinned"
+              and _folder_snapshot(home) == elsewhere and os.listdir(scratch) == [],
+              (says(r), os.listdir(into), os.listdir(scratch)))
+
+        r = install(shouted, other)
+        check("installer: a sum in capitals, with no name after it and a DOS line end, is still read",
+              says(r) == (0, "installed %s (v9.8.7)\n" % os.path.join(other, app_name), ""), says(r))
+
+        before = _folder_snapshot(work)
+        refusals = []
+        for releases, reason in ((wrong_sum, "the download does not match its SHA-256"),
+                                 (no_sum, "the download does not match its SHA-256"),
+                                 (no_app, "the download does not hold CUA Console.app"),
+                                 (nothing, "could not download file://%s/latest/download/CUA-Console.zip" % nothing)):
+            for target in (into, os.path.join(work, "not made")):
+                code, out, err = says(install(releases, target))
+                wanted = "install: %s; %s is as it was\n" % (reason, os.path.join(target, app_name))
+                refusals.append((code, out, err.endswith(wanted), err))
+        check("installer: a wrong or missing checksum, a wrong archive, a failed download change nothing and say so",
+              all(code == 1 and out == "" and ok for code, out, ok, _ in refusals)
+              and _folder_snapshot(work) == before, refusals)
+
+        os.chmod(into, 0o555)
+        try:
+            locked = says(install(good, into))
+        finally:
+            os.chmod(into, 0o755)
+        check("installer: a folder it may not write keeps the copy it has",
+              locked[0] == 1 and locked[1] == ""
+              and locked[2].endswith("install: could not write in %s; %s is as it was\n" % (into, installed))
+              and _folder_snapshot(work) == before, locked)
+
+        nested = [says(install(good, target)) for target in (installed, installed + "/")]
+        check("installer: told to go into the app itself, it refuses",
+              all(n == (2, "", "install: CUA_INSTALL_DIR is the folder the app goes into, not the app\n")
+                  for n in nested) and _folder_snapshot(work) == before, nested)
+
+        usages = [says(install(good, into, args=bad, ahead=offline))
+                  for bad in (["1.2.3"], ["v"], ["v1.2.3;x"], ["v1.2\n3"], ["v1.2.3/../.."], ["-x"],
+                              ["latest", "v1.2.3"])]
+        unasked = not os.path.exists(asked)
+        reaches = says(install(good, into, ahead=offline))
+        check("installer: anything but one release tag is refused before a download",
+              all(u == (2, "", "usage: install.sh [vX.Y.Z]\n") for u in usages)
+              and _folder_snapshot(work) == before and unasked and reaches[0] == 1 and os.path.exists(asked),
+              (usages, unasked, reaches))
+
+        # Nobody says where: the copy the launcher would run, else /Applications.
+        _, _, with_err = says(install(refused, ahead=guard))
+        _, _, bare_err = says(install(refused, home_dir=bare_home, ahead=guard))
+        system_wide = ("/Applications" if os.access("/Applications", os.W_OK)
+                       else os.path.join(bare_home, "Applications"))
+        check("installer: left to itself it goes for the copy in ~/Applications, else /Applications",
+              with_err.endswith("install: the download does not match its SHA-256; %s is as it was\n" % home_copy)
+              and bare_err.endswith("install: the download does not match its SHA-256; %s is as it was\n"
+                                    % os.path.join(system_wide, app_name))
+              and _folder_snapshot(work) == before and os.listdir(bare_home) == [],
+              (with_err, bare_err))
+
+        # The swap is two moves (the script's second and third). The last one failing, or
+        # an interrupt once the old copy is out of the way, puts that copy back.
+        def clumsily(**how):
+            if os.path.exists(counted):
+                os.unlink(counted)
+            return says(install(good, into, ahead=clumsy, extra=how))
+
+        failed = clumsily(MV_FAILS="3")
+        failed_left = _folder_snapshot(work) == before
+        interrupted = clumsily(MV_INTERRUPTS="2")
+        interrupted_left = _folder_snapshot(work) == before
+        check("installer: stopped between the two moves of the swap, it puts the old copy back",
+              failed[0] == 1 and failed[1] == ""
+              and failed[2].endswith("install: could not put the app in place; %s is as it was\n" % installed)
+              and failed_left and interrupted[0] == 1 and interrupted[1] == "" and interrupted_left,
+              (failed, failed_left, interrupted, interrupted_left))
+
+        # Putting it back fails too: the old copy is kept where it is and named.
+        stranded = clumsily(MV_FAILS="3 4")
+        named = stranded[2].rstrip("\n").split("\n")[-1]
+        kept = named[len("install: the copy that was installed is now "):]
+        kept_whole = (named.startswith("install: the copy that was installed is now " + into + "/.cua-install.")
+                      and _folder_snapshot(kept) == _folder_snapshot(pinned_app))
+        if kept_whole:
+            os.rename(kept, installed)
+            shutil.rmtree(os.path.dirname(kept))
+        check("installer: when it cannot even put it back, the old copy is kept and its place is told",
+              stranded[0] == 1 and stranded[1] == "" and kept_whole and _folder_snapshot(work) == before,
+              stranded)
+
+        # A running app shows up in ps by the path it was started from. A link, because
+        # a copy of a system binary is killed as it starts.
+        console = os.path.join(installed, "Contents", "MacOS", "CUAConsole")
+        if os.path.lexists(console):
+            os.unlink(console)
+        os.makedirs(os.path.dirname(console), exist_ok=True)
+        os.symlink("/bin/sleep", console)
+        by_link = os.path.join(work, "a link")
+        os.symlink(into, by_link)
+        before = _folder_snapshot(work)
+        stand_ins.append(subprocess.Popen([console, "60"], stdin=subprocess.DEVNULL,
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        seen = listed("comm", console)
+        told = [says(install(good, spelt))
+                for spelt in (into, into + "/", os.path.join(work, ".", "Apps 'here'") + "//", by_link,
+                              "Apps 'here'")]
+        check("installer: it does not replace an app that is running, however the folder is spelt",
+              seen and all(t == (1, "", "install: quit CUA Console first; %s is as it was\n" % installed)
+                           for t in told)
+              and _folder_snapshot(work) == before, (seen, told))
+        end(stand_ins.pop())
+
+        # An HTTP listener of the copy that was there: its command line begins with the
+        # engine's path and --http.
+        engine = os.path.join(installed, "Contents", "MacOS", "cua")
+        stand_ins.append(subprocess.Popen([engine + " --http", "-c", "read line; :"], executable="/bin/sh",
+                                          stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                          stderr=subprocess.DEVNULL))
+        heard = listed("command", engine + " --http")
+        r = install(good, into)
+        check("installer: it says so when an HTTP listener is still the engine it replaced",
+              heard and says(r) == (0, "installed %s (v9.8.7)\n"
+                                       "HTTP access is still served by the engine that was replaced. To restart it:\n"
+                                       "  \"%s\" --install-http\n" % (installed, engine), "")
+              and runs(installed) == "latest", (heard, says(r)))
+        end(stand_ins.pop())
+
+        # Cut short on the way down the pipe, it must not run half of itself. The third
+        # cut has every step up to the report in it; the last ends inside the call.
+        fresh = os.path.join(work, "cut short")
+        lines = source.splitlines(True)
+        cuts = [b"".join(lines[:-1]), source[:len(source) // 2]]
+        cuts += [source[:source.index(mark) + more]
+                 for mark, more in ((b"main() {", 400), (b'    version="$(', 0)) if mark in source]
+        cuts.append(b"".join(lines[:-1]) + b"{ main")
+        results = [says(install(good, fresh, piped=cut)) for cut in cuts]
+        check("installer: a script cut short installs nothing",
+              len(cuts) == 5 and lines[-1].startswith(b'{ main "$@"; }') and not os.path.exists(fresh)
+              and all(out == "" for _, out, _ in results) and os.listdir(scratch) == [], results)
+    finally:
+        for stand_in in stand_ins:
+            stand_in.kill()
+        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(aside, ignore_errors=True)
 
 
 def check_host_guard(cua):

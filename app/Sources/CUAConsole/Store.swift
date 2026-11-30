@@ -51,6 +51,8 @@ final class Store {
 
     var approvals: [Approval] = []
     var records: [AuditRecord] = []
+    /// Whether the service has its two system permissions, as far as the log tells.
+    private(set) var serviceAccess = ServiceAccess.unknown
     var screenshots: [URL] = []
     var status: [String: Any] = [:]
     var http: HTTPStatus?
@@ -310,6 +312,7 @@ final class Store {
             let (left, right) = ($0.time ?? .distantPast, $1.time ?? .distantPast)
             return left == right ? $0.id > $1.id : left > right
         }
+        serviceAccess = ServiceAccess.read(records)
     }
 
     func reloadScreenshots() {
@@ -328,7 +331,18 @@ final class Store {
         statusLoading = true
         defer { statusLoading = false }
         if let report = try? await Engine.manage("status") { status = report }
-        http = await Engine.httpStatus()
+        let turn = httpTurn
+        let report = await Engine.httpStatus()
+        if turn == httpTurn { http = report }
+    }
+
+    /// The HTTP listener alone, for the page that shows nothing else.
+    func reloadHTTP() async {
+        guard !commandRunning else { return }
+        let turn = httpTurn
+        let report = await Engine.httpStatus()
+        guard turn == httpTurn, !commandRunning else { return }
+        http = report
     }
 
     /// Run a command whose output is meant to be read, then refresh the status.
@@ -385,12 +399,16 @@ final class Store {
     /// line of news, or why it failed.
     private(set) var httpNote = ""
     private(set) var httpFailed = false
+    /// Counts the commands that change the listener: a report asked for before one
+    /// and answered after it is of the listener as it was, and is dropped.
+    @ObservationIgnored private var httpTurn = 0
 
     private func runHTTP(_ arguments: [String], input: Data? = nil, using engine: Engine,
                          done: String = "") async {
         commandOutput = ""
         httpNote = ""
         httpFailed = false
+        httpTurn += 1
         defer { commandRunning = false }
         var said = done
         do {
@@ -520,6 +538,11 @@ final class Store {
         if let runtime, !runtime.installed {
             items.append(Attention(id: "runtime", level: .problem, page: .runtime, text:
                 L("还没有安装运行时。", "No runtime is installed yet.")))
+        }
+        if case .denied = serviceAccess {
+            items.append(Attention(id: "access", level: .problem, page: .status, text:
+                L("最近一次调用被拒：「\(serviceName)」没有系统权限。",
+                  "The last call was refused: \(serviceName) lacks its system permissions.")))
         }
         if approvalPending {
             items.append(Attention(id: "pending", level: .info, text:
