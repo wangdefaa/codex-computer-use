@@ -34,6 +34,7 @@ enum ApprovalPrompt {
     private static func present(_ request: PromptRequest) {
         let application = NSApplication.shared
         application.setActivationPolicy(.accessory)
+        Preferences.applyAppearance(to: application)
         let model = PromptModel(request: request) { answer in finish(answer) }
         let hosting = NSHostingView(rootView: PromptView(model: model))
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 440, height: 380),

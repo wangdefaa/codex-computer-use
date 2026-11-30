@@ -561,6 +561,13 @@ struct HTTPStatus: Equatable, Sendable {
         "claude mcp add --transport http --scope user codex-computer-use \(Engine.quoted(url)) "
             + "--header \"Authorization: Bearer $(cat \(Engine.quoted(tokenFile)))\""
     }
+
+    /// That command for the listener as it is, or as it would be when turned on.
+    static func command(for status: HTTPStatus?) -> String {
+        let url = status.map(\.url).flatMap { $0.isEmpty ? nil : $0 } ?? defaultURL
+        let file = status.map(\.tokenFile).flatMap { $0.isEmpty ? nil : $0 } ?? defaultTokenFile
+        return command(url: url, tokenFile: file)
+    }
 }
 
 // MARK: system permissions

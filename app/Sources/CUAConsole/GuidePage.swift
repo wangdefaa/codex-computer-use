@@ -59,10 +59,10 @@ struct GuideView: View {
             }
             HStack {
                 Button(L("辅助功能设置", "Accessibility Settings")) {
-                    open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+                    Grant.open(.accessibility, for: [Grant.service(store.runtime, name: store.serviceName)])
                 }
                 Button(L("屏幕录制设置", "Screen Recording Settings")) {
-                    open("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+                    Grant.open(.screenRecording, for: [Grant.service(store.runtime, name: store.serviceName)])
                 }
                 Button(L("检查服务…", "Check the Service…")) { store.page = .status }
             }
@@ -87,9 +87,14 @@ struct GuideView: View {
                 CommandBlock(text: "{ \"mcpServers\": { \"codex-computer-use\": { \"command\": \(Self.json(binary)) } } }")
             }
             GuideChoice(title: "MCP · HTTP",
-                        note: L("给按网址登记的客户端用。开关和登记命令都在那一页。",
-                                "For clients that register a server by URL. The switch and the command are on that page.")) {
-                Button(L("HTTP 接入…", "HTTP Access…")) { store.page = .http }.buttonStyle(.pill)
+                        note: store.http?.installed == true
+                            ? L("给按网址登记的客户端用，已开启。端口和令牌在", "For clients that register a server by URL. It is on; its port and token are on ")
+                            : L("给按网址登记的客户端用。默认关着，先到", "For clients that register a server by URL. Off by default: turn it on on "),
+                        link: L("「HTTP」页", "the HTTP page"),
+                        after: store.http?.installed == true ? L("。", ".") : L("打开。", " first.")) {
+                store.page = .http
+            } content: {
+                CommandBlock(text: HTTPStatus.command(for: store.http))
             }
             GuideChoice(title: "Skill · Claude Code / Codex",
                         note: L("Codex 把目标换成 ~/.codex/skills/codex-computer-use。", "For Codex the target is ~/.codex/skills/codex-computer-use.")) {
@@ -148,10 +153,6 @@ struct GuideView: View {
         }
     }
 
-    private func open(_ address: String) {
-        if let url = URL(string: address) { NSWorkspace.shared.open(url) }
-    }
-
     private static func json(_ text: String) -> String {
         guard let data = try? JSONSerialization.data(withJSONObject: [text]),
               let encoded = String(data: data, encoding: .utf8) else { return "\"\(text)\"" }
@@ -187,18 +188,55 @@ struct GuideStep<Content: View>: View {
     }
 }
 
-/// One of several ways to do a step, with the command for it.
+/// One of several ways to do a step, with the command for it. The note under it may
+/// carry a few words that lead to another page.
 struct GuideChoice<Content: View>: View {
     let title: String
     let note: String
+    var link = ""
+    var after = ""
+    var follow: () -> Void = {}
     @ViewBuilder var content: () -> Content
+
+    init(title: String, note: String, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.note = note
+        self.content = content
+    }
+
+    init(title: String, note: String, link: String, after: String, follow: @escaping () -> Void,
+         @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.note = note
+        self.link = link
+        self.after = after
+        self.follow = follow
+        self.content = content
+    }
+
+    /// One run of text, so that it wraps as one: the words that lead somewhere are
+    /// a link in it, which `follow` answers.
+    private var words: AttributedString {
+        var words = AttributedString(note)
+        guard !link.isEmpty else { return words }
+        var leading = AttributedString(link)
+        leading.link = URL(string: "cua-console:page")
+        leading.foregroundColor = Theme.accent
+        words.append(leading)
+        words.append(AttributedString(after))
+        return words
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text)
             content()
-            Text(note).font(.system(size: 11.5)).foregroundStyle(Theme.muted)
+            Text(words).font(.system(size: 11.5)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
+                .environment(\.openURL, OpenURLAction { _ in
+                    follow()
+                    return .handled
+                })
         }
         .padding(.top, 2)
     }

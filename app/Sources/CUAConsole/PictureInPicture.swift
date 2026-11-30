@@ -58,12 +58,6 @@ enum PiP {
         return fitted
     }
 
-    static func openSystemSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
-            NSWorkspace.shared.open(url)
-        }
-    }
-
     /// Bring an app to the front: the instance that owns `pid` when there is one,
     /// else the first running under the bundle id. Through Launch Services, because
     /// `NSRunningApplication.activate()` is refused (returns false, nothing moves) when
@@ -569,7 +563,7 @@ final class PiPShade: NSWindow {
 }
 
 /// The panel never becomes the key window, so every click on its buttons is a first one.
-private final class FirstClickHost<Content: View>: NSHostingView<Content> {
+final class FirstClickHost<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 

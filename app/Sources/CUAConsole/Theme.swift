@@ -118,6 +118,11 @@ enum Motion {
     static let list = Animation.easeInOut(duration: 0.2)
     /// A state changing where it stands: a word, a tint, a dimmed block.
     static let state = Animation.easeInOut(duration: 0.18)
+    /// One look for the other, light and dark: the window as it was fading off the
+    /// window as it is. Nothing moves, so it is the same with Reduce Motion on.
+    static let look = Animation.easeInOut(duration: 0.3)
+    /// A picture that for some reason never got to fade is taken away after this long.
+    static let lookAtMost: TimeInterval = 1
     /// How long the save bar says "saved" before it leaves.
     static let savedFor: TimeInterval = 1.5
 
@@ -165,6 +170,109 @@ struct Backdrop: View {
             VisualEffect()
         }
     }
+}
+
+/// A window as it looked, kept over the window while it takes its other look, and
+/// faded away. The system does this for every window when its own setting changes;
+/// when the setting is this app's, nothing does, and the change is a flash.
+///
+/// Where the window is translucent the picture is not: the desktop behind is not
+/// the window's to draw, and the system paints the material's plain colour there.
+@MainActor
+@Observable
+final class Veil {
+    @ObservationIgnored private static let all = NSHashTable<Veil>.weakObjects()
+    /// A view as large as what the veil covers, in the window it covers it in.
+    @ObservationIgnored fileprivate weak var anchor: NSView? {
+        didSet { if anchor != nil { Veil.all.add(self) } }
+    }
+    private(set) var picture: CGImage?
+
+    /// Make `change` to how `application` looks, every window fading from how it
+    /// looked before. A change that leaves the look as it was shows nothing, and
+    /// leaves a fade that is under way alone.
+    static func over(_ application: NSApplication, _ change: () -> Void) {
+        let looks: [NSAppearance.Name] = [.aqua, .darkAqua]
+        let before = application.effectiveAppearance.bestMatch(from: looks)
+        let pictured = all.allObjects.map { ($0, $0.drawn()) }
+        change()
+        guard application.effectiveAppearance.bestMatch(from: looks) != before else { return }
+        for (veil, picture) in pictured { veil.picture = picture }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.lookAtMost) {
+            for (veil, _) in pictured { veil.lift() }
+        }
+    }
+
+    /// The picture is on screen, and under it the window in its new look: let it go.
+    fileprivate func lift() {
+        guard picture != nil else { return }
+        withAnimation(Motion.look) { picture = nil }
+    }
+
+    /// What the veil covers, as its layers stand now; nothing for a window that is
+    /// not shown. Drawn the way the off-screen pictures are (`cacheDisplay` has left
+    /// text and controls out before), and in sRGB, which the colours are given in:
+    /// laid back over the window, the picture is the window.
+    private func drawn() -> CGImage? {
+        guard let anchor, let window = anchor.window, window.isVisible, let content = window.contentView,
+              let layer = content.layer, let colours = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let part = anchor.convert(anchor.bounds, to: content).intersection(content.bounds)
+        let scale = window.backingScaleFactor
+        guard part.width >= 1, part.height >= 1,
+              let drawing = CGContext(data: nil, width: Int((part.width * scale).rounded()),
+                                      height: Int((part.height * scale).rounded()), bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: colours,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        drawing.scaleBy(x: scale, y: scale)
+        if content.isFlipped {
+            drawing.translateBy(x: 0, y: part.height)
+            drawing.scaleBy(x: 1, y: -1)
+        }
+        drawing.translateBy(x: -part.minX, y: -part.minY)
+        layer.render(in: drawing)
+        return drawing.makeImage()
+    }
+}
+
+private struct VeilAnchor: NSViewRepresentable {
+    let veil: Veil
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        veil.anchor = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) { veil.anchor = view }
+}
+
+private struct LookFade: ViewModifier {
+    @State private var veil = Veil()
+
+    func body(content: Content) -> some View {
+        // Both to the window's edges, under a title bar too, so that the picture is
+        // of just what it is laid over.
+        content
+            .background(VeilAnchor(veil: veil).ignoresSafeArea())
+            .overlay {
+                if let picture = veil.picture {
+                    Image(decorative: picture, scale: 1)
+                        .resizable()
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                        // Once this update is over: the picture is up and the window
+                        // under it is drawn again, so the fade shows all of itself.
+                        .onAppear { DispatchQueue.main.async { veil.lift() } }
+                }
+            }
+    }
+}
+
+extension View {
+    /// For all that a window shows: when the app changes between light and dark,
+    /// the one fades into the other.
+    func fadesBetweenLooks() -> some View { modifier(LookFade()) }
 }
 
 /// The room a scroller takes, kept where views can watch it: the system settles on a
@@ -333,12 +441,15 @@ extension ButtonStyle where Self == QuietButtonStyle {
 
 // MARK: controls
 
-/// A choice among a few, all in sight.
+/// A choice among a few, as segments with a thumb on the one chosen.
+///
+/// The control is one piece to the page it is on (`geometryGroup`): where it stands
+/// is animated by whatever moves the page, and only what is inside it follows
+/// `Motion.choice`. Without that, a choice that also moves the page (the sidebar's,
+/// folding it) sent the labels one way and the track another until both settled.
 struct Segmented<Value: Hashable>: View {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var still
-    /// One thumb, which glides from the segment that was chosen to the one that is.
-    @Namespace private var thumb
     @Binding var selection: Value
     let options: [(Value, String)]
 
@@ -349,24 +460,37 @@ struct Segmented<Value: Hashable>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+            ForEach(Array(options.enumerated()), id: \.offset) { index, option in
                 let chosen = option.0 == selection
                 Button { selection = option.0 } label: {
-                    Text(option.1)
-                        .font(.system(size: 12, weight: chosen ? .medium : .regular))
-                        .foregroundStyle(chosen ? Theme.text : Theme.muted)
-                        .lineLimit(1)
+                    // As wide as its name in the heavier weight, chosen or not: choosing
+                    // moves no segment.
+                    Text(option.1).font(.system(size: 12, weight: .medium)).lineLimit(1).hidden()
+                        .overlay {
+                            Text(option.1)
+                                .font(.system(size: 12, weight: chosen ? .medium : .regular))
+                                .foregroundStyle(chosen ? Theme.text : Theme.muted)
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
                         .padding(.horizontal, 11)
                         .frame(height: 22)
-                        .background {
-                            if chosen {
-                                RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Theme.thumb)
-                                    .matchedGeometryEffect(id: "thumb", in: thumb)
-                            }
-                        }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .anchorPreference(key: SegmentFrames.self, value: .bounds) { [index: $0] }
+            }
+        }
+        // One thumb, placed by where the chosen segment is inside the control: it
+        // glides from one to the next, and has no place in the window to be left at.
+        .backgroundPreferenceValue(SegmentFrames.self) { frames in
+            GeometryReader { control in
+                if let chosen = options.firstIndex(where: { $0.0 == selection }), let frame = frames[chosen] {
+                    let place = control[frame]
+                    RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Theme.thumb)
+                        .frame(width: place.width, height: place.height)
+                        .offset(x: place.minX, y: place.minY)
+                }
             }
         }
         .padding(2)
@@ -374,6 +498,16 @@ struct Segmented<Value: Hashable>: View {
         .opacity(enabled ? 1 : 0.45)
         .fixedSize()
         .animation(still ? nil : Motion.choice, value: selection)
+        .geometryGroup()
+    }
+}
+
+/// Where each segment of a `Segmented` is, by its place in the row.
+private struct SegmentFrames: PreferenceKey {
+    static var defaultValue: [Int: Anchor<CGRect>] { [:] }
+
+    static func reduce(value: inout [Int: Anchor<CGRect>], nextValue: () -> [Int: Anchor<CGRect>]) {
+        value.merge(nextValue()) { _, later in later }
     }
 }
 

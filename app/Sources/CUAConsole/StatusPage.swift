@@ -115,7 +115,7 @@ struct StatusView: View {
                 RowDivider()
                 StateRow(L("命令行常驻进程", "CLI daemon"), state: daemon.state, tint: daemon.tint)
                 RowDivider()
-                StateRow(L("HTTP 接入", "HTTP access"), state: http.state, tint: http.tint)
+                StateRow("HTTP", state: http.state, tint: http.tint)
                 RowDivider()
                 StateRow(L("运行时", "Runtime"), detail: runtimeInstalled ? word("vendorDir") : "",
                          state: runtimeInstalled
@@ -152,10 +152,11 @@ struct StatusView: View {
                 RowDivider()
                 HStack(spacing: 8) {
                     Button(L("辅助功能设置", "Accessibility Settings")) {
-                        open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+                        Grant.open(.accessibility, for: [Grant.service(store.runtime, name: store.serviceName)])
                     }
                     Button(L("屏幕录制设置", "Screen Recording Settings")) {
-                        open("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+                        Grant.open(.screenRecording,
+                                   for: [Grant.service(store.runtime, name: store.serviceName), Grant.console()])
                     }
                     Spacer()
                 }
@@ -206,9 +207,5 @@ struct StatusView: View {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
-    }
-
-    private func open(_ address: String) {
-        if let url = URL(string: address) { NSWorkspace.shared.open(url) }
     }
 }

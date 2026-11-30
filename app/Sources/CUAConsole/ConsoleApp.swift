@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Preferences.repair()
+        Preferences.applyAppearance()
         // The window is not up yet. With the icon following it, wait for it rather
         // than leave the Dock now and come straight back.
         if Preferences.dockIconMode == .window {
@@ -171,7 +172,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .screenshots: return L("截图", "Screenshots")
         case .runtime: return L("运行时", "Runtime")
         case .status: return L("状态", "Status")
-        case .http: return L("HTTP 接入", "HTTP Access")
+        case .http: return "HTTP"
         case .guide: return L("说明", "Guide")
         case .settings: return L("设置", "Settings")
         }
@@ -402,6 +403,7 @@ struct RootView: View {
         .background(Backdrop())
         .background(WindowDrag())
         .ignoresSafeArea()
+        .fadesBetweenLooks()
         .confirmationDialog(L("改成「全部放行」？", "Switch to Open?"),
                             isPresented: $store.confirmingOpenMode) {
             Button(L("全部放行", "Allow Everything"), role: .destructive) {

@@ -53,7 +53,7 @@ claude mcp add --transport http --scope user codex-computer-use http://127.0.0.1
     --header "Authorization: Bearer $(cat ~/.codex-computer-use/http-token)"
 ```
 
-CUA Console 的「HTTP 接入」页有同一个开关和这条命令。网址只写 `127.0.0.1`，不要写 `localhost`。
+CUA Console 的「HTTP」页有同一个开关和这条命令。网址只写 `127.0.0.1`，不要写 `localhost`。
 
 端口、监听地址、令牌都能改，那一页上也有。改端口或地址会换掉令牌，客户端要重新登记：
 
@@ -80,7 +80,7 @@ CUA Console 的「HTTP 接入」页有同一个开关和这条命令。网址只
 ```
 
 | `mode`              | 名单以外的应用和网站                     |
-| ------------------- | ---------------------------------------- |
+| --------------------- | ---------------------------------------- |
 | `allowlist`（默认） | 拒绝                                     |
 | `ask`               | 弹窗问你：拒绝 / 允许 30 分钟 / 始终允许 |
 | `open`              | 放行，不推荐                             |
@@ -107,11 +107,11 @@ CUA Console 的「HTTP 接入」页有同一个开关和这条命令。网址只
 
 ## 文档
 
-| 文档                                          | 内容                                                  |
-| --------------------------------------------- | ----------------------------------------------------- |
+| 文档                                         | 内容                                                  |
+| -------------------------------------------- | ----------------------------------------------------- |
 | [SKILL.md](skill/codex-computer-use/SKILL.md) | 给 AI agent：工具清单、操作规范、排障表、用户常问的事 |
 | [ARCHITECTURE.md](ARCHITECTURE.md)            | 原理                                                  |
-| [AGENTS.md](AGENTS.md)                        | 给维护者；实测记录在 [FINDINGS.md](FINDINGS.md)       |
+| [AGENTS.md](AGENTS.md)                        | 给维护者；实测记录在 [FINDINGS.md](FINDINGS.md)        |
 
 ## 许可
 

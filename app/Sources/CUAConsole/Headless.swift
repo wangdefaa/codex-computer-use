@@ -200,6 +200,8 @@ enum Headless {
               && Engine.quoted("/Applications/CUA Console.app/x") == "'/Applications/CUA Console.app/x'")
         checkPictureInPicture(in: store.statePath, check)
         checkDockIcon(check)
+        checkAppearance(check)
+        await checkGrant(check)
         await checkHTTP(in: store.statePath, check)
         checkAccess(store, check)
 
@@ -320,7 +322,7 @@ enum Headless {
                 && HTTPPanel.log(beside: "", else: "/x") == "/x/http.log" && HTTPPanel.log(beside: "", else: "") == "—")
 
         let listed = Page.groups.flatMap(\.pages)
-        check("every page is in the sidebar once, and HTTP access has a place of its own after Status",
+        check("every page is in the sidebar once, and HTTP has a place of its own after Status",
               listed.count == Page.allCases.count && Set(listed.map(\.rawValue)).count == listed.count
                 && listed.firstIndex(of: .http) == listed.firstIndex(of: .status).map { $0 + 1 }
                 && !Page.http.title.isEmpty && Page.http.title != Page.status.title,
@@ -424,6 +426,116 @@ enum Headless {
         Preferences.repair()
         check("with no menu bar icon the Dock icon always shows", Preferences.dockIconMode == .shown,
               "\(Preferences.dockIconMode)")
+    }
+
+    /// Light, dark or the system's: what is stored, and what the app is then told.
+    private static func checkAppearance(_ report: (String, Bool, String) -> Void) {
+        func check(_ label: String, _ passed: Bool, _ detail: String = "") { report(label, passed, detail) }
+        let scratch = "com.codex-computer-use.console.selftest.appearance"
+        let kept = Preferences.store
+        let application = NSApplication.shared
+        let before = application.appearance
+        UserDefaults.standard.removePersistentDomain(forName: scratch)
+        Preferences.store = UserDefaults(suiteName: scratch) ?? .standard
+        defer {
+            UserDefaults.standard.removePersistentDomain(forName: scratch)
+            Preferences.store = kept
+            application.appearance = before
+        }
+        typealias Look = Preferences.Appearance
+        var told: [String] = []
+        for stored in [nil, "light", "dark", "system", "sepia"] as [String?] {
+            if let stored {
+                Preferences.store.set(stored, forKey: Preferences.appearance)
+            } else {
+                Preferences.store.removeObject(forKey: Preferences.appearance)
+            }
+            Preferences.applyAppearance(to: application)
+            told.append("\(Preferences.appearanceMode.rawValue):\(application.appearance?.name.rawValue ?? "nil")")
+        }
+        check("the appearance is the system's unless light or dark is stored, and the app is told which",
+              told == ["system:nil", "light:\(NSAppearance.Name.aqua.rawValue)",
+                       "dark:\(NSAppearance.Name.darkAqua.rawValue)", "system:nil", "system:nil"]
+                && Look.allCases.map(\.rawValue) == ["system", "light", "dark"], "\(told)")
+    }
+
+    /// The window that floats beside System Settings: which apps it offers, what a
+    /// drag carries, where it goes, and how the window itself is set up. Nothing is
+    /// opened and nothing is put on screen.
+    private static func checkGrant(_ report: (String, Bool, String) -> Void) async {
+        func check(_ label: String, _ passed: Bool, _ detail: String = "") { report(label, passed, detail) }
+        var runtime = RuntimeInfo()
+        let none = Grant.service(runtime, name: "Service")
+        runtime.servicePath = "/a b/Codex Computer Use.app"
+        let service = Grant.service(runtime, name: "Service")
+        let console = Grant.console(bundle: "/Applications/CUA Console.app")
+        let offered = Grant.listed([service, nil, console, service, Grant.Candidate(path: "/gone.app", name: "", purpose: "")],
+                                   exists: { $0 != "/gone.app" })
+        check("the helper offers the service once its runtime is there, this app when it is a bundle, each once",
+              none == nil && Grant.service(nil, name: "Service") == nil
+                && service == Grant.Candidate(path: "/a b/Codex Computer Use.app", name: "Service", purpose: Grant.servicePurpose)
+                && console?.path == "/Applications/CUA Console.app" && console?.name == "CUA Console"
+                && Grant.console(bundle: "/x/.build/out/Products/Release") == nil
+                && offered.map(\.path) == ["/a b/Codex Computer Use.app", "/Applications/CUA Console.app"],
+              "\(offered.map(\.path))")
+        check("each pane is the one System Settings knows by that name",
+              Grant.Pane.accessibility.address == "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+                && Grant.Pane.screenRecording.address
+                    == "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+                && Grant.Pane.accessibility.title != Grant.Pane.screenRecording.title, "")
+
+        // What lands on the pasteboard of a drag: the app as a file, as Finder gives it.
+        let app = "/System/Applications/TextEdit.app"
+        let board = NSPasteboard(name: NSPasteboard.Name("com.codex-computer-use.console.selftest.\(UUID().uuidString)"))
+        board.clearContents()
+        board.writeObjects([Grant.dragged(app)])
+        let read = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+        let kinds = board.types ?? []
+        board.releaseGlobally()
+        check("a drag out of the helper carries the app as a file",
+              kinds.contains(.fileURL) && read?.map(\.path) == [app], "types=\(kinds.map(\.rawValue)) read=\(read ?? [])")
+
+        let size = NSSize(width: 300, height: 200)
+        let screen = NSRect(x: 0, y: 0, width: 1600, height: 1000)
+        let right = Grant.frame(size: size, beside: NSRect(x: 300, y: 200, width: 700, height: 600), in: screen)
+        let left = Grant.frame(size: size, beside: NSRect(x: 800, y: 200, width: 700, height: 600), in: screen)
+        let neither = Grant.frame(size: size, beside: NSRect(x: 100, y: 100, width: 1400, height: 850), in: screen)
+        let high = Grant.frame(size: size, beside: NSRect(x: 300, y: 900, width: 700, height: 600), in: screen)
+        check("the helper goes beside the Settings window: right, else left, else the screen's edge; never off screen",
+              right == NSRect(x: 1012, y: 600, width: 300, height: 200)
+                && left == NSRect(x: 488, y: 600, width: 300, height: 200)
+                && neither == NSRect(x: 1300, y: 750, width: 300, height: 200)
+                && high == NSRect(x: 1012, y: 800, width: 300, height: 200)
+                && Grant.cocoa(CGRect(x: 100, y: 50, width: 400, height: 300), mainHeight: 1000)
+                    == NSRect(x: 100, y: 650, width: 400, height: 300),
+              "right=\(right) left=\(left) neither=\(neither) high=\(high)")
+
+        // The window as it is built, kept off the display.
+        let candidates = [Grant.Candidate(path: app, name: "TextEdit", purpose: Grant.servicePurpose),
+                          Grant.Candidate(path: "/System/Applications/Preview.app", name: "Preview", purpose: Grant.consolePurpose)]
+        let panel = Grant.prepare(.screenRecording, candidates)
+        let shown = panel.isVisible
+        panel.contentView?.layoutSubtreeIfNeeded()
+        try? await Task.sleep(for: .milliseconds(200))
+        func handles(_ view: NSView) -> [DragSource] {
+            (view as? DragSource).map { [$0] } ?? view.subviews.flatMap(handles)
+        }
+        let found = panel.contentView.map(handles) ?? []
+        let fitting = panel.contentView?.fittingSize ?? .zero
+        check("the helper floats over other apps without taking the focus, and has a handle for each app",
+              !shown && !panel.isVisible && panel.level == .floating && panel.isFloatingPanel && !panel.hidesOnDeactivate
+                && panel.styleMask.contains(.nonactivatingPanel) && panel.isMovableByWindowBackground
+                && panel.standardWindowButton(.closeButton) == nil
+                && Set(found.map(\.path)) == Set(candidates.map(\.path)) && found.count == candidates.count
+                && found.allSatisfy { !$0.mouseDownCanMoveWindow && $0.acceptsFirstMouse(for: nil) }
+                && abs(panel.contentRect(forFrameRect: panel.frame).width - Grant.width) <= 1
+                && abs(panel.contentRect(forFrameRect: panel.frame).height - fitting.height) <= 1 && fitting.height > 120,
+              "shown=\(shown) visible=\(panel.isVisible) level=\(panel.level.rawValue) floating=\(panel.isFloatingPanel) "
+                + "hides=\(panel.hidesOnDeactivate) mask=\(panel.styleMask.rawValue) movable=\(panel.isMovableByWindowBackground) "
+                + "close=\(panel.standardWindowButton(.closeButton) != nil) "
+                + "handles=\(found.map { "\($0.path):\($0.mouseDownCanMoveWindow):\($0.acceptsFirstMouse(for: nil))" }) "
+                + "content=\(panel.contentRect(forFrameRect: panel.frame)) fitting=\(fitting)")
+        Grant.close()
     }
 
     /// HTTP command builder, state row wording/tints, read-only status, and `setHTTP`
@@ -914,6 +1026,17 @@ enum Headless {
         asked.host = "github.com"
         asked.minutes = 120
         await drawPrompt(asked, store, "\(folder)/prompt-site.png")
+        // The window that floats beside System Settings. A stand-in takes the place of
+        // what is not installed where the pictures are drawn.
+        let helper = GrantView(pane: .screenRecording, apps: [
+            Grant.service(store.runtime, name: store.serviceName)
+                ?? Grant.Candidate(path: "/System/Applications/TextEdit.app", name: store.serviceName,
+                                   purpose: Grant.servicePurpose),
+            Grant.console() ?? Grant.Candidate(path: "/System/Applications/Utilities/Console.app", name: "CUA Console",
+                                               purpose: Grant.consolePurpose),
+        ]) {}
+        await draw(helper, store, NSSize(width: Grant.width, height: NSHostingView(rootView: helper).fittingSize.height),
+                   "\(folder)/grant.png")
     }
 
     private static func drawPrompt(_ request: PromptRequest, _ store: Store, _ path: String) async {
@@ -976,8 +1099,9 @@ enum Headless {
 
     nonisolated static func motion(into folder: String) -> Never {
         Task { @MainActor in
-            await runMotion(into: folder)
-            exit(0)
+            let wrong = await runMotion(into: folder)
+            wrong.forEach { print("WRONG: \($0)") }
+            exit(wrong.isEmpty ? 0 : 1)
         }
         MainActor.assumeIsolated {
             let application = NSApplication.shared
@@ -989,8 +1113,9 @@ enum Headless {
 
     /// The sidebar folding and unfolding, a frame every few hundredths of a second:
     /// the way to see that it moves and does not jump, without a screen recording.
-    /// Frames are named by the milliseconds since the setting changed.
-    static func runMotion(into folder: String) async {
+    /// Frames are named by the milliseconds since the setting changed. What comes
+    /// back is what the frames of the settings page measured wrong.
+    static func runMotion(into folder: String) async -> [String] {
         Theme.flatBackdrop = true
         let pictures = "com.codex-computer-use.console.pictures"
         UserDefaults.standard.removePersistentDomain(forName: pictures)
@@ -1051,6 +1176,152 @@ enum Headless {
         try? await Task.sleep(for: .milliseconds(Int((Motion.savedFor + 0.6) * 1000)))
         await record("revert", for: 0.7) { store.revert() }
         window.orderOut(nil)
+        return await runMotionSettings(store, into: folder)
+    }
+
+    /// The settings page, where what folds the sidebar is on the page that moves for
+    /// it, and where the look is chosen. Whole frames, and for each change a number
+    /// that a wrong one gives away: how far the control that was pressed strays from
+    /// where it stands (the right of the page does not move for the sidebar, so
+    /// nothing in it may), and how bright the window is from frame to frame (one look
+    /// fading into the other passes through what is between them).
+    private static func runMotionSettings(_ store: Store, into folder: String) async -> [String] {
+        store.page = .settings
+        let size = NSSize(width: 1100, height: 1060)
+        let (window, hosting) = mount(RootView(), store, size)
+        defer { window.orderOut(nil) }
+        // Whatever the system's look is, the first change of look below is one.
+        Preferences.store.set(Preferences.Appearance.light.rawValue, forKey: Preferences.appearance)
+        Preferences.applyAppearance()
+        try? await Task.sleep(for: .milliseconds(1500))
+        let changes: [(String, String, Any)] = [
+            ("settings-fold", Preferences.sidebarCollapsed, true),
+            ("settings-unfold", Preferences.sidebarCollapsed, false),
+            ("settings-dark", Preferences.appearance, Preferences.Appearance.dark.rawValue),
+            ("settings-light", Preferences.appearance, Preferences.Appearance.light.rawValue),
+        ]
+        var wrong: [String] = []
+        for (name, key, value) in changes {
+            guard let before = picture(hosting, size, scale: 1) else { continue }
+            // Pixel for pixel, as the window's own display has it: what is laid over
+            // the window when its look changes is compared with the window at that size.
+            let folding = key == Preferences.sidebarCollapsed
+            let sharp = folding ? nil : picture(hosting, size, scale: 2)
+            var covered: NSBitmapImageRep?
+            var frames: [(Int, NSBitmapImageRep)] = []
+            let began = Date()
+            Preferences.store.set(value, forKey: key)
+            while Date().timeIntervalSince(began) < 0.7 {
+                try? await Task.sleep(for: .milliseconds(16))
+                if !folding, covered == nil { covered = picture(hosting, size, scale: 2) }
+                if let frame = picture(hosting, size, scale: 1) {
+                    frames.append((Int(Date().timeIntervalSince(began) * 1000), frame))
+                }
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+            guard let after = picture(hosting, size, scale: 1) else { continue }
+            for (at, frame) in frames {
+                try? frame.representation(using: .png, properties: [:])?
+                    .write(to: URL(fileURLWithPath: String(format: "%@/%@-%04d.png", folder, name, at)))
+            }
+            let measured: String
+            if folding {
+                let right = Int(size.width) - 220
+                if let home = moved(before, after, from: right) {
+                    let stray = frames.compactMap { differing($0.1, after, from: right, rows: home.rows) }
+                        .map { max(home.columns.lowerBound - $0.lowerBound, $0.upperBound - home.columns.upperBound, 0) }
+                        .max() ?? 0
+                    measured = "the control is \(home.columns.count) pt wide and strays \(stray) pt"
+                    // A point is the page settling; the labels going their own way were tens.
+                    if stray > 2 { wrong.append("\(name): the control strays \(stray) pt from where it stands") }
+                } else {
+                    measured = "the control did not change"
+                    wrong.append("\(name): the control that folds the sidebar did not change")
+                }
+            } else {
+                let (from, to) = (brightness(before), brightness(after))
+                let steps = frames.map { brightness($0.1) }
+                let between = steps.filter { min(from, to) + 0.1 < $0 && $0 < max(from, to) - 0.1 }.count
+                // At first the window is covered by the picture of itself as it was,
+                // which has yet to fade: it has to be that window, text, colours and all.
+                let off = sharp.flatMap { was in covered.map { apart(was, $0) } } ?? 1
+                measured = String(format: "the picture is off the window in %.2f%% of it; brightness ", off * 100)
+                    + ([from] + steps + [to]).map { String(format: "%.2f", $0) }.joined(separator: " ")
+                if abs(from - to) < 0.3 { wrong.append("\(name): the look did not change") }
+                if between < 2 { wrong.append("\(name): the look changed with nothing in between") }
+                if off > 0.005 { wrong.append("\(name): the fade does not start from the window as it was") }
+            }
+            print("\(name): \(frames.count) frames at \(frames.map { $0.0 }) ms; \(measured)")
+        }
+        return wrong
+    }
+
+    /// The columns, from `left` on and in `rows`, in which two pictures of one size differ.
+    private static func differing(_ one: NSBitmapImageRep, _ other: NSBitmapImageRep, from left: Int,
+                                  rows: ClosedRange<Int>) -> ClosedRange<Int>? {
+        guard let a = one.bitmapData, let b = other.bitmapData, one.pixelsWide == other.pixelsWide,
+              one.pixelsHigh == other.pixelsHigh, one.bytesPerRow == other.bytesPerRow else { return nil }
+        var (low, high) = (Int.max, Int.min)
+        for y in rows.clamped(to: 0...(one.pixelsHigh - 1)) {
+            for x in max(left, 0)..<one.pixelsWide {
+                let at = y * one.bytesPerRow + x * 4
+                let apart = abs(Int(a[at]) - Int(b[at])) + abs(Int(a[at + 1]) - Int(b[at + 1]))
+                    + abs(Int(a[at + 2]) - Int(b[at + 2]))
+                if apart > 36 { (low, high) = (min(low, x), max(high, x)) }
+            }
+        }
+        return low <= high ? low...high : nil
+    }
+
+    /// Where a control stands that looks different in two pictures: the rows in which
+    /// a good many columns differ (a thumb that went elsewhere; a row that is a pixel
+    /// off differs at a few edges), and the columns that differ in them.
+    private static func moved(_ one: NSBitmapImageRep, _ other: NSBitmapImageRep,
+                              from left: Int) -> (columns: ClosedRange<Int>, rows: ClosedRange<Int>)? {
+        var rows: [Int] = [], columns: ClosedRange<Int>?
+        for y in 0..<one.pixelsHigh {
+            guard let a = one.bitmapData, let b = other.bitmapData, one.bytesPerRow == other.bytesPerRow,
+                  y < other.pixelsHigh, one.pixelsWide == other.pixelsWide else { return nil }
+            let differs = (max(left, 0)..<one.pixelsWide).filter { x in
+                let at = y * one.bytesPerRow + x * 4
+                return abs(Int(a[at]) - Int(b[at])) + abs(Int(a[at + 1]) - Int(b[at + 1]))
+                    + abs(Int(a[at + 2]) - Int(b[at + 2])) > 36
+            }
+            guard differs.count >= 20, let first = differs.first, let last = differs.last else { continue }
+            rows.append(y)
+            columns = min(columns?.lowerBound ?? first, first)...max(columns?.upperBound ?? last, last)
+        }
+        guard let columns, let top = rows.first, let bottom = rows.last else { return nil }
+        return (columns, top...bottom)
+    }
+
+    /// The share of two pictures of one size in which they differ.
+    private static func apart(_ one: NSBitmapImageRep, _ other: NSBitmapImageRep) -> Double {
+        guard let a = one.bitmapData, let b = other.bitmapData, one.pixelsWide == other.pixelsWide,
+              one.pixelsHigh == other.pixelsHigh, one.bytesPerRow == other.bytesPerRow else { return 1 }
+        var differing = 0
+        for y in 0..<one.pixelsHigh {
+            for x in 0..<one.pixelsWide {
+                let at = y * one.bytesPerRow + x * 4
+                if abs(Int(a[at]) - Int(b[at])) + abs(Int(a[at + 1]) - Int(b[at + 1]))
+                    + abs(Int(a[at + 2]) - Int(b[at + 2])) > 36 { differing += 1 }
+            }
+        }
+        return Double(differing) / Double(max(one.pixelsWide * one.pixelsHigh, 1))
+    }
+
+    /// How bright a picture is on the whole, black 0 and white 1.
+    private static func brightness(_ picture: NSBitmapImageRep) -> Double {
+        guard let data = picture.bitmapData else { return 0 }
+        var sum = 0, count = 0
+        for y in stride(from: 0, to: picture.pixelsHigh, by: 4) {
+            for x in stride(from: 0, to: picture.pixelsWide, by: 4) {
+                let at = y * picture.bytesPerRow + x * 4
+                sum += Int(data[at]) + Int(data[at + 1]) + Int(data[at + 2])
+                count += 3
+            }
+        }
+        return count == 0 ? 0 : Double(sum) / Double(count) / 255
     }
 }
 

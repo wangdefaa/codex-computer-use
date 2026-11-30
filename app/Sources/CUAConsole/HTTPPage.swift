@@ -8,16 +8,6 @@ import SwiftUI
 struct HTTPView: View {
     @Environment(Store.self) private var store
 
-    private var url: String {
-        guard let url = store.http?.url, !url.isEmpty else { return HTTPStatus.defaultURL }
-        return url
-    }
-
-    private var tokenFile: String {
-        guard let file = store.http?.tokenFile, !file.isEmpty else { return HTTPStatus.defaultTokenFile }
-        return file
-    }
-
     var body: some View {
         SettingsPage(.http) {
             if let error = store.cliError {
@@ -27,7 +17,7 @@ struct HTTPView: View {
             Panel(title: L("登记到客户端", "Register a Client"),
                   note: L("开启后在终端里运行。令牌会写进客户端的配置。",
                           "Run it in Terminal once the listener is on. The token is written into the client's configuration.")) {
-                CommandBlock(text: HTTPStatus.command(url: url, tokenFile: tokenFile))
+                CommandBlock(text: HTTPStatus.command(for: store.http))
                     .padding(12)
             }
         }

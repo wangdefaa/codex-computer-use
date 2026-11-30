@@ -7,6 +7,7 @@ enum Preferences {
     static let sidebarCollapsed = "sidebarCollapsed"
     static let dockIcon = "dockIcon"
     static let menuBarIcon = "showMenuBarIcon"
+    static let appearance = "appearance"
     /// What `dockIcon` was before it had three answers: a flag.
     private static let legacyDockIcon = "showDockIcon"
 
@@ -23,6 +24,20 @@ enum Preferences {
         }
     }
 
+    /// Light, dark, or whichever the Mac is in.
+    enum Appearance: String, CaseIterable {
+        case system, light, dark
+
+        /// What the app is told to look like; nil leaves it to the system.
+        var forced: NSAppearance? {
+            switch self {
+            case .system: return nil
+            case .light: return NSAppearance(named: .aqua)
+            case .dark: return NSAppearance(named: .darkAqua)
+            }
+        }
+    }
+
     /// The user's defaults; pictures are drawn against an empty set instead, so they
     /// do not depend on how the person running them has the app arranged.
     @MainActor static var store = UserDefaults.standard
@@ -32,6 +47,19 @@ enum Preferences {
     }
     @MainActor static var showsMenuBarIcon: Bool {
         store.object(forKey: menuBarIcon) == nil ? true : store.bool(forKey: menuBarIcon)
+    }
+    @MainActor static var appearanceMode: Appearance {
+        Appearance(rawValue: store.string(forKey: appearance) ?? "") ?? .system
+    }
+
+    /// For every window of the process: the main one, the floating ones, and the
+    /// approval dialog, which is this app started again and reads the same setting.
+    /// `fading` is for a change made while the windows are open: they fade to it.
+    @MainActor static func applyAppearance(to application: NSApplication? = nil, fading: Bool = false) {
+        let application: NSApplication = application ?? NSApp
+        let look = appearanceMode.forced
+        guard fading else { return application.appearance = look }
+        Veil.over(application) { application.appearance = look }
     }
 
     /// Carry the old flag over, and keep a way back to a closed window: any answer
@@ -80,6 +108,7 @@ struct PreferencesView: View {
     @AppStorage(Preferences.dockIcon, store: Preferences.store) private var dock = Preferences.DockIcon.shown
     @AppStorage(Preferences.menuBarIcon, store: Preferences.store) private var menuBar = true
     @AppStorage(PiP.enabled, store: Preferences.store) private var pip = false
+    @AppStorage(Preferences.appearance, store: Preferences.store) private var appearance = Preferences.Appearance.system
 
     var body: some View {
         @Bindable var store = store
@@ -141,13 +170,20 @@ struct PreferencesView: View {
                     } else {
                         SettingRow(L("需要屏幕录制权限", "Needs Screen Recording"),
                                    L("给 CUA Console 打开后，重新打开本应用", "Allow CUA Console, then reopen this app")) {
-                            Button(L("打开系统设置", "Open System Settings")) { PiP.openSystemSettings() }
+                            Button(L("打开系统设置", "Open System Settings")) {
+                                Grant.open(.screenRecording, for: [Grant.console()])
+                            }
                                 .buttonStyle(.pill)
                         }
                     }
                 }
             }
             Panel(title: L("界面", "Interface")) {
+                SettingRow(L("外观", "Appearance")) {
+                    Segmented($appearance, [(.system, L("跟随系统", "System")), (.light, L("浅色", "Light")),
+                                            (.dark, L("深色", "Dark"))])
+                }
+                RowDivider()
                 SettingRow(L("侧边栏", "Sidebar"), "⌃⌘S") {
                     Segmented($collapsed, [(true, L("收起", "Collapsed")), (false, L("展开", "Expanded"))])
                 }
@@ -167,6 +203,9 @@ struct PreferencesView: View {
             }
         }
         .onChange(of: dock) { Preferences.applyDockIcon() }
+        // After this update: a window is pictured as it stands, which in the middle
+        // of an update it does not.
+        .onChange(of: appearance) { DispatchQueue.main.async { Preferences.applyAppearance(fading: true) } }
         .onChange(of: pip) { store.pip.refresh(asking: pip) }
         .onAppear { store.pip.refresh() }
     }
