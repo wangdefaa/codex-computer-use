@@ -749,7 +749,8 @@
     `{{NODE}}`。
   - **时区**：没写时区的日期（还有 `-0000` 和认不出的时区名）两个引擎都按本地时间算，基准是东八区录的，UTC 的
     runner 上差 28800 秒。回放时 `TZ` 固定成 `Asia/Shanghai`；本机用 `TZ=UTC`、`America/Los_Angeles` 复测，250 项全过。
-  - 界面自检在本机按英文（`-AppleLanguages '(en)'`）、UTC 跑过，79 项全过。
+  - 修完后 runner 上全过（PR #1，`xcode-27`，`/usr/bin/python3` 3.9.6）：引擎自检 543、离线冒烟 250、界面自检 79、
+    验签名、打包。runner 的系统语言是英文、时区是 UTC；推之前在本机按 `-AppleLanguages '(en)'` 和 `TZ=UTC` 先跑过一遍。
 - **没测的**：GitHub 上的 `release.yml`（本机照它的步骤跑过：包里的 `cua` 自检、回放、界面自检、验签名、
   拿打好的 zip 走安装脚本）；
   ABC 键盘下的 `type_text` 这次没重跑。
