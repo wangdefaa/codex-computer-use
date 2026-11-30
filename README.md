@@ -18,7 +18,7 @@ curl -fsSL https://github.com/wangdefaa/codex-computer-use/releases/latest/downl
 装到「应用程序」；`~/Applications` 里已有一份就换那一份。终端下载的不带隔离标记，直接能打开。用浏览器从
 [Releases](../../releases) 下载 zip 的，拖进「应用程序」后先执行 `xattr -dr com.apple.quarantine "/Applications/CUA Console.app"`。
 
-也可以克隆本仓库自己构建（需要 Xcode 或命令行工具）：`tools/build-app.sh --install`，装到 `~/Applications`。
+也可以克隆本仓库自己构建（需要 Xcode 27 或它的命令行工具）：`tools/build-app.sh --install`，装到 `~/Applications`。
 
 下面每一步在 app 的「说明」页里都有按本机路径写好的命令。
 

@@ -118,7 +118,8 @@ APP="$HOME/Applications/CUA Console.app/Contents/MacOS/cua"            # 装好�
   和 `--debug-dump http-agent-plist`；请求怎么判用 `--debug-dump http-decide`（纯函数，不开套接字）。真装真卸只在本机手动做。
 - 换运行时版本：`"$APP" --fetch-vendor latest --force` → 冒烟 → 通过后把版本号加进 `Vendor.verifiedVersions`
   （不行就 `--restore-vendor`）。
-- **CI**：`ci.yml`（推送 / PR）在 `macos-15` 上构建 app，用包里的那份 `cua` 跑 `--selftest` 和 `/usr/bin/python3`（3.9，测试
+- **CI**：`ci.yml`（推到 main / PR）在 `xcode-27` 镜像上用 Xcode 27.0 构建 app（`DEVELOPER_DIR` 写死，和本机同一个版本：
+  更旧的编不过，更新的 SDK 下窗口什么样没人看过；本机换 Xcode 时两个工作流跟着改），用包里的那份 `cua` 跑 `--selftest` 和 `/usr/bin/python3`（3.9，测试
   支持的最低版本）下的 `smoke.py --offline`，再跑界面自检、验签名；`release.yml` 在推 `v*` 标签时核对标签等于 `Config.version`、
   `install.sh` 指的是本仓库，拿打好的 zip 走一遍安装脚本，再把 zip、校验和、`install.sh` 发到 Release（文件名固定，
   `releases/latest/download/` 才取得到）。两个文件**还没在 GitHub 上跑过**。服务、运行时、TCC 在 CI 上都没有，端到端只能在本机跑。
